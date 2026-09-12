@@ -1,0 +1,125 @@
+import React, { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
+import { Lock } from 'lucide-react';
+import { ScrambleText } from '../components/ScrambleText';
+import { Magnetic } from '../components/Magnetic';
+import { PublicEventSummary } from '../types';
+import { getPublicEvents } from '../utils/api';
+import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
+import { sound } from '../utils/soundEngine';
+import { categoryLabel, categoryEffectClass } from '../utils/eventCategory';
+
+interface SelectEventViewProps {
+  onSelectEvent: (slug: string) => void;
+  notice?: string;
+}
+
+export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent, notice }) => {
+  const [events, setEvents] = useState<PublicEventSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getPublicEvents().then(list => {
+      setEvents(list);
+      setLoading(false);
+    });
+  }, []);
+
+  return (
+    <div className="relative z-10 min-h-screen flex flex-col items-center justify-center px-4 sm:px-6 py-16 text-center select-none">
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: 'easeOut' }}
+        className="w-full max-w-md flex flex-col items-center space-y-3 mb-12"
+      >
+        <h1 className="font-marcellus text-3xl sm:text-4xl font-black tracking-[0.25em] text-slate-100">
+          403
+        </h1>
+        <p className="text-[11px] sm:text-xs font-marcellus tracking-[0.3em] text-slate-500 uppercase">
+          Elige tu ciudad
+        </p>
+        {/* Descripción real y visible de qué es 403 — antes esto vivía
+            solo como texto oculto (sr-only), lo cual Google puede
+            interpretar como "hidden text" si no hay nada visible
+            equivalente. Ahora la idea central SÍ se ve, sutil y acorde
+            al diseño; el detalle extendido (fecha exacta, etc.) se deja
+            como sr-only, ya que ahí sí es solo información suplementaria
+            para lectores de pantalla y buscadores. */}
+        <p className="text-[10px] sm:text-[11px] text-slate-500 max-w-xs leading-relaxed">
+          Evento exclusivo de Halloween, presente en varias ciudades del mundo. No se compra la
+          entrada — se solicita acceso.
+        </p>
+        {notice && (
+          <p className="text-[11px] text-amber-400/80 font-marcellus tracking-wide mt-2">{notice}</p>
+        )}
+      </motion.div>
+
+      <div className="w-full max-w-md flex flex-col gap-4">
+        {loading && (
+          <p className="text-slate-600 text-xs font-marcellus tracking-widest">Cargando ciudades...</p>
+        )}
+
+        {!loading && events.length === 0 && (
+          <p className="text-slate-600 text-xs font-marcellus tracking-widest">
+            Aún no hay eventos configurados.
+          </p>
+        )}
+
+        {events.map((ev, idx) => {
+          const isOpen = ev.status === 'open';
+          const IconComp = isOpen ? EVENT_ICON_COMPONENTS[ev.icon] ?? Lock : Lock;
+          return (
+            <motion.div
+              key={ev.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: idx * 0.06 }}
+            >
+              <Magnetic strength={isOpen ? 8 : 0} className="w-full">
+                {/* <a href> real (no solo un <button onClick>) — así Google
+                    puede descubrir y seguir el enlace a cada ciudad como
+                    un enlace interno de verdad, no solo una acción de JS. */}
+                <a
+                  href={isOpen ? `/${ev.slug}` : undefined}
+                  aria-disabled={!isOpen}
+                  onClick={e => {
+                    if (!isOpen) {
+                      e.preventDefault();
+                      return;
+                    }
+                    e.preventDefault();
+                    sound.playPortalTransition();
+                    onSelectEvent(ev.slug);
+                  }}
+                  onMouseEnter={() => isOpen && sound.playButtonHover()}
+                  className={`w-full py-4 px-6 rounded-md border font-marcellus text-sm font-semibold tracking-[0.25em] uppercase transition-all duration-300 flex items-center justify-center gap-3 ${
+                    isOpen ? categoryEffectClass(ev.category) : ''
+                  } ${
+                    isOpen
+                      ? 'bg-[#160609] border-red-900/60 hover:border-slate-300 text-slate-100 hover:text-white hover:bg-[#25080e] hover:shadow-[0_0_25px_rgba(225,29,72,0.35)] cursor-pointer'
+                      : 'bg-black/30 border-slate-800 text-slate-600 cursor-not-allowed pointer-events-none'
+                  }`}
+                >
+                  <IconComp className="w-4 h-4 shrink-0" />
+                  {isOpen ? (
+                    <>
+                      <ScrambleText text={ev.city} duration={600} />
+                      {categoryLabel(ev.category) && (
+                        <span className="text-[10px] tracking-wider opacity-70 normal-case">
+                          ({categoryLabel(ev.category)})
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span>{ev.city} (Próximamente)</span>
+                  )}
+                </a>
+              </Magnetic>
+            </motion.div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

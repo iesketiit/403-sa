@@ -1,0 +1,550 @@
+@import "tailwindcss";
+
+@theme {
+  /* Nueva paleta de marca — reemplaza el rojo de Tailwind por una escala
+     basada en Vino (#331413) -> Dorado (#a08d6f), para que TODAS las
+     clases red-950, text-red-400, border-red-800, etc. en toda la app
+     usen automáticamente los nuevos colores sin tocar componente por
+     componente. */
+  --color-red-50: #eae1ce;
+  --color-red-100: #e2d7c4;
+  --color-red-200: #d1c5af;
+  --color-red-300: #c1b299;
+  --color-red-400: #b0a084;
+  --color-red-500: #a08d6f;
+  --color-red-600: #856f58;
+  --color-red-700: #6a5041;
+  --color-red-800: #4e322a;
+  --color-red-900: #331413;
+  --color-red-950: #180908;
+}
+
+@layer base {
+  :root {
+    --font-cormorant: 'Cormorant Garamond', Georgia, serif;
+    --font-marcellus: 'Marcellus', 'Cinzel', serif;
+    --font-cinzel: 'Cinzel', serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #050203;
+    color: #f1f5f9;
+    overflow-x: hidden;
+  }
+}
+
+.font-cormorant {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-marcellus {
+  font-family: 'Marcellus', 'Cinzel', serif;
+}
+
+.font-cinzel {
+  font-family: 'Cinzel', serif;
+}
+
+.font-cinzel-dec {
+  font-family: 'Cinzel Decorative', 'Cinzel', serif;
+}
+
+.font-mono-code {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Custom Platinum & Titanium Silver Rim & Glow utilities */
+.silver-border {
+  border: 1px solid rgba(226, 232, 240, 0.2);
+  box-shadow: 0 0 15px rgba(226, 232, 240, 0.05);
+}
+
+.silver-border-glow {
+  border: 1px solid rgba(241, 245, 249, 0.4);
+  box-shadow: 0 0 20px rgba(226, 232, 240, 0.15);
+}
+
+.crimson-glow {
+  box-shadow: 0 0 30px rgba(216, 25, 32, 0.35);
+}
+
+.crimson-glow-sm {
+  box-shadow: 0 0 12px rgba(216, 25, 32, 0.3);
+}
+
+/* Cursor personalizado: en dispositivos con mouse real (no táctil),
+   ocultamos la flecha del sistema — GlowCursor.tsx dibuja el retículo con
+   brillo propio en su lugar. En celular (sin mouse) esto no aplica. */
+@media (hover: hover) and (pointer: fine) {
+  html,
+  body,
+  a,
+  button,
+  [role='button'] {
+    cursor: none !important;
+  }
+}
+
+/* =========================================================================
+   Aurora Mesh — nubes de color suaves de fondo, movimiento lentísimo.
+   Puro blur + opacidad baja, sin trucos de alto contraste.
+   ========================================================================= */
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.22;
+  will-change: transform;
+}
+.aurora-blob-1 {
+  width: 50vw;
+  height: 50vw;
+  max-width: 620px;
+  max-height: 620px;
+  top: -10%;
+  left: -10%;
+  background: radial-gradient(circle, rgba(160, 141, 111, 0.9) 0%, rgba(160, 141, 111, 0) 70%);
+  animation: auroraDrift1 26s ease-in-out infinite;
+}
+.aurora-blob-2 {
+  width: 45vw;
+  height: 45vw;
+  max-width: 560px;
+  max-height: 560px;
+  bottom: -15%;
+  right: -10%;
+  background: radial-gradient(circle, rgba(127, 29, 29, 0.9) 0%, rgba(127, 29, 29, 0) 70%);
+  animation: auroraDrift2 32s ease-in-out infinite;
+}
+.aurora-blob-3 {
+  width: 35vw;
+  height: 35vw;
+  max-width: 420px;
+  max-height: 420px;
+  top: 40%;
+  left: 55%;
+  background: radial-gradient(circle, rgba(248, 113, 113, 0.7) 0%, rgba(248, 113, 113, 0) 70%);
+  animation: auroraDrift3 22s ease-in-out infinite;
+}
+
+@keyframes auroraDrift1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(8%, 10%) scale(1.15); }
+}
+@keyframes auroraDrift2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-10%, -8%) scale(1.1); }
+}
+@keyframes auroraDrift3 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-12%, 6%) scale(0.9); }
+}
+
+/* =========================================================================
+   Glitch Overlay — interferencia breve al cambiar de pantalla
+   ========================================================================= */
+.glitch-overlay-root {
+  animation: glitchFadeOut 0.42s steps(1) forwards;
+}
+@keyframes glitchFadeOut {
+  0%, 75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.glitch-slice {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  animation: glitchShift 0.42s steps(3) forwards;
+}
+.glitch-slice-r {
+  background: rgba(255, 20, 60, 0.16);
+}
+.glitch-slice-b {
+  background: rgba(80, 200, 255, 0.12);
+  animation-delay: 0.025s;
+}
+@keyframes glitchShift {
+  0% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.glitch-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.05) 0px,
+    rgba(255, 255, 255, 0.05) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: overlay;
+  animation: glitchFadeOut 0.42s steps(1) forwards;
+}
+
+/* =========================================================================
+   Lift Card — tarjeta que se "levanta" al pasar el mouse, como una tarjeta
+   física real (tiers de entrada, tickets emitidos, tarjetas de admin).
+   ========================================================================= */
+.lift-card {
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+  will-change: transform;
+}
+.lift-card:hover {
+  transform: translateY(-6px) scale(1.015);
+  box-shadow: 0 22px 45px -12px rgba(0, 0, 0, 0.55), 0 0 26px rgba(160, 141, 111, 0.18);
+}
+
+/* =========================================================================
+   Boot Loader — máscara girando en 3D real al iniciar la app
+   ========================================================================= */
+
+.boot-loader-spin {
+  transform-style: preserve-3d;
+  animation: bootMaskFloat3D 4.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Antes giraba 360° completos en el eje Y — con una imagen plana (foto de
+   la máscara, no un objeto 3D real), eso hace que a mitad del giro se vea
+   "aplastada" en una línea, lo cual se siente roto en vez de premium.
+   Ahora en cambio oscila suavemente entre -22° y 22°, como si la máscara
+   estuviera flotando y mirando de lado a lado — nunca llega a los 90°/270°
+   donde una imagen plana se ve mal, así que siempre se ve "de frente" con
+   volumen, nunca de canto. */
+@keyframes bootMaskFloat3D {
+  0%, 100% {
+    transform: rotateY(-22deg) rotateX(6deg) translateY(0px);
+  }
+  25% {
+    transform: rotateY(0deg) rotateX(3deg) translateY(-8px);
+  }
+  50% {
+    transform: rotateY(22deg) rotateX(6deg) translateY(0px);
+  }
+  75% {
+    transform: rotateY(0deg) rotateX(3deg) translateY(-8px);
+  }
+}
+
+.boot-loader-glow {
+  animation: bootGlowPulse 2.6s ease-in-out infinite;
+}
+
+@keyframes bootGlowPulse {
+  0%, 100% {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.15);
+  }
+}
+
+.boot-loader-dots span {
+  animation: bootDotBlink 1.4s ease-in-out infinite;
+}
+.boot-loader-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.boot-loader-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes bootDotBlink {
+  0%, 100% {
+    opacity: 0.2;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+   Antes solo se activaba con :hover — invisible en celular, donde no existe
+   "hover" con el dedo. Como este efecto vive en la tarjeta del pase (lo que
+   la gente muestra en la puerta desde su teléfono), ahora corre solo, en
+   bucle lento, para que TODOS lo vean sin necesidad de mouse. En pantallas
+   con mouse, sigue reforzándose también al pasar por encima. */
+/* Holographic Foil & Shimmer Reflection
+   Antes solo se activaba con :hover — invisible en celular, donde no existe
+   "hover" con el dedo. Como este efecto vive en la tarjeta del pase (lo que
+   la gente muestra en la puerta desde su teléfono), ahora corre solo, en
+   bucle lento, para que TODOS lo vean sin necesidad de mouse. En pantallas
+   con mouse, sigue reforzándose también al pasar por encima. */
+.holographic-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.holographic-card::after {
+  content: '';
+  position: absolute;
+  top: -100%;
+  left: -100%;
+  width: 300%;
+  height: 300%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.0) 30%,
+    rgba(160, 141, 111, 0.12) 42%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(160, 141, 111, 0.12) 58%,
+    rgba(255, 255, 255, 0.0) 70%,
+    transparent 100%
+  );
+  transform: translate(-30%, -30%) rotate(-15deg);
+  pointer-events: none;
+  opacity: 0;
+  animation: holoAutoShimmer 5s ease-in-out infinite;
+}
+
+.holographic-card:hover::after {
+  animation: holoStreak 1.6s ease-in-out infinite;
+}
+
+/* Recorre la tarjeta una vez cada 5s y se queda quieta el resto del tiempo
+   (no es un brillo constante molesto, es un guiño periódico). */
+@keyframes holoAutoShimmer {
+  0%, 80% {
+    opacity: 0;
+    transform: translate(-30%, -30%) rotate(-15deg);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(30%, 30%) rotate(-15deg);
+  }
+}
+
+@keyframes holoStreak {
+  0% {
+    opacity: 1;
+    transform: translate(-30%, -30%) rotate(-15deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(30%, 30%) rotate(-15deg);
+  }
+}
+
+/* Scanner Beam Animation for Passes */
+.scanner-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(160, 141, 111, 0.9), rgba(255, 255, 255, 0.95), rgba(160, 141, 111, 0.9), transparent);
+  box-shadow: 0 0 12px rgba(160, 141, 111, 0.8);
+  animation: scanMove 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes scanMove {
+  0% {
+    top: 5%;
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    top: 92%;
+    opacity: 0.3;
+  }
+}
+
+/* Audio Visualizer Wave Bars */
+@keyframes eqBar1 {
+  0%, 100% { height: 4px; }
+  50% { height: 14px; }
+}
+@keyframes eqBar2 {
+  0%, 100% { height: 12px; }
+  50% { height: 5px; }
+}
+@keyframes eqBar3 {
+  0%, 100% { height: 6px; }
+  50% { height: 16px; }
+}
+
+.animate-eq-1 {
+  animation: eqBar1 0.75s ease-in-out infinite;
+}
+.animate-eq-2 {
+  animation: eqBar2 0.6s ease-in-out infinite;
+}
+.animate-eq-3 {
+  animation: eqBar3 0.9s ease-in-out infinite;
+}
+
+/* Minimalist Luxury Button Styles */
+.btn-depth {
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+}
+
+.btn-depth:hover {
+  transform: translateY(-1px);
+}
+
+.btn-depth:active {
+  transform: translateY(1px);
+}
+
+/* Subtle scanlines & noise texture */
+.bg-scanlines {
+  background: linear-gradient(
+    rgba(18, 16, 16, 0) 50%, 
+    rgba(0, 0, 0, 0.25) 50%
+  ), linear-gradient(
+    90deg,
+    rgba(255, 0, 0, 0.02),
+    rgba(255, 255, 255, 0.01),
+    rgba(255, 0, 0, 0.02)
+  );
+  background-size: 100% 4px, 6px 100%;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080203;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a080c;
+  border-radius: 3px;
+  border: 1px solid rgba(226, 232, 240, 0.15);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #5c0f16;
+}
+
+/* =========================================================================
+   Efectos de categoría de evento — "Main Event" (llama) y "Secret
+   Sessions" (neón). Se aplican como clase envolvente alrededor de un
+   botón/tarjeta ya existente, sin cambiar su tamaño ni su layout.
+   ========================================================================= */
+
+@keyframes flame-flicker {
+  0%, 100% {
+    box-shadow:
+      0 0 14px 2px rgba(255, 100, 0, 0.55),
+      0 0 28px 7px rgba(220, 40, 0, 0.35);
+  }
+  25% {
+    box-shadow:
+      0 0 20px 4px rgba(255, 150, 20, 0.7),
+      0 0 34px 10px rgba(255, 80, 0, 0.5);
+  }
+  50% {
+    box-shadow:
+      0 0 10px 1px rgba(255, 60, 0, 0.45),
+      0 0 22px 5px rgba(180, 20, 0, 0.3);
+  }
+  75% {
+    box-shadow:
+      0 0 18px 3px rgba(255, 120, 10, 0.65),
+      0 0 30px 8px rgba(255, 70, 0, 0.45);
+  }
+}
+
+.flame-effect {
+  position: relative;
+  border-radius: inherit;
+  animation: flame-flicker 1.6s ease-in-out infinite;
+}
+
+/* Borde de neón "corriendo" alrededor del elemento — usa un
+   conic-gradient animado, recortado para que solo se vea el borde. */
+@property --neon-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes neon-rotate {
+  to {
+    --neon-angle: 360deg;
+  }
+}
+
+.neon-effect {
+  position: relative;
+  border-radius: inherit;
+  isolation: isolate;
+}
+
+.neon-effect::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--neon-angle),
+    transparent 0%,
+    #a8434e 8%,
+    #722F37 16%,
+    transparent 30%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: neon-rotate 2.8s linear infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.neon-effect::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--neon-angle),
+    transparent 0%,
+    rgba(168, 67, 78, 0.4) 8%,
+    rgba(114, 47, 55, 0.4) 16%,
+    transparent 30%
+  );
+  filter: blur(8px);
+  animation: neon-rotate 2.8s linear infinite;
+  pointer-events: none;
+  z-index: -2;
+}
+

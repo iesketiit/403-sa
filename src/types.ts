@@ -1,0 +1,200 @@
+export type UserRole = 'guest' | 'promoter' | 'admin';
+
+export type ScreenView = 
+  | 'select-event'
+  | 'home'
+  | 'request-access'
+  | 'login'
+  | 'guest-dashboard'
+  | 'promoter-dashboard'
+  | 'about'
+  | 'blog'
+  | 'blog-post'
+  | 'privacy'
+  | 'terms'
+  | 'refunds'
+  | 'payphone-confirm';
+
+export interface AccessRequest {
+  id: string;
+  fullName: string;
+  city: string;
+  email: string;
+  phone: string;
+  instagram: string;
+  tiktok?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  invitationCode?: string;
+  courtesyFromPromoter?: {
+    promoterId: string;
+    promoterName: string;
+    promoterCode: string;
+  };
+  promoterCodeUsed?: string;
+}
+
+export interface UserAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  city: string;
+  phone: string;
+  instagram: string;
+  tiktok?: string;
+  invitationCode: string;
+  // Ciudad/evento al que pertenece esta cuenta (si fue aprobada para una en
+  // particular) — no puede iniciar sesión desde la página de otra ciudad.
+  eventId?: string;
+  promoterData?: {
+    code: string;
+    commissionRate: number; // 0.10 - 0.15, según nivel actual
+    totalSalesCount: number;
+    totalEarned: number;
+    courtesiesSent: PromoterCourtesy[];
+    maxCourtesies: number; // 4
+    // Boletos del sorteo del viaje a Medellín — NO se acumulan entre
+    // niveles: reflejan el total del nivel actual (ej. al llegar a 15
+    // ventas, son 20 en total, no la suma de todos los niveles pasados).
+    raffleTickets: number;
+  };
+}
+
+export interface PromoterCourtesy {
+  id: string;
+  promoterId: string;
+  promoterCode: string;
+  guestName: string;
+  guestCity: string;
+  guestEmail: string;
+  guestPhone: string;
+  guestInstagram: string;
+  guestTiktok?: string;
+  courtesyCode: string;
+  status: 'aprobada_automatica';
+  createdAt: string;
+  ticketTier?: string;
+}
+
+export interface CompanionData {
+  fullName: string;
+  documentId: string;
+  email: string;
+  phone: string;
+  instagram: string;
+}
+
+export interface PurchasedTicket {
+  id: string;
+  userId: string;
+  buyerName: string;
+  buyerEmail: string;
+  ticketTier: string;
+  tierName: string;
+  quantity: 1 | 2;
+  unitPrice: number;
+  discountApplied: number;
+  totalPrice: number;
+  currency: string;
+  promoterCodeUsed?: string;
+  purchaseDate: string;
+  qrPayload: string;
+  companion?: CompanionData;
+  status: 'pending_verification' | 'valid' | 'used' | 'rejected';
+  transferBank?: 'pichincha' | 'otro';
+  bankAccountId?: string;
+}
+
+export interface BankAccount {
+  id: string;
+  eventId: string;
+  bankName: string;
+  accountNumber: string;
+  documentId: string;
+  accountHolder?: string;
+  qrImageUrl?: string;
+  displayOrder: number;
+}
+
+export interface TicketTier {
+  id: string;
+  name: string;
+  price: number;
+  // Descripción corta y opcional — qué incluye o qué distingue a esta
+  // localidad (ej. "Acceso a zona VIP con barra exclusiva").
+  description?: string;
+  // Fase de venta (ej. "Preventa 1") con su rango de fechas — solo
+  // informativo, no cambia el precio automáticamente ni bloquea la
+  // compra fuera de esas fechas.
+  phaseLabel?: string;
+  phaseStartDate?: string;
+  phaseEndDate?: string;
+  // Aforo máximo de esta localidad. 0 o undefined = sin límite (se puede
+  // comprar libremente hasta que tú establezcas un número).
+  capacity?: number;
+}
+
+export const EVENT_ICONS = [
+  'crown', 'skull', 'flame', 'moon', 'sword', 'shield',
+  'eye', 'star', 'ghost', 'bird', 'paw', 'waves',
+] as const;
+export type EventIcon = typeof EVENT_ICONS[number];
+
+export interface EventConfig {
+  id: string;
+  slug: string;
+  status: 'open' | 'coming_soon';
+  icon: EventIcon;
+  eventName: string;
+  edition: string;
+  city: string;
+  country: string;
+  currency: string;
+  targetDate: string; // ISO string
+  // Canción propia de esta ciudad (opcional) — subida desde King, suena
+  // en vez del paisaje sonoro genérico al abrir la ciudad.
+  backgroundMusicUrl?: string;
+  // Colaboración de marca (opcional) — cuando existe, esta ciudad se
+  // muestra con un diseño completamente distinto (video de fondo, logo
+  // del socio, color de acento propio) en vez del tema vino/dorado de
+  // siempre. Pensado para casos como "403 × DVOID" en Quito.
+  collabPartnerName?: string;
+  collabPartnerLogoUrl?: string;
+  collabBackgroundVideoUrl?: string;
+  collabAccentColor?: string; // hex, ej. "#ff5a1f"
+  collabTextColor?: string; // hex, ej. "#f2ead9"
+  collabFontFamily?: string; // 'Marcellus' | 'Cinzel' | 'Cinzel Decorative' | 'Cormorant Garamond'
+  specialLogoUrl?: string;
+  // Categoría del evento — define la etiqueta junto al nombre de la
+  // ciudad, la descripción fija en su página, y el efecto visual
+  // (llama o neón) que rodea sus botones.
+  category?: 'main_event' | 'secret_sessions';
+  minAge: number;
+  unlisted?: boolean;
+  locationRevealed: boolean;
+  secretVenueName: string;
+  secretAddress: string;
+  secretCoordinates: string;
+  secretHints: string[];
+  whatToFindRevealed: boolean;
+  whatToFindItems: {
+    title: string;
+    description: string;
+    iconName: string;
+    locked: boolean;
+  }[];
+  ticketTiers: TicketTier[];
+}
+
+// Ficha ligera para la home multi-evento (botones por ciudad)
+export interface PublicEventSummary {
+  id: string;
+  slug: string;
+  city: string;
+  country: string;
+  eventName: string;
+  icon: EventIcon;
+  status: 'open' | 'coming_soon';
+  category?: 'main_event' | 'secret_sessions';
+}

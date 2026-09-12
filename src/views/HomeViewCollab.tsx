@@ -1,0 +1,253 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Play } from 'lucide-react';
+import { ScreenView, EventConfig } from '../types';
+import { sound } from '../utils/soundEngine';
+import { Countdown } from '../components/Countdown';
+import { ScrambleText } from '../components/ScrambleText';
+import { Magnetic } from '../components/Magnetic';
+import { ShatteringMask } from '../components/ShatteringMask';
+
+const SHATTER_DURATION = 1.1;
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = () => setIsMobile(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return isMobile;
+}
+
+interface HomeViewCollabProps {
+  eventConfig: EventConfig;
+  onNavigate: (screen: ScreenView) => void;
+}
+
+type MaskPhase = 'idle' | 'shattering' | 'revealed';
+
+function fontClassFor(family?: string): string {
+  switch (family) {
+    case 'Cinzel':
+      return 'font-cinzel';
+    case 'Cinzel Decorative':
+      return 'font-cinzel-dec';
+    case 'Cormorant Garamond':
+      return 'font-cormorant';
+    default:
+      return 'font-marcellus';
+  }
+}
+
+export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onNavigate }) => {
+  const accent = eventConfig.collabAccentColor || '#ff5a1f';
+  const textColor = eventConfig.collabTextColor || '#f2ead9';
+  const fontClass = fontClassFor(eventConfig.collabFontFamily);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const isMobile = useIsMobile();
+
+  const maskStorageKey = `403-mask-revealed-${eventConfig.slug}`;
+  const [phase, setPhase] = useState<MaskPhase>(() =>
+    sessionStorage.getItem(maskStorageKey) === '1' ? 'revealed' : 'idle'
+  );
+
+  const revealContent = () => {
+    setPhase('revealed');
+    sessionStorage.setItem(maskStorageKey, '1');
+  };
+
+  const handleExecuteRitual = () => {
+    if (phase !== 'idle') return;
+
+    if (eventConfig.backgroundMusicUrl) {
+      sound.playCustomTrack(eventConfig.backgroundMusicUrl);
+    } else {
+      sound.startAmbient();
+    }
+    sound.playGreekOlymposRitual();
+
+    if (isMobile) {
+      revealContent();
+      return;
+    }
+    setPhase('shattering');
+  };
+
+  const handleMaskDestroyed = () => {
+    revealContent();
+  };
+
+  useEffect(() => {
+    videoRef.current?.play().catch(() => {});
+  }, []);
+
+  const formattedDate = new Date(eventConfig.targetDate)
+    .toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })
+    .toUpperCase();
+
+  return (
+    <div className="relative w-full min-h-screen overflow-hidden bg-black flex flex-col">
+      {eventConfig.collabBackgroundVideoUrl && (
+        <video
+          ref={videoRef}
+          src={eventConfig.collabBackgroundVideoUrl}
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      )}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.45) 45%, rgba(0,0,0,0.65) 100%), linear-gradient(0deg, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.1) 35%, rgba(0,0,0,0.3) 70%, rgba(0,0,0,0.85) 100%)',
+        }}
+      />
+
+      <AnimatePresence>
+        {phase !== 'revealed' && (
+          <motion.div
+            exit={{ opacity: 0, transition: { duration: 0.2 } }}
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4"
+          >
+            <button
+              type="button"
+              onClick={handleExecuteRitual}
+              onMouseEnter={() => phase === 'idle' && sound.playHover()}
+              disabled={phase !== 'idle'}
+              title="Presiona la máscara para iniciar"
+              className={`relative w-56 sm:w-80 transition-transform duration-500 ${
+                phase === 'idle' ? 'cursor-pointer hover:scale-[1.03] active:scale-[0.98]' : 'cursor-default'
+              }`}
+            >
+              {phase === 'idle' && (
+                <motion.div
+                  animate={{ opacity: [0.15, 0.4, 0.15], scale: [0.95, 1, 0.95] }}
+                  transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                  className="absolute inset-0 -z-10 rounded-full blur-2xl pointer-events-none"
+                  style={{ backgroundColor: `${accent}33` }}
+                />
+              )}
+              {isMobile ? (
+                <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
+                  <div
+                    className="relative w-20 h-20 rounded-full border flex items-center justify-center bg-black/50"
+                    style={{ borderColor: `${textColor}33` }}
+                  >
+                    <Play className="w-6 h-6 translate-x-0.5" style={{ color: textColor }} fill="currentColor" />
+                  </div>
+                </div>
+              ) : (
+                <ShatteringMask phase={phase} duration={SHATTER_DURATION} onDone={handleMaskDestroyed} />
+              )}
+            </button>
+
+            {phase === 'idle' && (
+              <button
+                onClick={handleExecuteRitual}
+                onMouseEnter={() => sound.playHover()}
+                className={`${fontClass} text-[10px] sm:text-xs tracking-[0.4em] uppercase transition-colors cursor-pointer`}
+                style={{ color: `${textColor}99` }}
+              >
+                Toca para entrar
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {phase === 'revealed' && (
+        <>
+          <div className="relative z-10 flex items-center justify-between px-6 sm:px-10 pt-6 sm:pt-8">
+            <div className="flex items-center gap-2">
+              <img src="/logo-403.png" alt="403" className="h-6 sm:h-8 w-auto object-contain" />
+              {eventConfig.collabPartnerName && (
+                <span className={`${fontClass} text-xs sm:text-sm tracking-[0.3em] uppercase`} style={{ color: textColor }}>
+                  × {eventConfig.collabPartnerName}
+                </span>
+              )}
+            </div>
+            {eventConfig.collabPartnerLogoUrl && (
+              <img
+                src={eventConfig.collabPartnerLogoUrl}
+                alt={eventConfig.collabPartnerName}
+                className="h-6 sm:h-8 w-auto object-contain opacity-90"
+              />
+            )}
+          </div>
+
+          <div className="relative z-10 flex-1 flex flex-col justify-center items-center px-6 sm:px-14 text-center">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: 'easeOut' }}
+            >
+              <h1 className={`${fontClass} text-6xl sm:text-8xl tracking-wide leading-none mb-4`} style={{ color: textColor }}>
+                {eventConfig.collabPartnerName ? `${eventConfig.collabPartnerName} X 403` : eventConfig.city}
+              </h1>
+              <p className={`${fontClass} text-sm sm:text-base tracking-[0.25em] uppercase mb-8`} style={{ color: textColor, opacity: 0.9 }}>
+                {formattedDate}
+              </p>
+            </motion.div>
+          </div>
+
+          <div className="relative z-10 flex flex-col items-center pb-10 sm:pb-14 px-6">
+            <div className="mb-10 sm:mb-16">
+              <Countdown targetDateIso={eventConfig.targetDate} />
+            </div>
+
+            <div className="flex flex-col items-center gap-6">
+              <p className={`${fontClass} text-[11px] sm:text-xs tracking-[0.4em] uppercase`} style={{ color: textColor, opacity: 0.8 }}>
+                No todos entran
+              </p>
+
+              <motion.div
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.2 }}
+                className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-md"
+              >
+                <Magnetic strength={10} className="w-full sm:w-1/2">
+                  <button
+                    onClick={() => {
+                      sound.playPortalTransition();
+                      onNavigate('request-access');
+                    }}
+                    onMouseEnter={() => sound.playButtonHover()}
+                    className={`w-full py-3.5 px-6 rounded-md bg-black/40 border text-slate-200 hover:text-white ${fontClass} text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 cursor-pointer`}
+                    style={{ borderColor: `${accent}66` }}
+                    onMouseOver={e => (e.currentTarget.style.borderColor = accent)}
+                    onMouseOut={e => (e.currentTarget.style.borderColor = `${accent}66`)}
+                  >
+                    <ScrambleText text="SOLICITAR ACCESO" duration={650} />
+                  </button>
+                </Magnetic>
+
+                <Magnetic strength={10} className="w-full sm:w-1/2">
+                  <button
+                    onClick={() => {
+                      sound.playPortalTransition();
+                      onNavigate('login');
+                    }}
+                    onMouseEnter={() => sound.playButtonHover()}
+                    className={`w-full py-3.5 px-6 rounded-md border text-slate-200 hover:text-white ${fontClass} text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 cursor-pointer`}
+                    style={{ backgroundColor: `${accent}1a`, borderColor: accent }}
+                  >
+                    <ScrambleText text="ACCEDER" duration={650} />
+                  </button>
+                </Magnetic>
+              </motion.div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};

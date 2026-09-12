@@ -1,0 +1,6 @@
+{
+  "name": "403",
+  "description": "Página exclusiva y misteriosa para el evento 403 con fases de solicitud de acceso, pasarela de entradas seguras, portal para invitados y panel de Arcontes para promotores.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,650 @@
+import { supabase } from './supabaseClient';
+import { formatMoney } from './money';
+import {
+  UserAccount,
+  AccessRequest,
+  PurchasedTicket,
+  EventConfig,
+  PromoterCourtesy,
+  PublicEventSummary,
+  BankAccount,
+} from '../types';
+
+// ---------------------------------------------------------------------------
+// Mappers: filas de Supabase (snake_case) <-> tipos de la app (camelCase)
+// ---------------------------------------------------------------------------
+
+const mapPromoterData = (pdata: any) =>
+  pdata
+    ? {
+        code: pdata.code,
+        commissionRate: pdata.commission_rate ?? 0.1,
+        totalSalesCount: pdata.total_sales_count ?? 0,
+        totalEarned: pdata.total_earned ?? 0,
+        maxCourtesies: pdata.max_courtesies ?? 4,
+        courtesiesSent: (pdata.courtesies_sent ?? []) as PromoterCourtesy[],
+        raffleTickets: pdata.raffle_tickets ?? 1,
+      }
+    : undefined;
+
+const mapProfile = (row: any): UserAccount => ({
+  id: row.id,
+  fullName: row.full_name,
+  email: row.email,
+  role: row.role,
+  city: row.city ?? '',
+  phone: row.phone ?? '',
+  instagram: row.instagram ?? '',
+  tiktok: row.tiktok ?? undefined,
+  invitationCode: row.invitation_code ?? '',
+  eventId: row.event_id ?? undefined,
+  promoterData: mapPromoterData(row.promoter_data),
+});
+
+const mapAccessRequest = (row: any): AccessRequest => ({
+  id: row.id,
+  fullName: row.full_name,
+  city: row.city,
+  email: row.email,
+  phone: row.phone,
+  instagram: row.instagram,
+  tiktok: row.tiktok ?? undefined,
+  status: row.status,
+  createdAt: row.created_at,
+  invitationCode: row.invitation_code ?? undefined,
+  courtesyFromPromoter: row.courtesy_from_promoter ?? undefined,
+  promoterCodeUsed: row.promoter_code_used ?? undefined,
+});
+
+const mapTicket = (row: any): PurchasedTicket => ({
+  id: row.id,
+  userId: row.user_id,
+  buyerName: row.buyer_name,
+  buyerEmail: row.buyer_email,
+  ticketTier: row.ticket_tier,
+  tierName: row.tier_name,
+  quantity: row.quantity,
+  unitPrice: Number(row.unit_price),
+  discountApplied: Number(row.discount_applied),
+  totalPrice: Number(row.total_price),
+  currency: row.currency,
+  promoterCodeUsed: row.promoter_code_used ?? undefined,
+  purchaseDate: row.purchase_date,
+  qrPayload: row.qr_payload,
+  companion: row.companion ?? undefined,
+  status: row.status,
+  transferBank: row.transfer_bank ?? undefined,
+  bankAccountId: row.bank_account_id ?? undefined,
+});
+
+// ---------------------------------------------------------------------------
+// Autenticación / Perfil actual
+// ---------------------------------------------------------------------------
+
+export const getCurrentUser = async (): Promise<UserAccount | null> => {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user) return null;
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', session.user.id)
+    .single();
+
+  if (error || !data) return null;
+  return mapProfile(data);
+};
+
+export const signIn = async (
+  email: string,
+  password: string,
+  eventId?: string
+): Promise<{ user?: UserAccount; error?: string }> => {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error || !data.user) {
+    return { error: 'Credenciales no autorizadas en el sistema 403. Verifica tus datos o solicita acceso.' };
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', data.user.id)
+    .single();
+
+  if (profileError || !profile) {
+    await supabase.auth.signOut();
+    return { error: 'Tu cuenta existe pero aún no tiene un perfil 403 asociado. Contacta a un Arconte.' };
+  }
+
+  // Tu cuenta pertenece a la ciudad para la que fuiste aprobado — no se
+  // puede usar para entrar a la página de otra ciudad distinta.
+  if (eventId && profile.event_id && profile.event_id !== eventId) {
+    await supabase.auth.signOut();
+    return {
+      error: 'Esta cuenta pertenece a otra ciudad de 403. Inicia sesión desde la página de esa ciudad.',
+    };
+  }
+
+  return { user: mapProfile(profile) };
+};
+
+export const signOutUser = async (): Promise<void> => {
+  await supabase.auth.signOut();
+};
+
+// Permite al invitado cambiar la contraseña temporal que le enviamos por
+// correo al aprobar su solicitud, por una que él prefiera.
+export const changePassword = async (
+  newPassword: string
+): Promise<{ success: boolean; error?: string }> => {
+  if (newPassword.length < 8) {
+    return { success: false, error: 'La nueva contraseña debe tener al menos 8 caracteres.' };
+  }
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) return { success: false, error: error.message };
+  return { success: true };
+};
+
+// Autoregistro de invitado aprobado: crea la cuenta de Auth y canjea el código.
+//
+// IMPORTANTE: esta función es "auto-reparable". Si el usuario ya tiene una
+// cuenta de Auth creada de un intento anterior (código equivocado la primera
+// vez, conexión caída a medio proceso, doble clic, etc.), Supabase devuelve
+// "User already registered" en el signUp. Antes, eso dejaba a la persona
+// atrapada para siempre: no podía "registrarse" (la cuenta ya existía) pero
+// tampoco tenía perfil (nunca se llegó a canjear el código). Ahora, si el
+// signUp falla por esa razón, intentamos iniciar sesión con la contraseña que
+// la persona acaba de escribir y seguimos con el canje normalmente.
+export const registerWithInvitation = async (
+  email: string,
+  password: string,
+  invitationCode: string
+): Promise<{ user?: UserAccount; error?: string }> => {
+  const { data: signUpData, error: signUpError } = await supabase.auth.signUp({ email, password });
+
+  let hasSession = !!signUpData?.session;
+
+  if (signUpError) {
+    const alreadyRegistered = /already registered|already exists/i.test(signUpError.message);
+
+    if (!alreadyRegistered) {
+      return { error: signUpError.message };
+    }
+
+    // La cuenta de Auth ya existía. Probamos entrar con la contraseña que
+    // la persona ingresó ahora mismo en este formulario.
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (signInError) {
+      // Puede que ya haya completado la activación antes (perfil ya existe)
+      // o que simplemente esté escribiendo mal la contraseña de esa cuenta.
+      return {
+        error:
+          'Ya existe una cuenta con este correo. Si ya activaste tu invitación antes, ve a "Iniciar Sesión" con tu contraseña. Si no la recuerdas, usa la opción de recuperar contraseña — no vuelvas a intentar "Activar Invitación" con otra contraseña.',
+      };
+    }
+
+    hasSession = true;
+  }
+
+  // Si la confirmación de correo está activada en el proyecto, puede no haber
+  // sesión inmediata tras el signUp. Intentamos iniciar sesión igualmente.
+  if (!hasSession) {
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    if (signInError) {
+      return {
+        error:
+          'Cuenta creada. Si tu proyecto requiere confirmación por correo, verifica tu bandeja y luego inicia sesión para activar tu invitación.',
+      };
+    }
+  }
+
+  const { error: redeemError } = await supabase.rpc('redeem_invitation', {
+    p_code: invitationCode.trim(),
+  });
+
+  if (redeemError) {
+    // Si el canje falla (p. ej. porque ya se había canjeado en un intento
+    // previo que sí llegó hasta aquí), revisamos si el perfil ya existe antes
+    // de reportar error — así no bloqueamos a alguien que en realidad ya
+    // completó su registro.
+    const existingUser = await getCurrentUser();
+    if (existingUser) {
+      return { user: existingUser };
+    }
+    return { error: redeemError.message };
+  }
+
+  const user = await getCurrentUser();
+  if (!user) {
+    return { error: 'No se pudo cargar tu perfil después del registro. Intenta iniciar sesión.' };
+  }
+  return { user };
+};
+
+export const updateProfile = async (
+  userId: string,
+  updates: Partial<Pick<UserAccount, 'fullName' | 'city' | 'phone' | 'instagram' | 'tiktok'>>
+): Promise<UserAccount | null> => {
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({
+      full_name: updates.fullName,
+      city: updates.city,
+      phone: updates.phone,
+      instagram: updates.instagram,
+      tiktok: updates.tiktok,
+    })
+    .eq('id', userId)
+    .select('*')
+    .single();
+
+  if (error || !data) return null;
+  return mapProfile(data);
+};
+
+export const refreshUser = async (userId: string): Promise<UserAccount | null> => {
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
+  if (error || !data) return null;
+  return mapProfile(data);
+};
+
+// ---------------------------------------------------------------------------
+// Solicitudes de acceso
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Notificación de WhatsApp al admin (solicitud o compra nueva). Nunca
+// bloquea ni rompe el flujo del usuario si falla — solo se registra en
+// consola, la persona que está solicitando/comprando no debe notarlo.
+//
+// El mensaje se arma DENTRO de la función del servidor (nunca se manda
+// texto libre desde aquí) — así, aunque alguien intente llamar a la
+// función directo, no puede inyectar contenido arbitrario al WhatsApp
+// real del admin.
+// ---------------------------------------------------------------------------
+const notifyAdminWhatsApp = (type: 'new_request' | 'new_purchase', fields: Record<string, string | number>) => {
+  supabase.functions.invoke('notify-whatsapp', { body: { type, fields } }).catch((err: unknown) => {
+    console.error('❌ 403 — Error enviando notificación de WhatsApp:', err);
+  });
+};
+
+// Versiones vigentes de las políticas — deben coincidir con el pie de
+// página de /privacidad y /terminos. Cámbialas ahí y aquí cuando publiques
+// una actualización real de esos textos.
+export const PRIVACY_POLICY_VERSION = '2026-08-30';
+export const TERMS_VERSION = '2026-08-30';
+
+export const saveAccessRequest = async (
+  req: Pick<AccessRequest, 'fullName' | 'city' | 'email' | 'phone' | 'instagram' | 'tiktok' | 'promoterCodeUsed'>,
+  eventId: string | undefined,
+  consent: { birthdate: string; privacyConsent: boolean; socialReviewConsent: boolean; marketingConsent: boolean }
+): Promise<{ data?: AccessRequest; error?: string }> => {
+  const { data, error } = await supabase
+    .rpc('submit_access_request', {
+      p_full_name: req.fullName,
+      p_city: req.city,
+      p_email: req.email,
+      p_phone: req.phone,
+      p_instagram: req.instagram,
+      p_tiktok: req.tiktok ?? null,
+      p_event_id: eventId ?? null,
+      p_birthdate: consent.birthdate,
+      p_privacy_consent: consent.privacyConsent,
+      p_social_review_consent: consent.socialReviewConsent,
+      p_marketing_consent: consent.marketingConsent,
+      p_privacy_policy_version: PRIVACY_POLICY_VERSION,
+      p_terms_version: TERMS_VERSION,
+      p_promoter_code_used: req.promoterCodeUsed?.trim() ? req.promoterCodeUsed.trim().toUpperCase() : null,
+    })
+    .single();
+
+  if (error || !data) {
+    const msg = error?.message ?? '';
+    if (msg.includes('DUPLICATE_REQUEST')) {
+      return {
+        error:
+          'Ya existe una solicitud registrada con este correo para este evento. Si crees que esto es un error, escríbenos por WhatsApp.',
+      };
+    }
+    if (msg.includes('UNDER_AGE')) {
+      return { error: 'No cumples la edad mínima requerida para este evento. No podemos procesar tu solicitud.' };
+    }
+    if (msg.includes('INVALID_PROMOTER_CODE')) {
+      return { error: 'El código de Arconte que ingresaste no es válido. Corrígelo o déjalo vacío para continuar.' };
+    }
+    if (msg.includes('CONSENT_REQUIRED')) {
+      return { error: 'Debes aceptar la Política de Privacidad y autorizar la revisión de tus redes para continuar.' };
+    }
+    if (msg.includes('BIRTHDATE_REQUIRED')) {
+      return { error: 'Tu fecha de nacimiento es obligatoria.' };
+    }
+    return { error: error?.message || 'No se pudo enviar la solicitud.' };
+  }
+
+  const mapped = mapAccessRequest(data);
+
+  // -------------------------------------------------------------------------
+  // Enviar correo de confirmación de solicitud recibida
+  // -------------------------------------------------------------------------
+
+  const { data: emailData, error: emailError } = await supabase.functions.invoke(
+    'send-request-confirmation',
+    {
+      body: {
+        requestId: mapped.id,
+      },
+    }
+  );
+
+  if (emailError) {
+    console.error('❌ 403 — Error enviando correo de solicitud recibida:', emailError);
+  } else {
+    console.log('📧 403 — Correo de solicitud recibida enviado:', emailData);
+  }
+
+  notifyAdminWhatsApp('new_request', {
+    fullName: mapped.fullName,
+    city: mapped.city,
+    email: mapped.email,
+  });
+
+  return { data: mapped };
+};
+
+export const lookupAccessRequest = async (query: string): Promise<AccessRequest | null> => {
+  const { data, error } = await supabase.rpc('lookup_access_request', { p_query: query.trim() });
+  if (error || !data || data.length === 0) return null;
+  const row = data[0];
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    city: row.city,
+    email: row.email ?? '',
+    phone: '',
+    instagram: row.instagram ?? '',
+    status: row.status,
+    createdAt: row.created_at,
+    invitationCode: row.invitation_code ?? undefined,
+  };
+};
+
+// ---------------------------------------------------------------------------
+// Cortesías de promotor
+// ---------------------------------------------------------------------------
+
+// Un promotor regala una cortesía. Ya no queda pendiente de que el
+// invitado "active" nada: la Edge Function create-courtesy crea la cuenta
+// directamente (correo + contraseña simple) y le manda el correo con esas
+// credenciales listas, igual que pasa al aprobar una solicitud normal.
+export const addPromoterCourtesy = async (
+  courtesyData: Omit<
+    PromoterCourtesy,
+    'id' | 'createdAt' | 'status' | 'courtesyCode' | 'promoterId' | 'promoterCode'
+  >
+): Promise<{ success: boolean; error?: string; courtesy?: { id: string; courtesyCode: string } }> => {
+  const { data, error } = await supabase.functions.invoke('create-courtesy', {
+    body: {
+      guestName: courtesyData.guestName,
+      guestCity: courtesyData.guestCity,
+      guestEmail: courtesyData.guestEmail,
+      guestPhone: courtesyData.guestPhone,
+      guestInstagram: courtesyData.guestInstagram,
+      guestTiktok: courtesyData.guestTiktok ?? null,
+      ticketTier: courtesyData.ticketTier,
+    },
+  });
+
+  if (error) return { success: false, error: error.message };
+  if (!data?.success) return { success: false, error: data?.error || 'No se pudo crear la cortesía.' };
+
+  return { success: true, courtesy: data.courtesy };
+};
+
+export const getPromoterCourtesies = async (promoterId: string): Promise<PromoterCourtesy[]> => {
+  const { data, error } = await supabase
+    .from('promoter_courtesies')
+    .select('*')
+    .eq('promoter_id', promoterId)
+    .order('created_at', { ascending: false });
+
+  if (error || !data) return [];
+  return data.map((row: any) => ({
+    id: row.id,
+    promoterId: row.promoter_id,
+    promoterCode: row.promoter_code,
+    guestName: row.guest_name,
+    guestCity: row.guest_city ?? '',
+    guestEmail: row.guest_email,
+    guestPhone: row.guest_phone ?? '',
+    guestInstagram: row.guest_instagram ?? '',
+    guestTiktok: row.guest_tiktok ?? undefined,
+    courtesyCode: row.courtesy_code,
+    status: row.status,
+    createdAt: row.created_at,
+    ticketTier: row.ticket_tier ?? undefined,
+  }));
+};
+
+// ---------------------------------------------------------------------------
+// Entradas
+// ---------------------------------------------------------------------------
+
+export const getPurchasedTickets = async (userId: string): Promise<PurchasedTicket[]> => {
+  const { data, error } = await supabase
+    .from('purchased_tickets')
+    .select('*')
+    .eq('user_id', userId)
+    .order('purchase_date', { ascending: false });
+
+  if (error || !data) return [];
+  return data.map(mapTicket);
+};
+
+// Cuántas entradas de esta localidad ya están vendidas/reservadas — para
+// respetar el aforo máximo que se configura en King (0 = sin límite).
+// Verifica si un código de promotor es real antes de aplicar el
+// descuento — antes esto solo revisaba si el texto contenía "ARCONTE" o
+// "403", lo cual dejaba aplicar el descuento con cualquier código
+// inventado. Ahora sí se confirma contra la base de datos.
+export const validatePromoterCode = async (code: string): Promise<boolean> => {
+  const { data, error } = await supabase.rpc('validate_promoter_code', { p_code: code });
+  if (error) return false;
+  return !!data;
+};
+
+// ---------------------------------------------------------------------------
+// Confirmar un pago con tarjeta (Payphone) — nunca confía en los
+// parámetros de la URL por sí solos, el servidor le pregunta a Payphone
+// directamente si el pago de verdad se aprobó.
+// ---------------------------------------------------------------------------
+export const confirmPayphonePayment = async (
+  id: string,
+  clientTransactionId: string,
+  pendingPurchaseId: string
+): Promise<{ approved?: boolean; error?: string }> => {
+  const { data, error } = await supabase.functions.invoke('payphone-confirm', {
+    body: { id, clientTransactionId, pendingPurchaseId },
+  });
+  if (error) {
+    return { error: error.message || 'No se pudo confirmar el pago.' };
+  }
+  if (data?.error) {
+    return { error: data.error };
+  }
+  return { approved: !!data?.approved };
+};
+
+export const getTierSoldQuantity = async (eventId: string, tierId: string): Promise<number> => {
+  const { data, error } = await supabase
+    .from('purchased_tickets')
+    .select('quantity')
+    .eq('event_id', eventId)
+    .eq('ticket_tier', tierId)
+    .in('status', ['valid', 'pending_verification', 'used']);
+  if (error || !data) return 0;
+  return data.reduce((sum, r) => sum + (r.quantity || 0), 0);
+};
+
+const mapBankAccount = (row: any): BankAccount => ({
+  id: row.id,
+  eventId: row.event_id,
+  bankName: row.bank_name,
+  accountNumber: row.account_number,
+  documentId: row.document_id,
+  accountHolder: row.account_holder ?? undefined,
+  qrImageUrl: row.qr_image_url ?? undefined,
+  displayOrder: row.display_order ?? 0,
+});
+
+// Cuentas bancarias configuradas para este evento — el comprador elige cuál
+// le facilita más. Ya no es una sola cuenta fija para todos los eventos.
+export const getBankAccounts = async (eventId: string): Promise<BankAccount[]> => {
+  const { data, error } = await supabase
+    .from('event_bank_accounts')
+    .select('*')
+    .eq('event_id', eventId)
+    .order('display_order', { ascending: true });
+  if (error || !data) return [];
+  return data.map(mapBankAccount);
+};
+
+export const savePurchasedTicket = async (
+  ticket: Omit<PurchasedTicket, 'id' | 'purchaseDate'>,
+  eventId?: string
+): Promise<{ data?: PurchasedTicket; error?: string }> => {
+  const { data, error } = await supabase
+    .from('purchased_tickets')
+    .insert({
+      user_id: ticket.userId,
+      buyer_name: ticket.buyerName,
+      buyer_email: ticket.buyerEmail,
+      ticket_tier: ticket.ticketTier,
+      tier_name: ticket.tierName,
+      quantity: ticket.quantity,
+      unit_price: ticket.unitPrice,
+      discount_applied: ticket.discountApplied,
+      total_price: ticket.totalPrice,
+      currency: ticket.currency,
+      promoter_code_used: ticket.promoterCodeUsed ?? null,
+      qr_payload: ticket.qrPayload,
+      companion: ticket.companion ?? null,
+      status: ticket.status,
+      transfer_bank: ticket.transferBank ?? null,
+      bank_account_id: ticket.bankAccountId ?? null,
+      event_id: eventId ?? null,
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    if (error?.message?.includes('PURCHASE_DEADLINE_PASSED')) {
+      return {
+        error:
+          'Tu plazo de compra ya venció (hasta las 23:59 del día anterior al evento). Contacta a un Arconte por WhatsApp si crees que esto es un error.',
+      };
+    }
+    if (error?.message?.includes('DUPLICATE_PURCHASE_DETECTED')) {
+      return {
+        error:
+          'Ya registramos una compra igual a esta hace un momento — evita hacer doble click. Si crees que esto es un error, contacta a un Arconte por WhatsApp.',
+      };
+    }
+    return { error: error?.message || 'No se pudo registrar la compra.' };
+  }
+  const mappedTicket = mapTicket(data);
+
+  notifyAdminWhatsApp('new_purchase', {
+    buyerName: mappedTicket.buyerName,
+    tierName: mappedTicket.tierName,
+    quantity: mappedTicket.quantity,
+    totalFormatted: formatMoney(mappedTicket.totalPrice, mappedTicket.currency),
+  });
+
+  return { data: mappedTicket };
+};
+
+// ---------------------------------------------------------------------------
+// Configuración del evento (lectura pública; escritura solo desde king403)
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Eventos (multi-ciudad). Lectura pública; escritura solo desde king403.
+// ---------------------------------------------------------------------------
+
+const mapEvent = (data: any): EventConfig => ({
+  id: data.id,
+  slug: data.slug,
+  status: data.status,
+  icon: data.icon ?? 'crown',
+  eventName: data.event_name,
+  edition: data.edition,
+  city: data.city,
+  country: data.country ?? 'Ecuador',
+  currency: data.currency ?? 'USD',
+  targetDate: data.target_date,
+  backgroundMusicUrl: data.background_music_url ?? undefined,
+  collabPartnerName: data.collab_partner_name ?? undefined,
+  collabPartnerLogoUrl: data.collab_partner_logo_url ?? undefined,
+  collabBackgroundVideoUrl: data.collab_background_video_url ?? undefined,
+  collabAccentColor: data.collab_accent_color ?? undefined,
+  collabTextColor: data.collab_text_color ?? undefined,
+  collabFontFamily: data.collab_font_family ?? undefined,
+  specialLogoUrl: data.special_logo_url ?? undefined,
+  category: data.category ?? undefined,
+  minAge: data.min_age ?? 18,
+  unlisted: data.unlisted ?? false,
+  locationRevealed: data.location_revealed,
+  secretVenueName: data.secret_venue_name ?? '',
+  secretAddress: data.secret_address ?? '',
+  secretCoordinates: data.secret_coordinates ?? '',
+  secretHints: data.secret_hints ?? [],
+  whatToFindRevealed: data.what_to_find_revealed,
+  whatToFindItems: data.what_to_find_items ?? [],
+  ticketTiers: (data.ticket_tiers ?? []).map((t: any) => ({
+    id: t.id,
+    name: t.name,
+    price: t.price ?? t.priceUsd ?? 0,
+    description: t.description ?? undefined,
+    phaseLabel: t.phaseLabel ?? undefined,
+    phaseStartDate: t.phaseStartDate ?? undefined,
+    phaseEndDate: t.phaseEndDate ?? undefined,
+    capacity: t.capacity ?? undefined,
+  })),
+});
+
+// Lista ligera para la home multi-evento (botones por ciudad). Trae todos
+// los eventos (abiertos y "próximamente") para poder pintar ambos estados.
+export const getPublicEvents = async (): Promise<PublicEventSummary[]> => {
+  const { data, error } = await supabase
+    .from('events')
+    .select('id, slug, city, country, event_name, status, icon, category')
+    .eq('unlisted', false)
+    .order('display_order', { ascending: true, nullsFirst: false })
+    .order('created_at', { ascending: true });
+
+  if (error || !data) return [];
+
+  return data.map((row: any) => ({
+    id: row.id,
+    slug: row.slug,
+    city: row.city,
+    country: row.country,
+    eventName: row.event_name,
+    icon: row.icon ?? 'crown',
+    status: row.status,
+    category: row.category ?? undefined,
+  }));
+};
+
+// Config completa de UN evento por su slug (para la página propia de esa ciudad)
+export const getEventConfig = async (slug: string): Promise<EventConfig | null> => {
+  const { data, error } = await supabase
+    .from('events')
+    .select('*')
+    .eq('slug', slug)
+    .single();
+
+  if (error || !data) return null;
+  return mapEvent(data);
+};

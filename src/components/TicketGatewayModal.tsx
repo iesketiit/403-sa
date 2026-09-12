@@ -1,0 +1,929 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  X, 
+  ShieldCheck, 
+  Landmark, 
+  Lock, 
+  Sparkles, 
+  QrCode, 
+  CheckCircle2, 
+  ArrowRight, 
+  UserCheck, 
+  Download,
+  Copy,
+  Clock,
+  AlertCircle,
+  MessageCircle,
+  ZoomIn
+} from 'lucide-react';
+import confetti from 'canvas-confetti';
+import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount } from '../types';
+import { savePurchasedTicket, getTierSoldQuantity, getBankAccounts, validatePromoterCode } from '../utils/api';
+import { sound } from '../utils/soundEngine';
+import { buildWhatsAppProofLink } from '../utils/whatsapp';
+import { formatMoney, formatPhaseDate } from '../utils/money';
+import { TiltCard } from './TiltCard';
+import { PayphoneWidget } from './PayphoneWidget';
+
+const PAYPHONE_TOKEN = import.meta.env.VITE_PAYPHONE_TOKEN as string;
+const PAYPHONE_STORE_ID = import.meta.env.VITE_PAYPHONE_STORE_ID as string;
+
+const DEFAULT_TIERS: EventConfig['ticketTiers'] = [
+  { id: 'VIP', name: 'Pase Ritual VIP 403', price: 150 },
+  { id: 'IMMERSIVE', name: 'Experiencia Inmersiva Arconte', price: 260 },
+];
+
+interface TicketGatewayModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  currentUser: UserAccount;
+  onTicketPurchased: (ticket: PurchasedTicket) => void;
+  initialQuantity?: number;
+  initialTier?: string;
+  ticketTiers?: EventConfig['ticketTiers'];
+  /** Moneda del evento (COP, USD, MXN...) — define cómo se muestran y
+   * registran los precios de este pase. */
+  currency?: string;
+  eventId?: string;
+  /** true = esta es la 2da compra (agregar acompañante a una entrada ya
+   * comprada por separado). Fuerza quantity=1 y siempre pide los datos del
+   * acompañante — así esa entrada extra queda atribuida a alguien, sin
+   * poder saltarse el requisito comprando "solo" una segunda vez. */
+  forceCompanionMode?: boolean;
+}
+
+export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
+  isOpen,
+  onClose,
+  currentUser,
+  onTicketPurchased,
+  initialQuantity = 1,
+  initialTier,
+  ticketTiers = DEFAULT_TIERS,
+  currency = 'USD',
+  eventId,
+  forceCompanionMode = false,
+}) => {
+  const [tier, setTier] = useState<string>(initialTier ?? ticketTiers[0]?.id ?? 'VIP');
+  const [quantity, setQuantity] = useState<1 | 2>(forceCompanionMode ? 1 : (initialQuantity as 1 | 2));
+  const [promoCode, setPromoCode] = useState('');
+  const [promoApplied, setPromoApplied] = useState(false);
+  const [promoDiscountRate, setPromoDiscountRate] = useState(0);
+
+  // Cuando se fuerza el modo acompañante, siempre se piden sus datos (no
+  // depende de la cantidad, que aquí siempre es 1: esta entrada extra ES
+  // la del acompañante).
+  const requiresCompanionData = forceCompanionMode || quantity === 2;
+
+  React.useEffect(() => {
+    if (isOpen) {
+      sound.playModalOpen();
+    }
+  }, [isOpen]);
+
+  const handleClose = () => {
+    sound.playModalClose();
+    onClose();
+  };
+
+  // Companion form if quantity === 2
+  const [companion, setCompanion] = useState<CompanionData>({
+    fullName: '',
+    documentId: '',
+    email: '',
+    phone: '',
+    instagram: '',
+  });
+
+  // Cuentas bancarias configuradas para este evento — el comprador elige
+  // cuál le facilita más (ya no es una sola cuenta fija para todos).
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>('');
+  const [loadingAccounts, setLoadingAccounts] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [completedTicket, setCompletedTicket] = useState<PurchasedTicket | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'transfer' | 'card'>('transfer');
+  const [cardPendingTicket, setCardPendingTicket] = useState<PurchasedTicket | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !eventId) return;
+    setLoadingAccounts(true);
+    getBankAccounts(eventId).then(accounts => {
+      setBankAccounts(accounts);
+      setSelectedBankAccountId(prev => prev || accounts[0]?.id || '');
+      setLoadingAccounts(false);
+    });
+  }, [isOpen, eventId]);
+
+  const selectedBankAccount = bankAccounts.find(a => a.id === selectedBankAccountId);
+
+  const handleCopyAccount = () => {
+    if (!selectedBankAccount) return;
+    sound.playClick();
+    navigator.clipboard?.writeText(selectedBankAccount.accountNumber).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const activeTiers = ticketTiers.length > 0 ? ticketTiers : DEFAULT_TIERS;
+  const selectedTierData = activeTiers.find(t => t.id === tier) ?? activeTiers[0];
+  const currentTierInfo = {
+    name: selectedTierData.name,
+    price: selectedTierData.price,
+  };
+  const subtotal = currentTierInfo.price * quantity;
+  const discountAmount = promoApplied ? subtotal * promoDiscountRate : 0;
+  const totalAmount = subtotal - discountAmount;
+
+  const [checkingPromo, setCheckingPromo] = useState(false);
+
+  const handleApplyPromo = async () => {
+    sound.playClick();
+    if (!promoCode.trim()) return;
+    setCheckingPromo(true);
+    const isValid = await validatePromoterCode(promoCode);
+    setCheckingPromo(false);
+    if (isValid) {
+      setPromoApplied(true);
+      setPromoDiscountRate(0.10); // 10% discount
+      sound.playSuccess();
+      setErrorMsg('');
+    } else {
+      setPromoApplied(false);
+      setErrorMsg('Código no reconocido o expirado');
+      sound.playGlitch();
+    }
+  };
+
+  const handleProcessPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (requiresCompanionData) {
+      if (!companion.fullName || !companion.email || !companion.phone || !companion.instagram) {
+        setErrorMsg('Por favor completa todos los datos obligatorios de tu acompañante.');
+        sound.playGlitch();
+        return;
+      }
+    }
+
+    // Aforo máximo por localidad (0 o sin valor = sin límite).
+    if (eventId && selectedTierData.capacity && selectedTierData.capacity > 0) {
+      const sold = await getTierSoldQuantity(eventId, tier);
+      if (sold + quantity > selectedTierData.capacity) {
+        const remaining = Math.max(0, selectedTierData.capacity - sold);
+        setErrorMsg(
+          remaining === 0
+            ? `La localidad "${currentTierInfo.name}" ya está agotada.`
+            : `Solo quedan ${remaining} entrada${remaining === 1 ? '' : 's'} de "${currentTierInfo.name}".`
+        );
+        sound.playGlitch();
+        return;
+      }
+    }
+
+    // El pago con tarjeta tiene su propio flujo (el widget de Payphone),
+    // no pasa por el diálogo de "ya transferí" ni por bankAccountId.
+    if (paymentMethod === 'card') {
+      sound.playClick();
+      setIsProcessing(true);
+
+      const { data: pendingTicket, error: pendingError } = await savePurchasedTicket({
+        userId: currentUser.id,
+        buyerName: currentUser.fullName,
+        buyerEmail: currentUser.email,
+        ticketTier: tier,
+        tierName: currentTierInfo.name,
+        quantity,
+        unitPrice: currentTierInfo.price,
+        discountApplied: discountAmount,
+        totalPrice: totalAmount,
+        currency,
+        promoterCodeUsed: promoApplied ? promoCode.trim().toUpperCase() : undefined,
+        qrPayload: 'PENDING_SERVER_QR',
+        companion: requiresCompanionData ? companion : undefined,
+        status: 'pending_verification',
+      }, eventId);
+
+      setIsProcessing(false);
+
+      if (!pendingTicket) {
+        sound.playGlitch();
+        setErrorMsg(pendingError || 'No se pudo iniciar el pago. Intenta de nuevo.');
+        return;
+      }
+
+      setCardPendingTicket(pendingTicket);
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `¿Seguro que ya hiciste la transferencia por ${formatMoney(totalAmount, currency)}?\n\nSolo confirma esto si el dinero ya salió de tu cuenta — de lo contrario tu compra puede quedar rechazada al no encontrarse el pago.`
+    );
+    if (!confirmed) return;
+
+    sound.playClick();
+    setIsProcessing(true);
+
+    const { data: newTicket, error } = await savePurchasedTicket({
+      userId: currentUser.id,
+      buyerName: currentUser.fullName,
+      buyerEmail: currentUser.email,
+      ticketTier: tier,
+      tierName: currentTierInfo.name,
+      quantity,
+      unitPrice: currentTierInfo.price,
+      discountApplied: discountAmount,
+      totalPrice: totalAmount,
+      currency,
+      promoterCodeUsed: promoApplied ? promoCode.trim().toUpperCase() : undefined,
+      // El valor real y seguro del QR lo genera el servidor (un trigger en
+      // Supabase con un token aleatorio) — esto es solo un valor temporal
+      // que la base de datos reemplaza antes de guardar.
+      qrPayload: 'PENDING_SERVER_QR',
+      companion: requiresCompanionData ? companion : undefined,
+      status: 'pending_verification',
+      bankAccountId: selectedBankAccountId || undefined,
+    }, eventId);
+
+    setIsProcessing(false);
+
+    if (!newTicket) {
+      sound.playGlitch();
+      setErrorMsg(error || 'No se pudo procesar el pago. Intenta de nuevo.');
+      return;
+    }
+
+    sound.playSuccess();
+    onTicketPurchased(newTicket);
+    setCompletedTicket(newTicket);
+
+    // Trigger celebration platinum-red confetti
+    try {
+      confetti({
+        particleCount: 80,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#e2e8f0', '#a08d6f', '#cbd5e1', '#331413'],
+      });
+    } catch {
+      // Fallback
+    }
+
+    // Además del confetti, disparamos una explosión de brasas reutilizando
+    // el mismo sistema de partículas del cursor (GlowCursor escucha
+    // pointerdown en toda la ventana) — se siente parte del mismo mundo
+    // visual, no un efecto de librería genérico aparte.
+    try {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight * 0.4;
+      window.dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: cx, clientY: cy, bubbles: true })
+      );
+    } catch {
+      // no crítico
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <AnimatePresence>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.94, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.94, y: 20 }}
+          className="relative w-full max-w-3xl my-6 bg-gradient-to-b from-[#140407] via-[#090103] to-[#040102] border border-slate-800 rounded-2xl shadow-[0_0_60px_rgba(160,141,111,0.25)] text-slate-100 max-h-[92vh] flex flex-col overflow-hidden"
+        >
+          {/* Top Close Button — siempre visible, fuera del área que hace scroll */}
+          <button
+            id="ticket-modal-close-btn"
+            onClick={handleClose}
+            onMouseEnter={() => sound.playHover()}
+            className="absolute top-4 right-4 z-20 p-2 text-slate-300 hover:text-slate-100 bg-black/50 hover:bg-black/70 border border-slate-700/70 rounded-full backdrop-blur-sm shadow-[0_0_10px_rgba(0,0,0,0.5)] transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div className="overflow-y-auto p-5 sm:p-8">
+          {!completedTicket ? (
+            <div>
+              {/* Header */}
+              <div className="mb-6 pb-4 border-b border-slate-800">
+                <div className="flex items-center gap-2 text-xs font-marcellus text-red-400 tracking-widest uppercase mb-1">
+                  <ShieldCheck className="w-4 h-4 text-red-400" />
+                  Pago por Transferencia Bancaria
+                </div>
+                <h3 className="font-marcellus text-xl sm:text-2xl font-bold text-slate-100">
+                  {forceCompanionMode ? 'Agregar Entrada de tu Acompañante' : 'Adquisición de Entrada 403'}
+                </h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  {forceCompanionMode
+                    ? <>Ya tienes tu entrada. Completa los datos de quien te acompañará — <strong className="text-slate-200">{currentUser.fullName}</strong> ({currentUser.email})</>
+                    : <>Cupo asignado a: <strong className="text-slate-200">{currentUser.fullName}</strong> ({currentUser.email})</>}
+                </p>
+              </div>
+
+              {errorMsg && (
+                <div className="mb-4 p-3 rounded-lg bg-red-950/80 border border-red-500/50 flex items-center gap-2 text-xs text-red-200">
+                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleProcessPayment} className="space-y-6">
+                {/* Step 1: Select Tier */}
+                <div>
+                  <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2.5">
+                    1. Selecciona tu Tipo de Entrada
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {activeTiers.map(t => (
+                      <TiltCard key={t.id} maxTilt={5}>
+                        <div
+                          onClick={() => {
+                            sound.playClick();
+                            setTier(t.id);
+                          }}
+                          className={`cursor-pointer p-4 rounded-xl border transition-all ${
+                            tier === t.id
+                              ? 'border-slate-400 bg-red-950/60 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
+                              : 'border-slate-800 bg-black/40 hover:border-slate-700'
+                          }`}
+                        >
+                          <div className="flex justify-between items-start mb-2">
+                            <span className="font-marcellus text-sm font-bold text-slate-100">{t.name}</span>
+                            <span className="font-mono-code text-base font-bold text-slate-200">
+                              {formatMoney(t.price, currency)}
+                            </span>
+                          </div>
+                          {t.phaseLabel && (
+                            <p className="text-[10px] font-mono-code text-amber-400/80 uppercase tracking-wide mb-1">
+                              {t.phaseLabel}
+                              {t.phaseStartDate && t.phaseEndDate && (
+                                <> · {formatPhaseDate(t.phaseStartDate)} al {formatPhaseDate(t.phaseEndDate)}</>
+                              )}
+                            </p>
+                          )}
+                          {t.description && (
+                            <p className="text-[11px] text-slate-400 leading-relaxed">{t.description}</p>
+                          )}
+                        </div>
+                      </TiltCard>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Step 2: Quantity (Max 2 rule strictly enforced) — oculto
+                   en modo acompañante, porque esa entrada extra ya es fija:
+                   1 sola, para la persona que va a nombrar abajo. */}
+                {!forceCompanionMode && (
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase">
+                        2. ¿Cuántas entradas?
+                      </label>
+                      <span className="text-[11px] font-mono-code text-slate-400">
+                        Máximo 2 por persona
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="flex rounded-xl border border-slate-700 overflow-hidden">
+                        <button
+                          type="button"
+                          id="ticket-qty-1-btn"
+                          onClick={() => {
+                            sound.playClick();
+                            setQuantity(1);
+                          }}
+                          className={`w-16 py-3 font-marcellus font-black text-xl transition-all ${
+                            quantity === 1
+                              ? 'bg-red-950 text-slate-100 shadow-[0_0_12px_rgba(226,232,240,0.15)]'
+                              : 'bg-black/40 text-slate-500 hover:text-slate-300'
+                          }`}
+                        >
+                          1
+                        </button>
+                        <button
+                          type="button"
+                          id="ticket-qty-2-btn"
+                          onClick={() => {
+                            sound.playClick();
+                            setQuantity(2);
+                          }}
+                          className={`w-16 py-3 font-marcellus font-black text-xl border-l border-slate-700 transition-all ${
+                            quantity === 2
+                              ? 'bg-red-950 text-slate-100 shadow-[0_0_12px_rgba(226,232,240,0.15)]'
+                              : 'bg-black/40 text-slate-500 hover:text-slate-300'
+                          }`}
+                        >
+                          2
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-slate-400 leading-tight">
+                        {quantity === 2
+                          ? 'Vas a llenar los datos de tu acompañante una sola vez y pagas ambas entradas juntas.'
+                          : '¿Vienes con alguien? Selecciona 2 para llenar sus datos ahora y comprar de una vez.'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 2.5: Companion Details — siempre visible en modo
+                   acompañante; si no, solo cuando eligieron quantity=2. */}
+                {requiresCompanionData && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="p-4 rounded-xl bg-red-950/30 border border-slate-800 space-y-3"
+                  >
+                    <div className="flex items-center gap-2 text-xs font-marcellus font-bold text-slate-200 pb-1 border-b border-slate-800">
+                      <UserCheck className="w-4 h-4 text-red-400" />
+                      Datos Obligatorios de tu Acompañante
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Nombre Completo *</label>
+                        <input
+                          type="text"
+                          required
+                          value={companion.fullName}
+                          onChange={e => setCompanion({ ...companion, fullName: e.target.value })}
+                          placeholder="Ej. Mateo Gómez"
+                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Documento / Pasaporte *</label>
+                        <input
+                          type="text"
+                          required
+                          value={companion.documentId}
+                          onChange={e => setCompanion({ ...companion, documentId: e.target.value })}
+                          placeholder="C.C. o Pasaporte"
+                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Correo Electrónico *</label>
+                        <input
+                          type="email"
+                          required
+                          value={companion.email}
+                          onChange={e => setCompanion({ ...companion, email: e.target.value })}
+                          placeholder="correo@acompanante.com"
+                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">WhatsApp / Teléfono *</label>
+                        <input
+                          type="tel"
+                          required
+                          value={companion.phone}
+                          autoComplete="off"
+                          onChange={e => setCompanion({ ...companion, phone: e.target.value })}
+                          placeholder="123456789"
+                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Instagram (@usuario) *</label>
+                        <input
+                          type="text"
+                          required
+                          value={companion.instagram}
+                          onChange={e => setCompanion({ ...companion, instagram: e.target.value })}
+                          placeholder="@acompanante"
+                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* Step 3: Promo / Arconte Code */}
+                <div>
+                  <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-1.5">
+                    3. ¿Tienes un Código de Invitación / Arconte?
+                  </label>
+                  <div className="flex gap-2 max-w-md">
+                    <input
+                      type="text"
+                      value={promoCode}
+                      onChange={e => setPromoCode(e.target.value)}
+                      placeholder="Ej. ARCONTE-403-OMEGA"
+                      className="flex-1 px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs font-mono-code uppercase text-slate-100 outline-none"
+                    />
+                    <button
+                      type="button"
+                      id="ticket-apply-code-btn"
+                      onClick={handleApplyPromo}
+                      disabled={checkingPromo}
+                      className="px-4 py-2 bg-red-950/80 border border-slate-700 text-slate-200 text-xs font-marcellus font-bold rounded-lg hover:border-slate-400 transition-all disabled:opacity-50"
+                    >
+                      {checkingPromo ? 'Verificando...' : 'Aplicar 10%'}
+                    </button>
+                  </div>
+                  {promoApplied && (
+                    <p className="text-[11px] text-green-400 font-mono-code mt-1.5 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Código de Arconte aplicado con éxito: 10% de descuento otorgado.
+                    </p>
+                  )}
+                </div>
+
+                {/* Selector de método de pago */}
+                <div>
+                  <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
+                    4. Método de Pago
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { sound.playClick(); setPaymentMethod('transfer'); }}
+                      className={`py-3 rounded-lg border text-xs font-marcellus tracking-wide transition-all ${
+                        paymentMethod === 'transfer'
+                          ? 'bg-red-950/60 border-red-600/60 text-red-100'
+                          : 'border-slate-800 text-slate-400 hover:border-slate-600'
+                      }`}
+                    >
+                      Transferencia Bancaria
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { sound.playClick(); setPaymentMethod('card'); }}
+                      className={`py-3 rounded-lg border text-xs font-marcellus tracking-wide transition-all ${
+                        paymentMethod === 'card'
+                          ? 'bg-red-950/60 border-red-600/60 text-red-100'
+                          : 'border-slate-800 text-slate-400 hover:border-slate-600'
+                      }`}
+                    >
+                      Tarjeta de Crédito/Débito
+                    </button>
+                  </div>
+                </div>
+
+                {/* Step 5 (tarjeta): widget real de Payphone, embebido */}
+                {paymentMethod === 'card' && (
+                  <div>
+                    <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
+                      5. Pago con Tarjeta
+                    </label>
+                    {!cardPendingTicket ? (
+                      <p className="text-[11px] text-slate-400 font-mono-code p-3 rounded-lg bg-black/40 border border-slate-800">
+                        Al confirmar abajo, se abrirá el formulario seguro de pago con tarjeta — Visa,
+                        MasterCard, Diners Club y Discover.
+                      </p>
+                    ) : (
+                      <div className="relative p-4 rounded-lg bg-black/40 border border-slate-800 overflow-hidden">
+                        <PayphoneWidget
+                          token={PAYPHONE_TOKEN}
+                          storeId={PAYPHONE_STORE_ID}
+                          clientTransactionId={cardPendingTicket.id}
+                          amountUsd={totalAmount}
+                          reference={`403 Events — ${currentTierInfo.name}`}
+                          buyerEmail={currentUser.email}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Step 4: Pago por Transferencia Bancaria */}
+                {paymentMethod === 'transfer' && (
+                <div>
+                  <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
+                    4. Pago por Transferencia Bancaria
+                  </label>
+
+                  {loadingAccounts && (
+                    <p className="text-xs text-slate-500 font-mono-code">Cargando cuentas disponibles...</p>
+                  )}
+
+                  {!loadingAccounts && bankAccounts.length === 0 && (
+                    <p className="text-xs text-red-400 font-mono-code p-3 rounded-lg bg-red-950/30 border border-red-900/40">
+                      Este evento todavía no tiene cuentas bancarias configuradas. Contacta a un Arconte.
+                    </p>
+                  )}
+
+                  {!loadingAccounts && bankAccounts.length > 1 && (
+                    <div className="mb-3">
+                      <label className="block text-[11px] font-mono-code text-slate-400 mb-1.5">
+                        ¿Cuál cuenta te facilita más?
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {bankAccounts.map(acc => (
+                          <button
+                            key={acc.id}
+                            type="button"
+                            onClick={() => {
+                              sound.playClick();
+                              setSelectedBankAccountId(acc.id);
+                            }}
+                            className={`py-2 px-3 rounded-lg border text-xs font-mono-code transition-all ${
+                              selectedBankAccountId === acc.id
+                                ? 'border-slate-400 bg-red-950/60 text-slate-100'
+                                : 'border-slate-800 bg-black/40 text-slate-400'
+                            }`}
+                          >
+                            {acc.bankName}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedBankAccount && (
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-[#140407] to-black border border-slate-800 space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-marcellus font-bold text-slate-200">
+                        <Landmark className="w-4 h-4 text-red-400" />
+                        Datos para tu transferencia
+                      </div>
+
+                      <div className="flex gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs flex-1">
+                          <div>
+                            <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Banco</span>
+                            <span className="font-bold text-slate-100">{selectedBankAccount.bankName}</span>
+                          </div>
+                          {selectedBankAccount.accountHolder && (
+                            <div>
+                              <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Titular</span>
+                              <span className="font-bold text-slate-100">{selectedBankAccount.accountHolder}</span>
+                            </div>
+                          )}
+                          <div>
+                            <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Número de cuenta</span>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono-code font-bold text-slate-100 tracking-wider">{selectedBankAccount.accountNumber}</span>
+                              <button
+                                type="button"
+                                onClick={handleCopyAccount}
+                                className="p-1 rounded-md border border-slate-700 text-slate-300 hover:border-slate-400 transition-colors"
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                              {copied && <span className="text-[10px] text-green-400 font-mono-code">Copiado</span>}
+                            </div>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Cédula</span>
+                            <span className="font-mono-code font-bold text-slate-100">{selectedBankAccount.documentId}</span>
+                          </div>
+                        </div>
+                        {selectedBankAccount.qrImageUrl && (
+                          <a
+                            href={selectedBankAccount.qrImageUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => sound.playClick()}
+                            className="relative shrink-0 group"
+                            title="Toca para ver el QR en tamaño completo"
+                          >
+                            <img
+                              src={selectedBankAccount.qrImageUrl}
+                              alt={`QR de pago — ${selectedBankAccount.bankName}`}
+                              className="w-20 h-20 rounded-lg object-cover border border-slate-700 group-hover:border-slate-400 transition-colors"
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 rounded-lg transition-opacity">
+                              <ZoomIn className="w-5 h-5 text-white" />
+                            </span>
+                          </a>
+                        )}
+                      </div>
+
+                      <p className="text-[11px] text-slate-400 font-mono-code pt-1">
+                        Realiza la transferencia por el total exacto y luego confirma tu compra aquí. Un Arconte validará manualmente el pago.
+                        {selectedBankAccount.qrImageUrl && ' Toca el QR para verlo en tamaño completo y escanearlo bien.'}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="mt-2.5 p-2.5 rounded-lg bg-black/40 border border-slate-800 flex items-start gap-2">
+                    <Clock className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
+                    <p className="text-[11px] text-slate-400 font-mono-code">
+                      Un Arconte revisa cada comprobante manualmente — normalmente en menos de 24-48 horas.
+                    </p>
+                  </div>
+                </div>
+                )}
+
+                {/* Total breakdown & submit */}
+                <div className="p-4 rounded-xl bg-gradient-to-r from-red-950/80 to-black border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div>
+                    <span className="text-xs text-slate-400 font-mono-code">TOTAL A PAGAR</span>
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100 drop-shadow-[0_0_10px_rgba(226,232,240,0.3)]">
+                        {formatMoney(totalAmount, currency)}
+                      </span>
+                      {promoApplied && (
+                        <span className="text-xs line-through text-slate-500 font-mono-code">
+                          {formatMoney(subtotal, currency)}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-mono-code">
+                      {quantity} {quantity === 1 ? 'Entrada' : 'Entradas'} · Cifrado SSL Seguro
+                    </span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    id="ticket-submit-payment-btn"
+                    disabled={isProcessing || (paymentMethod === 'transfer' && bankAccounts.length === 0) || !!cardPendingTicket}
+                    className={`w-full sm:w-auto px-8 py-3.5 bg-[#1f0509] hover:bg-[#320810] border border-red-900 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-extrabold uppercase tracking-widest rounded-xl flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 ${cardPendingTicket ? 'hidden' : ''}`}
+                  >
+                    {isProcessing ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" />
+                        <span>{paymentMethod === 'card' ? 'Preparando pago...' : 'Registrando tu compra...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-4 h-4 text-slate-300" />
+                        <span>{paymentMethod === 'card' ? 'Continuar al Pago' : 'Ya Transferí, Confirmar Compra'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          ) : (
+            /* Ticket Confirmation & QR Pass Screen */
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="text-center py-4 space-y-6"
+            >
+              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-900 to-black border border-slate-700 mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(225,29,72,0.3)]">
+                <Clock className="w-8 h-8 text-slate-100" />
+              </div>
+
+              <div>
+                <span className="text-xs font-marcellus text-red-400 uppercase tracking-widest block mb-1">
+                  // COMPRA EN VERIFICACIÓN
+                </span>
+                <h3 className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100">
+                  Tu compra fue registrada
+                </h3>
+                <p className="text-xs text-slate-400 max-w-md mx-auto mt-2">
+                  Un Arconte validará tu transferencia y activará tu pase digital — normalmente en
+                  menos de 24-48 horas.
+                </p>
+              </div>
+
+              {/* Datos de la transferencia — se quedan visibles aquí
+                  también, para que si aún no la has hecho (o quieres
+                  volver a revisarla) no tengas que salir a buscarla. */}
+              {selectedBankAccount && (
+                <div className="max-w-md mx-auto p-4 rounded-xl bg-gradient-to-br from-[#140407] to-black border border-slate-800 space-y-3 text-left">
+                  <div className="flex items-center gap-2 text-xs font-marcellus font-bold text-slate-200">
+                    <Landmark className="w-4 h-4 text-red-400" />
+                    Datos para tu transferencia
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Banco</span>
+                      <span className="font-bold text-slate-100">{selectedBankAccount.bankName}</span>
+                    </div>
+                    {selectedBankAccount.accountHolder && (
+                      <div>
+                        <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Titular</span>
+                        <span className="font-bold text-slate-100">{selectedBankAccount.accountHolder}</span>
+                      </div>
+                    )}
+                    <div>
+                      <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Número de cuenta</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono-code font-bold text-slate-100 tracking-wider">
+                          {selectedBankAccount.accountNumber}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCopyAccount}
+                          className="p-1 rounded-md border border-slate-700 text-slate-300 hover:border-slate-400 transition-colors"
+                        >
+                          <Copy className="w-3 h-3" />
+                        </button>
+                        {copied && <span className="text-[10px] text-green-400 font-mono-code">Copiado</span>}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Cédula</span>
+                      <span className="font-mono-code font-bold text-slate-100">{selectedBankAccount.documentId}</span>
+                    </div>
+                  </div>
+                  {selectedBankAccount.qrImageUrl && (
+                    <a
+                      href={selectedBankAccount.qrImageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="relative inline-block group"
+                      title="Toca para ver el QR en tamaño completo"
+                    >
+                      <img
+                        src={selectedBankAccount.qrImageUrl}
+                        alt={`QR de pago — ${selectedBankAccount.bankName}`}
+                        className="w-20 h-20 rounded-lg object-cover border border-slate-700 group-hover:border-slate-400 transition-colors"
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 rounded-lg transition-opacity">
+                        <ZoomIn className="w-5 h-5 text-white" />
+                      </span>
+                    </a>
+                  )}
+                  <p className="text-[11px] text-slate-400 font-mono-code pt-1">
+                    Total a transferir: {formatMoney(completedTicket.totalPrice, completedTicket.currency)}
+                  </p>
+                </div>
+              )}
+
+              {/* Envío del comprobante por WhatsApp — acelera la verificación */}
+              <div className="max-w-md mx-auto p-4 rounded-xl bg-green-950/20 border border-green-700/30 text-left">
+                <p className="text-xs text-slate-300 mb-3">
+                  <strong className="text-green-300">¿Quieres que aprobemos más rápido?</strong>{' '}
+                  Envíanos la captura de tu comprobante de transferencia por WhatsApp.
+                </p>
+                <a
+                  href={buildWhatsAppProofLink(completedTicket)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => sound.playClick()}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-green-700 hover:bg-green-600 text-white font-marcellus text-xs font-bold tracking-wide uppercase transition-all"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Enviar comprobante por WhatsApp
+                </a>
+              </div>
+
+              {/* Holographic VIP Ticket Pass */}
+              <div className="relative max-w-md mx-auto p-6 rounded-2xl bg-gradient-to-b from-[#140407] via-[#090103] to-[#040102] border border-slate-700 shadow-[0_0_40px_rgba(225,29,72,0.2)] text-left overflow-hidden">
+                {/* Top metallic badge */}
+                <div className="flex justify-between items-start border-b border-slate-800 pb-4 mb-4">
+                  <div>
+                    <span className="font-marcellus text-lg font-black text-slate-100 tracking-wider">EVENTO 403</span>
+                    <p className="text-[10px] font-mono-code text-slate-400">RITUAL I</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] font-mono-code font-bold text-slate-200 uppercase">
+                    {completedTicket.tierName}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-mono-code">TITULAR:</span>
+                    <span className="font-bold text-slate-100">{completedTicket.buyerName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-mono-code">CANTIDAD:</span>
+                    <span className="font-mono-code font-bold text-slate-200">{completedTicket.quantity} {completedTicket.quantity === 1 ? 'Entrada' : 'Entradas (Tú + Acompañante)'}</span>
+                  </div>
+                  {completedTicket.companion && (
+                    <div className="flex justify-between text-[11px] text-slate-300 bg-red-950/40 p-2 rounded border border-red-900/40">
+                      <span className="text-slate-400">Acompañante:</span>
+                      <span className="font-bold">{completedTicket.companion.fullName} ({completedTicket.companion.instagram})</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-mono-code">CÓDIGO PASE:</span>
+                    <span className="font-mono-code text-red-400">{completedTicket.id}</span>
+                  </div>
+                </div>
+
+                {/* Animated Hologram QR representation */}
+                <div className="my-5 p-4 rounded-xl bg-black border border-slate-800 flex flex-col items-center justify-center relative overflow-hidden">
+                  <div className="absolute inset-0 bg-gradient-to-r from-red-600/10 via-slate-500/10 to-red-600/10 animate-pulse" />
+                  <QrCode className="w-28 h-28 text-slate-500 opacity-40 drop-shadow-[0_0_12px_rgba(226,232,240,0.3)]" />
+                  <span className="mt-2 text-[9px] font-mono-code text-slate-400 tracking-widest uppercase">
+                    SE ACTIVA AL APROBAR TU TRANSFERENCIA
+                  </span>
+                </div>
+
+                <p className="text-[10px] text-slate-500 text-center font-mono-code">
+                  * Válido únicamente con documento de identidad original, una vez aprobado.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button
+                  id="ticket-modal-done-btn"
+                  onClick={onClose}
+                  className="w-full sm:w-auto px-6 py-2.5 bg-[#1f0509] border border-slate-700 text-slate-200 font-marcellus text-xs font-bold rounded-xl hover:border-slate-400 transition-all"
+                >
+                  Continuar en el Portal
+                </button>
+              </div>
+            </motion.div>
+          )}
+          </div>
+        </motion.div>
+      </div>
+    </AnimatePresence>
+  );
+};
