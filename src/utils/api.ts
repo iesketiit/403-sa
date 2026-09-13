@@ -39,6 +39,7 @@ const mapProfile = (row: any): UserAccount => ({
   invitationCode: row.invitation_code ?? '',
   eventId: row.event_id ?? undefined,
   promoterData: mapPromoterData(row.promoter_data),
+  referredByPromoterCode: row.referred_by_promoter_code ?? undefined,
 });
 
 const mapAccessRequest = (row: any): AccessRequest => ({

@@ -47,6 +47,10 @@ export interface UserAccount {
   // Ciudad/evento al que pertenece esta cuenta (si fue aprobada para una en
   // particular) — no puede iniciar sesión desde la página de otra ciudad.
   eventId?: string;
+  // Código de Arconte que usó al REGISTRARSE (si usó uno y era válido) —
+  // se usa para aplicarle el 10% de descuento solo, sin que tenga que
+  // volver a escribirlo al comprar.
+  referredByPromoterCode?: string;
   promoterData?: {
     code: string;
     commissionRate: number; // 0.10 - 0.15, según nivel actual

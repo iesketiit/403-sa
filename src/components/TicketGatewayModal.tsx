@@ -118,6 +118,31 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     });
   }, [isOpen, eventId]);
 
+  // Si ya usó un código de Arconte válido al REGISTRARSE, se lo aplicamos
+  // solo aquí — no tiene que volver a escribirlo al comprar. Igual se
+  // revalida contra la base (el Arconte pudo haber sido dado de baja
+  // desde que se registró).
+  const [autoAppliedCode, setAutoAppliedCode] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || promoApplied) return;
+    const code = currentUser.referredByPromoterCode?.trim();
+    if (!code) return;
+
+    let cancelled = false;
+    validatePromoterCode(code).then(isValid => {
+      if (cancelled || !isValid) return;
+      setPromoCode(code);
+      setPromoApplied(true);
+      setPromoDiscountRate(0.10);
+      setAutoAppliedCode(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, currentUser.referredByPromoterCode]);
+
   const selectedBankAccount = bankAccounts.find(a => a.id === selectedBankAccountId);
 
   const handleCopyAccount = () => {
@@ -508,34 +533,47 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </motion.div>
                 )}
 
-                {/* Step 3: Promo / Arconte Code */}
+                {/* Step 3: Promo / Arconte Code — si ya se aplicó solo
+                   (porque usó un código de Arconte válido al registrarse),
+                   se muestra el aviso en vez del formulario manual. */}
                 <div>
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-1.5">
                     3. ¿Tienes un Código de Invitación / Arconte?
                   </label>
-                  <div className="flex gap-2 max-w-md">
-                    <input
-                      type="text"
-                      value={promoCode}
-                      onChange={e => setPromoCode(e.target.value)}
-                      placeholder="Ej. ARCONTE-403-OMEGA"
-                      className="flex-1 px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs font-mono-code uppercase text-slate-100 outline-none"
-                    />
-                    <button
-                      type="button"
-                      id="ticket-apply-code-btn"
-                      onClick={handleApplyPromo}
-                      disabled={checkingPromo}
-                      className="px-4 py-2 bg-red-950/80 border border-slate-700 text-slate-200 text-xs font-marcellus font-bold rounded-lg hover:border-slate-400 transition-all disabled:opacity-50"
-                    >
-                      {checkingPromo ? 'Verificando...' : 'Aplicar 10%'}
-                    </button>
-                  </div>
-                  {promoApplied && (
-                    <p className="text-[11px] text-green-400 font-mono-code mt-1.5 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Código de Arconte aplicado con éxito: 10% de descuento otorgado.
+                  {autoAppliedCode && promoApplied ? (
+                    <p className="text-[11px] text-green-400 font-mono-code p-3 rounded-lg bg-green-950/20 border border-green-700/30 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      Descuento aplicado por código de Arconte{' '}
+                      <strong className="text-green-300">{promoCode}</strong> (el que usaste al
+                      registrarte) — 10% de descuento otorgado.
                     </p>
+                  ) : (
+                    <>
+                      <div className="flex gap-2 max-w-md">
+                        <input
+                          type="text"
+                          value={promoCode}
+                          onChange={e => setPromoCode(e.target.value)}
+                          placeholder="Ej. ARCONTE-403-OMEGA"
+                          className="flex-1 px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs font-mono-code uppercase text-slate-100 outline-none"
+                        />
+                        <button
+                          type="button"
+                          id="ticket-apply-code-btn"
+                          onClick={handleApplyPromo}
+                          disabled={checkingPromo}
+                          className="px-4 py-2 bg-red-950/80 border border-slate-700 text-slate-200 text-xs font-marcellus font-bold rounded-lg hover:border-slate-400 transition-all disabled:opacity-50"
+                        >
+                          {checkingPromo ? 'Verificando...' : 'Aplicar 10%'}
+                        </button>
+                      </div>
+                      {promoApplied && (
+                        <p className="text-[11px] text-green-400 font-mono-code mt-1.5 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Código de Arconte aplicado con éxito: 10% de descuento otorgado.
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
 
