@@ -570,27 +570,65 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </div>
                 </div>
 
-                {/* Step 5 (tarjeta): widget real de Payphone, embebido */}
+                {/* Step 5 (tarjeta): widget real de Payphone, embebido.
+                   El recuadro blanco de Payphone (captura de tarjeta) lo
+                   controla Payphone por normativa PCI-DSS — no se puede
+                   re-diseñar ni re-colorear. Lo que SÍ es nuestro es el
+                   marco alrededor: lo tratamos como una "Cámara de Pago
+                   Protegida" (estética de sello/lacre) para que el salto
+                   de estilo se sienta intencional, no un error. */}
                 {paymentMethod === 'card' && (
                   <div>
                     <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
                       5. Pago con Tarjeta
                     </label>
                     {!cardPendingTicket ? (
-                      <p className="text-[11px] text-slate-400 font-mono-code p-3 rounded-lg bg-black/40 border border-slate-800">
-                        Al confirmar abajo, se abrirá el formulario seguro de pago con tarjeta — Visa,
-                        MasterCard, Diners Club y Discover.
-                      </p>
+                      <div className="p-3 rounded-lg bg-black/40 border border-red-900/40 flex items-start gap-2.5">
+                        <Lock className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                        <p className="text-[11px] text-slate-400 font-mono-code leading-relaxed">
+                          Al confirmar abajo se abrirá la{' '}
+                          <strong className="text-red-300">Cámara de Pago Protegida</strong> — el
+                          formulario oficial de Payphone para Visa, MasterCard, Diners Club y
+                          Discover. Verás una pantalla clara con el sello de Payphone: es normal, así
+                          viaja tu tarjeta cifrada directo a ellos — 403 Events nunca la recibe ni la
+                          guarda.
+                        </p>
+                      </div>
                     ) : (
-                      <div className="relative p-4 rounded-lg bg-black/40 border border-slate-800 overflow-hidden">
-                        <PayphoneWidget
-                          token={PAYPHONE_TOKEN}
-                          storeId={PAYPHONE_STORE_ID}
-                          clientTransactionId={cardPendingTicket.id}
-                          amountUsd={totalAmount}
-                          reference={`403 Events — ${currentTierInfo.name}`}
-                          buyerEmail={currentUser.email}
-                        />
+                      <div className="relative">
+                        {/* Plaquita superior tipo sello */}
+                        <div className="flex items-center gap-2 mb-3">
+                          <div className="h-px flex-1 bg-gradient-to-r from-transparent to-red-700/50" />
+                          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-red-700/50 bg-black/60 text-[10px] font-mono-code tracking-widest text-red-300 uppercase whitespace-nowrap">
+                            <ShieldCheck className="w-3 h-3" />
+                            Cámara de Pago Protegida
+                          </span>
+                          <div className="h-px flex-1 bg-gradient-to-l from-transparent to-red-700/50" />
+                        </div>
+
+                        {/* Marco dorado con esquinas tipo sello — enmarca el
+                           widget sin tocar su contenido interno. */}
+                        <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-red-600/60 via-red-900/40 to-red-600/60 shadow-[0_0_30px_rgba(160,141,111,0.15)]">
+                          <div className="relative p-4 rounded-[15px] bg-black/90 overflow-hidden">
+                            <span className="absolute top-2 left-2 w-3 h-3 border-t border-l border-red-500/60 rounded-tl" />
+                            <span className="absolute top-2 right-2 w-3 h-3 border-t border-r border-red-500/60 rounded-tr" />
+                            <span className="absolute bottom-2 left-2 w-3 h-3 border-b border-l border-red-500/60 rounded-bl" />
+                            <span className="absolute bottom-2 right-2 w-3 h-3 border-b border-r border-red-500/60 rounded-br" />
+
+                            <PayphoneWidget
+                              token={PAYPHONE_TOKEN}
+                              storeId={PAYPHONE_STORE_ID}
+                              clientTransactionId={cardPendingTicket.id}
+                              amountUsd={totalAmount}
+                              reference={`403 Events — ${currentTierInfo.name}`}
+                              buyerEmail={currentUser.email}
+                            />
+                          </div>
+                        </div>
+
+                        <p className="mt-2.5 text-[10px] text-slate-500 font-mono-code text-center">
+                          Procesado por Payphone · Cifrado SSL · 403 Events nunca almacena tu número de tarjeta.
+                        </p>
                       </div>
                     )}
                   </div>
