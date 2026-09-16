@@ -47,6 +47,10 @@ export interface UserAccount {
   // Ciudad/evento al que pertenece esta cuenta (si fue aprobada para una en
   // particular) — no puede iniciar sesión desde la página de otra ciudad.
   eventId?: string;
+  // Código de Arconte que usó al REGISTRARSE (si usó uno y era válido) —
+  // se usa para aplicarle el 10% de descuento solo, sin que tenga que
+  // volver a escribirlo al comprar.
+  referredByPromoterCode?: string;
   promoterData?: {
     code: string;
     commissionRate: number; // 0.10 - 0.15, según nivel actual
@@ -133,6 +137,10 @@ export interface TicketTier {
   // Aforo máximo de esta localidad. 0 o undefined = sin límite (se puede
   // comprar libremente hasta que tú establezcas un número).
   capacity?: number;
+  // Lista de cosas concretas que incluye esta localidad (ej. "1 bebida de
+  // cortesía", "Acceso a zona VIP") — se muestra como lista con check,
+  // separada de la descripción corta de arriba.
+  perks?: string[];
 }
 
 export const EVENT_ICONS = [

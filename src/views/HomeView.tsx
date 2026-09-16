@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Play, Crown } from 'lucide-react';
+import confetti from 'canvas-confetti';
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { Countdown } from '../components/Countdown';
 import { ShatteringMask } from '../components/ShatteringMask';
@@ -73,6 +74,28 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
   const revealContent = () => {
     setPhase('revealed');
     sessionStorage.setItem(maskStorageKey, '1');
+    sparkReveal();
+  };
+
+  // Chispas doradas muy contenidas en el instante exacto de la revelación
+  // — mismos colores de marca que ya se usan en la confirmación de compra
+  // (plata, dorado, vino), pero pocas y discretas: es un detalle ceremonial,
+  // no un festejo de confeti.
+  const sparkReveal = () => {
+    try {
+      confetti({
+        particleCount: 22,
+        spread: 65,
+        startVelocity: 28,
+        gravity: 1.1,
+        scalar: 0.7,
+        ticks: 90,
+        origin: { x: 0.5, y: 0.42 },
+        colors: ['#e2e8f0', '#a08d6f', '#cbd5e1', '#331413'],
+      });
+    } catch {
+      // Sin confeti no pasa nada — el resto del ritual sigue normal.
+    }
   };
 
   const handleExecuteRitual = () => {
@@ -275,7 +298,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                 transition={{ duration: 0.6, ease: 'easeOut', delay: 0.15 }}
                 className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-md pt-2"
               >
-                {/* Solicitar Acceso */}
+                {/* Solicitar Acceso — es la acción principal, así que lleva
+                   el acento dorado de marca para que el ojo vaya ahí primero */}
                 <Magnetic strength={10} className="w-full sm:w-1/2">
                   <button
                     id="home-request-access-btn"
@@ -284,7 +308,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                       onNavigate('request-access');
                     }}
                     onMouseEnter={() => sound.playButtonHover()}
-                    className={`w-full py-3.5 px-6 rounded-md bg-black/40 border border-slate-800 hover:border-slate-400 text-slate-300 hover:text-white font-marcellus text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 hover:bg-[#120609] cursor-pointer ${categoryEffectClass(eventConfig.category)}`}
+                    className={`w-full py-3.5 px-6 rounded-md bg-black/40 border border-red-700/50 hover:border-red-400 text-red-100 hover:text-white font-marcellus text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 hover:bg-[#1c1206] shadow-[0_0_18px_rgba(160,141,111,0.15)] hover:shadow-[0_0_30px_rgba(160,141,111,0.45)] cursor-pointer ${categoryEffectClass(eventConfig.category)}`}
                   >
                     <ScrambleText text="SOLICITAR ACCESO" duration={650} />
                   </button>

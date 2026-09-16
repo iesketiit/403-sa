@@ -56,6 +56,10 @@ export function Countdown({ targetDateIso, className = '', compact = false }: Co
     { label: 'S', value: timeLeft.seconds },
   ];
 
+  // Último día — el conteo "reacciona": glow dorado detrás y sombra más
+  // intensa en los dígitos, para transmitir urgencia sin agregar texto.
+  const isUrgent = !timeLeft.isExpired && timeLeft.days === 0;
+
   if (compact) {
     return (
       <div className={`flex items-center justify-center gap-2 font-cormorant text-base sm:text-lg ${className}`}>
@@ -71,7 +75,21 @@ export function Countdown({ targetDateIso, className = '', compact = false }: Co
   }
 
   return (
-    <div className={`flex items-baseline justify-center gap-5 sm:gap-10 md:gap-14 select-none ${className}`}>
+    <div className={`relative flex items-baseline justify-center gap-5 sm:gap-10 md:gap-14 select-none ${className}`}>
+      {/* Glow dorado pulsante detrás de todo el conteo — solo aparece en el
+         último día, como si el "ritual" se acercara. */}
+      {isUrgent && (
+        <motion.div
+          aria-hidden="true"
+          animate={{ opacity: [0.2, 0.55, 0.2], scale: [0.97, 1.05, 0.97] }}
+          transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute inset-0 -z-10 rounded-full blur-3xl pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(209,197,175,0.4) 0%, rgba(216,25,32,0.18) 55%, transparent 75%)',
+          }}
+        />
+      )}
       {units.map((unit, idx) => (
         <motion.div
           key={unit.label}
@@ -81,14 +99,25 @@ export function Countdown({ targetDateIso, className = '', compact = false }: Co
           className="flex items-baseline group"
         >
           {/* Elegant Cormorant Garamond / Marcellus Numeral — se fracciona en
-             mini "403" al pasar el cursor */}
+             mini "403" al pasar el cursor. En el último día, la sombra se
+             vuelve dorada y más intensa (en vez del carmesí de siempre). */}
           <FractureDigit
             value={String(unit.value).padStart(2, '0')}
-            textClassName="font-cormorant text-6xl sm:text-8xl md:text-9xl lg:text-[10.5rem] font-light leading-none tracking-tight text-[#e2e8f0] group-hover:text-white drop-shadow-[0_0_25px_rgba(216,25,32,0.6)] transition-all duration-500"
+            textClassName={`font-cormorant text-6xl sm:text-8xl md:text-9xl lg:text-[10.5rem] font-light leading-none tracking-tight text-[#e2e8f0] group-hover:text-white transition-all duration-500 ${
+              isUrgent
+                ? 'drop-shadow-[0_0_35px_rgba(209,197,175,0.85)]'
+                : 'drop-shadow-[0_0_25px_rgba(216,25,32,0.6)]'
+            }`}
           />
 
-          {/* Unit letter subscript in platinum-crimson */}
-          <span className="font-marcellus text-xs sm:text-sm md:text-base font-normal text-[#e11d48] group-hover:text-[#ff4d5a] ml-1 sm:ml-2 self-end mb-3 sm:mb-5 md:mb-7 tracking-[0.2em] transition-colors">
+          {/* Unit letter subscript — dorado y con pulso propio en el último día */}
+          <span
+            className={`font-marcellus text-xs sm:text-sm md:text-base font-normal ml-1 sm:ml-2 self-end mb-3 sm:mb-5 md:mb-7 tracking-[0.2em] transition-colors ${
+              isUrgent
+                ? 'text-[#d1c5af] group-hover:text-[#eae1ce] animate-pulse'
+                : 'text-[#e11d48] group-hover:text-[#ff4d5a]'
+            }`}
+          >
             {unit.label}
           </span>
         </motion.div>

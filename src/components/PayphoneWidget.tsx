@@ -124,10 +124,15 @@ export const PayphoneWidget: React.FC<PayphoneWidgetProps> = ({
   return (
     <div>
       {status === 'loading' && (
-        <p className="text-xs text-slate-400 text-center py-6">Cargando formulario de pago seguro...</p>
+        <div className="flex flex-col items-center gap-3 py-8">
+          <div className="w-8 h-8 border-2 border-red-500/30 border-t-red-400 rounded-full animate-spin" />
+          <p className="text-[11px] text-slate-400 font-mono-code text-center">
+            Abriendo la Cámara de Pago Protegida de Payphone...
+          </p>
+        </div>
       )}
       {status === 'error' && (
-        <p className="text-xs text-red-400 text-center py-6">
+        <p className="text-xs text-red-400 font-mono-code text-center py-6">
           No se pudo cargar el formulario de pago. Revisa tu conexión e intenta de nuevo.
         </p>
       )}
