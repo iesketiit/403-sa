@@ -430,8 +430,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                     <div
                       className={
                         isFeatured
-                          ? 'lift-card p-5 rounded-xl bg-gradient-to-br from-[#140407] to-black border border-slate-700 shadow-[0_0_20px_rgba(225,29,72,0.2)] flex flex-col justify-between relative overflow-hidden'
-                          : 'lift-card p-5 rounded-xl bg-black/50 border border-slate-800 hover:border-slate-500 transition-all flex flex-col justify-between'
+                          ? 'lift-card p-5 rounded-xl bg-gradient-to-br from-[#140407] to-black border border-slate-700 shadow-[0_0_20px_rgba(225,29,72,0.2)] flex flex-col justify-between relative overflow-hidden foil-sheen foil-sheen-auto'
+                          : 'lift-card p-5 rounded-xl bg-black/50 border border-slate-800 hover:border-slate-500 transition-all flex flex-col justify-between relative overflow-hidden foil-sheen'
                       }
                     >
                       <div>

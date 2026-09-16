@@ -382,7 +382,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                             sound.playClick();
                             setTier(t.id);
                           }}
-                          className={`relative cursor-pointer p-4 rounded-xl border transition-all ${
+                          className={`relative cursor-pointer p-4 rounded-xl border transition-all foil-sheen ${isPremium ? 'foil-sheen-auto' : ''} ${
                             tier === t.id
                               ? isPremium
                                 ? 'border-red-400 bg-red-950/60 shadow-[0_0_20px_rgba(176,160,132,0.35)]'

@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { TerminalTypewriter } from './TerminalTypewriter';
 
 interface BootLoaderProps {
   show: boolean;
@@ -41,16 +42,11 @@ export const BootLoader: React.FC<BootLoaderProps> = ({ show }) => {
           </div>
 
           <div className="mt-4 flex flex-col items-center gap-3">
-            <div className="flex items-center gap-1.5">
-              <span className="font-mono-code text-[10px] tracking-[0.3em] text-slate-500 uppercase">
-                Abriendo el umbral
-              </span>
-              <span className="boot-loader-dots flex gap-0.5">
-                <span className="w-1 h-1 rounded-full bg-red-500" />
-                <span className="w-1 h-1 rounded-full bg-red-500" />
-                <span className="w-1 h-1 rounded-full bg-red-500" />
-              </span>
-            </div>
+            <span className="font-mono-code text-[10px] tracking-[0.3em] text-slate-500 uppercase">
+              <TerminalTypewriter
+                phrases={['ABRIENDO EL UMBRAL', 'NO TODOS ENTRAN', 'CÓDIGO 403']}
+              />
+            </span>
           </div>
         </motion.div>
       )}
