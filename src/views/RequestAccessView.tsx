@@ -67,6 +67,11 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
   const [submittedRequest, setSubmittedRequest] = useState<AccessRequest | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Sello de cera que se "rompe" justo al enviar la solicitud — dura lo
+  // que tarda la animación y luego se limpia solo, revelando la
+  // confirmación como si se abriera un sobre oficial de la Corte.
+  const [sealBreaking, setSealBreaking] = useState(false);
+
   // Lookup state
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResult, setSearchResult] = useState<AccessRequest | null | 'not_found'>(null);
@@ -199,6 +204,8 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
     sound.playSuccess();
     sound.playNoTodosEntranVoice();
     setSubmittedRequest(newRequest);
+    setSealBreaking(true);
+    setTimeout(() => setSealBreaking(false), 1100);
 
     try {
       confetti({
@@ -737,8 +744,80 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#180407] via-[#0d0204] to-[#040102] border border-slate-700 shadow-[0_0_50px_rgba(225,29,72,0.25)] text-center space-y-5"
+            className="relative overflow-hidden p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#180407] via-[#0d0204] to-[#040102] border border-slate-700 shadow-[0_0_50px_rgba(225,29,72,0.25)] text-center space-y-5"
           >
+            {/* Sello de cera roto — se ve un instante justo al enviar la
+               solicitud, como si se abriera un sobre oficial de la Corte,
+               y luego se desvanece solo revelando la confirmación. */}
+            <AnimatePresence>
+              {sealBreaking && (
+                <motion.div
+                  key="seal-break-overlay"
+                  className="absolute inset-0 z-30 flex items-center justify-center bg-black/80"
+                  initial={{ opacity: 1 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, transition: { duration: 0.5 } }}
+                >
+                  {/* Flash dorado en el instante de la ruptura */}
+                  <motion.div
+                    aria-hidden="true"
+                    className="absolute inset-0 pointer-events-none"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: [0, 0.85, 0] }}
+                    transition={{ duration: 0.55, times: [0, 0.2, 1], delay: 0.35 }}
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(255,200,120,0.85) 0%, rgba(216,25,32,0.35) 45%, transparent 75%)',
+                    }}
+                  />
+
+                  {/* Sello completo, aparece y se estampa */}
+                  <motion.div
+                    aria-hidden="true"
+                    className="absolute w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center font-marcellus font-black text-base sm:text-lg text-[#1a0304]"
+                    style={{
+                      background: 'radial-gradient(circle at 35% 30%, #d1c5af, #7a1a1e 55%, #2b0507 100%)',
+                      boxShadow: '0 0 25px rgba(209,197,175,0.6), inset 0 1px 2px rgba(255,255,255,0.3)',
+                      border: '1px solid rgba(209,197,175,0.6)',
+                    }}
+                    initial={{ scale: 0.3, opacity: 0 }}
+                    animate={{ scale: [0.3, 1.15, 1, 1], opacity: [0, 1, 1, 0] }}
+                    transition={{ duration: 0.65, times: [0, 0.35, 0.5, 1] }}
+                  >
+                    403
+                  </motion.div>
+
+                  {/* Mitad izquierda — se rompe y sale volando */}
+                  <motion.div
+                    aria-hidden="true"
+                    className="absolute w-20 h-20 sm:w-24 sm:h-24 rounded-full"
+                    style={{
+                      background: 'radial-gradient(circle at 35% 30%, #d1c5af, #7a1a1e 55%, #2b0507 100%)',
+                      clipPath: 'polygon(0 0, 50% 0, 50% 100%, 0 100%)',
+                      boxShadow: '0 0 25px rgba(209,197,175,0.5)',
+                    }}
+                    initial={{ x: 0, y: 0, rotate: 0, opacity: 0 }}
+                    animate={{ x: -60, y: 25, rotate: -35, opacity: [0, 1, 0] }}
+                    transition={{ delay: 0.35, duration: 0.65, ease: 'easeIn' }}
+                  />
+
+                  {/* Mitad derecha — se rompe y sale volando */}
+                  <motion.div
+                    aria-hidden="true"
+                    className="absolute w-20 h-20 sm:w-24 sm:h-24 rounded-full"
+                    style={{
+                      background: 'radial-gradient(circle at 65% 30%, #d1c5af, #7a1a1e 55%, #2b0507 100%)',
+                      clipPath: 'polygon(50% 0, 100% 0, 100% 100%, 50% 100%)',
+                      boxShadow: '0 0 25px rgba(209,197,175,0.5)',
+                    }}
+                    initial={{ x: 0, y: 0, rotate: 0, opacity: 0 }}
+                    animate={{ x: 60, y: 25, rotate: 35, opacity: [0, 1, 0] }}
+                    transition={{ delay: 0.35, duration: 0.65, ease: 'easeIn' }}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-950 to-black border border-slate-600 mx-auto flex items-center justify-center shadow-[0_0_25px_rgba(225,29,72,0.3)]">
               <CheckCircle className="w-8 h-8 text-red-400" />
             </div>
