@@ -137,6 +137,10 @@ export interface TicketTier {
   // Aforo máximo de esta localidad. 0 o undefined = sin límite (se puede
   // comprar libremente hasta que tú establezcas un número).
   capacity?: number;
+  // Lista de cosas concretas que incluye esta localidad (ej. "1 bebida de
+  // cortesía", "Acceso a zona VIP") — se muestra como lista con check,
+  // separada de la descripción corta de arriba.
+  perks?: string[];
 }
 
 export const EVENT_ICONS = [

@@ -89,6 +89,32 @@
 }
 
 /* =========================================================================
+   Film Grain / Humo — textura cinematográfica muy sutil sobre todo el
+   fondo. Ruido SVG (feTurbulence) repetido como imagen, con blend mode
+   "overlay" para que se funda con los colores de abajo en vez de verse
+   como una capa gris encima. Una animación lentísima de posición imita
+   humo/grano de cámara sin parpadear (nada de random por frame).
+   ========================================================================= */
+.film-grain-layer {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  mix-blend-mode: overlay;
+  opacity: 0.05;
+  animation: film-grain-drift 14s steps(2) infinite;
+}
+
+@keyframes film-grain-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.02); }
+  50% { transform: translate3d(-1.5%, 1%, 0) scale(1.04); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film-grain-layer {
+    animation: none;
+  }
+}
+
+/* =========================================================================
    Aurora Mesh — nubes de color suaves de fondo, movimiento lentísimo.
    Puro blur + opacidad baja, sin trucos de alto contraste.
    ========================================================================= */

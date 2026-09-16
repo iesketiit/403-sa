@@ -15,7 +15,8 @@ import {
   Clock,
   AlertCircle,
   MessageCircle,
-  ZoomIn
+  ZoomIn,
+  Crown
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount } from '../types';
@@ -156,6 +157,10 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
   const activeTiers = ticketTiers.length > 0 ? ticketTiers : DEFAULT_TIERS;
   const selectedTierData = activeTiers.find(t => t.id === tier) ?? activeTiers[0];
+  // La localidad más cara se distingue con un acento dorado + corona — "no
+  // todos entran" también se nota al elegir el pase, no solo al pagarlo.
+  // Solo si hay más de una localidad (si es una sola, no hay jerarquía que mostrar).
+  const maxTierPrice = activeTiers.length > 1 ? Math.max(...activeTiers.map(t => t.price)) : -1;
   const currentTierInfo = {
     name: selectedTierData.name,
     price: selectedTierData.price,
@@ -368,19 +373,33 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     1. Selecciona tu Tipo de Entrada
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {activeTiers.map(t => (
+                    {activeTiers.map(t => {
+                      const isPremium = t.price === maxTierPrice;
+                      return (
                       <TiltCard key={t.id} maxTilt={5}>
                         <div
                           onClick={() => {
                             sound.playClick();
                             setTier(t.id);
                           }}
-                          className={`cursor-pointer p-4 rounded-xl border transition-all ${
+                          className={`relative cursor-pointer p-4 rounded-xl border transition-all ${
                             tier === t.id
-                              ? 'border-slate-400 bg-red-950/60 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
-                              : 'border-slate-800 bg-black/40 hover:border-slate-700'
+                              ? isPremium
+                                ? 'border-red-400 bg-red-950/60 shadow-[0_0_20px_rgba(176,160,132,0.35)]'
+                                : 'border-slate-400 bg-red-950/60 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
+                              : isPremium
+                                ? 'border-red-700/50 bg-black/40 hover:border-red-400'
+                                : 'border-slate-800 bg-black/40 hover:border-slate-700'
                           }`}
                         >
+                          {isPremium && (
+                            <div
+                              title="Localidad exclusiva"
+                              className="absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full bg-red-900/90 border border-red-400/60 flex items-center justify-center shadow-[0_0_12px_rgba(176,160,132,0.5)]"
+                            >
+                              <Crown className="w-3 h-3 text-red-100" />
+                            </div>
+                          )}
                           <div className="flex justify-between items-start mb-2">
                             <span className="font-marcellus text-sm font-bold text-slate-100">{t.name}</span>
                             <span className="font-mono-code text-base font-bold text-slate-200">
@@ -398,9 +417,20 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           {t.description && (
                             <p className="text-[11px] text-slate-400 leading-relaxed">{t.description}</p>
                           )}
+                          {t.perks && t.perks.length > 0 && (
+                            <ul className="mt-2 pt-2 border-t border-slate-800/60 space-y-1">
+                              {t.perks.map((perk, perkIdx) => (
+                                <li key={perkIdx} className="flex items-start gap-1.5 text-[11px] text-slate-300">
+                                  <CheckCircle2 className="w-3 h-3 mt-0.5 text-red-400 shrink-0" />
+                                  <span>{perk}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
                       </TiltCard>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 

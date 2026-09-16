@@ -611,6 +611,7 @@ const mapEvent = (data: any): EventConfig => ({
     phaseStartDate: t.phaseStartDate ?? undefined,
     phaseEndDate: t.phaseEndDate ?? undefined,
     capacity: t.capacity ?? undefined,
+    perks: Array.isArray(t.perks) ? t.perks : [],
   })),
 });
 

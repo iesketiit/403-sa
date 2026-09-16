@@ -7,6 +7,7 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { GlowCursor } from './components/GlowCursor';
 import { MysticBackground } from './components/MysticBackground';
+import { FilmGrainOverlay } from './components/FilmGrainOverlay';
 import { BootLoader } from './components/BootLoader';
 import { Header } from './components/Header';
 import { WhatsAppButton } from './components/WhatsAppButton';
@@ -335,6 +336,7 @@ export default function App() {
           UNCENSORED, que tiene su propia identidad visual (negro
           absoluto, sin partículas de otro tema compitiendo). */}
       {eventConfig?.slug !== 'uncensored' && <MysticBackground />}
+      {eventConfig?.slug !== 'uncensored' && <FilmGrainOverlay />}
 
       {/* Main App Container */}
       <div className="relative z-10 flex flex-col min-h-screen">
