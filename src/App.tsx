@@ -350,6 +350,7 @@ export default function App() {
             onNavigate={handleNavigate}
             onLogout={handleLogout}
             onSwitchEvent={handleSwitchEvent}
+            currentEventIcon={eventConfig?.icon}
           />
         )}
 
