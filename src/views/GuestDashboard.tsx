@@ -19,7 +19,7 @@ import {
   Radio, 
   Compass, 
   CreditCard,
-  Download,
+  Stamp,
   Share2,
   MessageCircle,
   Landmark
@@ -34,6 +34,28 @@ import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts } f
 import { formatMoney, formatPhaseDate } from '../utils/money';
 import { TiltCard } from '../components/TiltCard';
 import { sound } from '../utils/soundEngine';
+
+// Registro local (por navegador) de qué pases ya mostraron la animación de
+// "sello" al pasar a válidos, para no repetirla en cada recarga de página.
+const STAMP_STORAGE_KEY = '403_stamped_valid_tickets';
+
+const loadStampedTicketIds = (): Set<string> => {
+  try {
+    const raw = localStorage.getItem(STAMP_STORAGE_KEY);
+    return raw ? new Set<string>(JSON.parse(raw)) : new Set<string>();
+  } catch {
+    return new Set<string>();
+  }
+};
+
+const persistStampedTicketIds = (ids: Set<string>) => {
+  try {
+    localStorage.setItem(STAMP_STORAGE_KEY, JSON.stringify(Array.from(ids)));
+  } catch {
+    // Almacenamiento no disponible (modo privado, etc.) — no es crítico,
+    // simplemente se repetiría la animación en la próxima visita.
+  }
+};
 
 interface GuestDashboardProps {
   currentUser: UserAccount;
@@ -55,6 +77,19 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // "en verificación" (antes era una sola cuenta fija para todos los
   // eventos, sin importar cuál eligió el comprador al pagar).
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+
+  // Pases que ya mostraron su animación de "sello de aprobado" — se
+  // guardan por navegador para que solo se vea una vez por pase.
+  const [stampedTicketIds, setStampedTicketIds] = useState<Set<string>>(() => loadStampedTicketIds());
+  const markTicketStamped = (id: string) => {
+    setStampedTicketIds((prev: Set<string>) => {
+      if (prev.has(id)) return prev;
+      const next = new Set<string>(prev);
+      next.add(id);
+      persistStampedTicketIds(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     getBankAccounts(eventConfig.id).then(setBankAccounts);
@@ -473,6 +508,22 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                       key={ticket.id}
                       className="lift-card p-5 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-700 shadow-[0_0_25px_rgba(225,29,72,0.15)] relative overflow-hidden"
                     >
+                      {/* Sello animado — se muestra una sola vez, la primera vez que este
+                          pase se ve como válido, y luego queda marcado por navegador. */}
+                      {ticket.status === 'valid' && !stampedTicketIds.has(ticket.id) && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 2.4, rotate: -20 }}
+                          animate={{ opacity: [0, 1, 1, 0], scale: [2.4, 1, 1, 1], rotate: [-20, -12, -12, -12] }}
+                          transition={{ duration: 1.6, times: [0, 0.25, 0.75, 1], ease: 'easeOut' }}
+                          onAnimationComplete={() => markTicketStamped(ticket.id)}
+                          className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none bg-black/30"
+                        >
+                          <div className="flex flex-col items-center gap-1.5 px-7 py-4 rounded-lg border-4 border-[#a08d6f] text-[#a08d6f] -rotate-12">
+                            <Stamp className="w-9 h-9" />
+                            <span className="font-marcellus text-xs font-black tracking-[0.3em] uppercase">Aprobado</span>
+                          </div>
+                        </motion.div>
+                      )}
                       <div className="flex justify-between items-start border-b border-slate-800 pb-3 mb-3">
                         <div>
                           <span className="font-marcellus font-bold text-slate-100 text-sm block">
@@ -487,8 +538,12 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                             ✕ RECHAZADO
                           </span>
                         ) : ticket.status === 'pending_verification' ? (
-                          <span className="px-2 py-0.5 rounded bg-amber-950 border border-amber-700/60 text-amber-300 text-[10px] font-mono-code font-bold">
-                            ⏳ EN VERIFICACIÓN
+                          <span className="px-2 py-0.5 rounded bg-amber-950 border border-amber-700/60 text-amber-300 text-[10px] font-mono-code font-bold flex items-center gap-1.5">
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-400" />
+                            </span>
+                            EN VERIFICACIÓN
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded bg-green-950 border border-green-700/60 text-green-300 text-[10px] font-mono-code font-bold">
@@ -602,7 +657,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                           disabled={ticket.status === 'rejected'}
                           className="w-full py-2.5 px-3 rounded-lg bg-black/60 hover:bg-red-950/80 border border-slate-700 hover:border-slate-300 text-slate-200 hover:text-white font-marcellus text-xs font-bold tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_15px_rgba(226,232,240,0.08)] disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                          <Download className="w-3.5 h-3.5 text-red-400" />
+                          <Stamp className="w-3.5 h-3.5 text-red-400" />
                           <span>Ver & Descargar Pase Digital HD</span>
                         </button>
                       )}

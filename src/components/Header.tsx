@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Volume2, VolumeX, ShieldAlert, LogOut, Sparkles, User, Globe, Info } from 'lucide-react';
-import { UserAccount, ScreenView } from '../types';
+import { UserAccount, ScreenView, EventIcon } from '../types';
 import { sound } from '../utils/soundEngine';
+import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 
 interface HeaderProps {
   currentUser: UserAccount | null;
@@ -9,6 +10,9 @@ interface HeaderProps {
   onNavigate: (screen: ScreenView) => void;
   onLogout: () => void;
   onSwitchEvent: () => void;
+  // Icono de la ciudad/evento actual — si viene, "Cambiar de ciudad" muestra
+  // ese icono en vez del genérico Globe, como pequeño detalle de marca.
+  currentEventIcon?: EventIcon;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -17,8 +21,10 @@ export const Header: React.FC<HeaderProps> = ({
   onNavigate,
   onLogout,
   onSwitchEvent,
+  currentEventIcon,
 }) => {
   const [isMuted, setIsMuted] = useState(sound.getMuted());
+  const CityIcon = (currentEventIcon && EVENT_ICON_COMPONENTS[currentEventIcon]) || Globe;
 
   const handleToggleSound = () => {
     const unmuted = sound.toggleMute();
@@ -47,19 +53,22 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="hidden sm:inline tracking-widest text-[9px]">CONÓCENOS</span>
         </button>
         {currentScreen === 'home' && (
-          <button
-            id="header-switch-event-btn"
-            onClick={() => {
-              sound.playClick();
-              onSwitchEvent();
-            }}
-            onMouseEnter={() => sound.playHover()}
-            title="Cambiar de ciudad"
-            className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-800 bg-black/40 text-slate-500 hover:text-slate-300 text-[10px] font-marcellus transition-all duration-300"
-          >
-            <Globe className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline tracking-widest text-[9px]">CIUDAD</span>
-          </button>
+          <>
+            <span className="hidden sm:block w-px h-4 bg-gradient-to-b from-transparent via-[#a08d6f]/50 to-transparent" />
+            <button
+              id="header-switch-event-btn"
+              onClick={() => {
+                sound.playClick();
+                onSwitchEvent();
+              }}
+              onMouseEnter={() => sound.playHover()}
+              title="Cambiar de ciudad"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#a08d6f]/30 bg-black/40 text-[#a08d6f] hover:text-[#cbb894] hover:border-[#a08d6f]/60 text-[10px] font-marcellus transition-all duration-300"
+            >
+              <CityIcon className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline tracking-widest text-[9px]">CIUDAD</span>
+            </button>
+          </>
         )}
         <button
           id="header-toggle-audio-btn"
@@ -126,6 +135,9 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="hidden md:inline tracking-widest text-[10px]">CONÓCENOS</span>
         </button>
 
+        {/* Separador dorado entre Conócenos y Cambiar de ciudad */}
+        <span className="w-px h-4 bg-gradient-to-b from-transparent via-[#a08d6f]/50 to-transparent" />
+
         {/* Cambiar de ciudad */}
         <button
           id="header-switch-event-btn"
@@ -135,9 +147,9 @@ export const Header: React.FC<HeaderProps> = ({
           }}
           onMouseEnter={() => sound.playHover()}
           title="Cambiar de ciudad"
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-800 bg-black/40 text-slate-500 hover:text-slate-300 text-[11px] font-marcellus transition-all"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#a08d6f]/30 bg-black/40 text-[#a08d6f] hover:text-[#cbb894] hover:border-[#a08d6f]/60 text-[11px] font-marcellus transition-all"
         >
-          <Globe className="w-3.5 h-3.5" />
+          <CityIcon className="w-3.5 h-3.5" />
           <span className="hidden md:inline tracking-widest text-[10px]">CIUDAD</span>
         </button>
 
