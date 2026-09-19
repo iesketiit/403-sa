@@ -128,7 +128,7 @@ export const signIn = async (
 
   if (profileError || !profile) {
     await supabase.auth.signOut();
-    return { error: 'Tu cuenta existe pero aún no tiene un perfil 403 asociado. Contacta a un Arconte.' };
+    return { error: 'Tu cuenta existe pero aún no tiene un perfil 403 asociado. Contacta al equipo de 403.' };
   }
 
   // Tu cuenta pertenece a la ciudad para la que fuiste aprobado — no se
@@ -597,13 +597,13 @@ export const savePurchasedTicket = async (
     if (error?.message?.includes('PURCHASE_DEADLINE_PASSED')) {
       return {
         error:
-          'Tu plazo de compra ya venció (hasta las 23:59 del día anterior al evento). Contacta a un Arconte por WhatsApp si crees que esto es un error.',
+          'Tu plazo de compra ya venció (hasta las 23:59 del día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
       };
     }
     if (error?.message?.includes('DUPLICATE_PURCHASE_DETECTED')) {
       return {
         error:
-          'Ya registramos una compra igual a esta hace un momento — evita hacer doble click. Si crees que esto es un error, contacta a un Arconte por WhatsApp.',
+          'Ya registramos una compra igual a esta hace un momento — evita hacer doble click. Si crees que esto es un error, contacta al equipo de 403 por WhatsApp.',
       };
     }
     if (error?.message?.includes('INSUFFICIENT_SALDO_403')) {

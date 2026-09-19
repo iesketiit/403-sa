@@ -893,7 +893,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
                   {!loadingAccounts && bankAccounts.length === 0 && (
                     <p className="text-xs text-red-400 font-mono-code p-3 rounded-lg bg-red-950/30 border border-red-900/40">
-                      Este evento todavía no tiene cuentas bancarias configuradas. Contacta a un Arconte.
+                      Este evento todavía no tiene cuentas bancarias configuradas. Contacta al equipo de 403.
                     </p>
                   )}
 
@@ -984,7 +984,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       </div>
 
                       <p className="text-[11px] text-slate-400 font-mono-code pt-1">
-                        Realiza la transferencia por el total exacto y luego confirma tu compra aquí. Un Arconte validará manualmente el pago.
+                        Realiza la transferencia por el total exacto y luego confirma tu compra aquí. El equipo de 403 validará manualmente el pago.
                         {selectedBankAccount.qrImageUrl && ' Toca el QR para verlo en tamaño completo y escanearlo bien.'}
                       </p>
                     </div>
@@ -993,7 +993,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <div className="mt-2.5 p-2.5 rounded-lg bg-black/40 border border-slate-800 flex items-start gap-2">
                     <Clock className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
                     <p className="text-[11px] text-slate-400 font-mono-code">
-                      Un Arconte revisa cada comprobante manualmente — normalmente en menos de 24-48 horas.
+                      El equipo de 403 revisa cada comprobante manualmente — normalmente en menos de 24-48 horas.
                     </p>
                   </div>
                 </div>
@@ -1081,7 +1081,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     ? 'Tu Saldo 403 cubrió el total de esta compra — tu pase digital ya está listo, con su código y QR activos.'
                     : cardApproved
                     ? 'Tu pago con tarjeta fue aprobado por dLocal Go — tu pase digital ya está listo, con su código y QR activos.'
-                    : 'Un Arconte validará tu transferencia y activará tu pase digital — normalmente en menos de 24-48 horas.'}
+                    : 'El equipo de 403 validará tu transferencia y activará tu pase digital — normalmente en menos de 24-48 horas.'}
                 </p>
               </div>
 
