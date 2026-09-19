@@ -35,13 +35,20 @@ export const LegalLayout: React.FC<LegalLayoutProps> = ({ title, lastUpdated, on
         <div className="legal-content space-y-6 text-slate-300 text-sm leading-relaxed">{children}</div>
 
         <div className="mt-14 pt-6 border-t border-slate-800 text-[11px] text-slate-500 space-y-1">
-          <p className="font-marcellus text-slate-400">403 Events LLC · New York City, New York, United States</p>
+          <p className="font-marcellus text-slate-400">
+            CUATROCIENTOSTRES 403 EVENTS S.A.S. · 403 Events LLC — New York City, New York, United States
+          </p>
           <p className="flex flex-wrap items-center gap-x-1">
+            <MailLink email="info@403events.com" className="hover:text-slate-300" />
+            <span>·</span>
             <MailLink email="support@403events.com" className="hover:text-slate-300" />
             <span>·</span>
             <MailLink email="privacy@403events.com" className="hover:text-slate-300" />
             <span>·</span>
             <MailLink email="legal@403events.com" className="hover:text-slate-300" />
+          </p>
+          <p>
+            <a href="tel:+17073806872" className="hover:text-slate-300">+1 (707) 380-6872</a>
           </p>
         </div>
       </motion.div>

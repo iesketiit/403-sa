@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { ShieldQuestion, Crown, Lock, MapPin, Newspaper } from 'lucide-react';
+import { ShieldQuestion, Crown, Lock, MapPin, Newspaper, CalendarDays, CheckCircle2 } from 'lucide-react';
 import { getPublicEvents } from '../utils/api';
 import { PublicEventSummary, ScreenView } from '../types';
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { sound } from '../utils/soundEngine';
+import { formatMoney } from '../utils/money';
 
 interface AboutViewProps {
   onNavigate: (screen: ScreenView) => void;
@@ -48,9 +49,10 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate, onSelectEvent 
 
         <div className="space-y-5 text-slate-300 text-sm sm:text-base leading-relaxed mb-14">
           <p>
-            <strong className="text-slate-100">403</strong> es un evento exclusivo de Halloween,
-            presente en varias ciudades del mundo. No se compra la entrada — se solicita acceso, un
-            equipo revisa cada solicitud, y solo algunos son aceptados.
+            <strong className="text-slate-100">403</strong> organiza experiencias y eventos presenciales
+            exclusivos de Halloween, presentes en varias ciudades del mundo. No se compra la entrada
+            directamente — primero se solicita acceso, un equipo revisa cada solicitud, y las personas
+            aprobadas son quienes pueden comprar su entrada.
           </p>
           <p>
             El nombre viene del código de error HTTP <strong className="text-slate-100">403 "Forbidden"</strong>{' '}
@@ -84,22 +86,72 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate, onSelectEvent 
             {openEvents.map(ev => {
               const IconComp = EVENT_ICON_COMPONENTS[ev.icon] ?? Crown;
               return (
-                <a
+                <div
                   key={ev.id}
-                  href={`/${ev.slug}`}
-                  onClick={e => {
-                    e.preventDefault();
-                    sound.playClick();
-                    onSelectEvent(ev.slug);
-                  }}
-                  className="flex items-center gap-3 p-4 rounded-xl border border-slate-800 bg-black/40 hover:border-red-900/60 hover:bg-red-950/10 transition-all"
+                  className="rounded-xl border border-slate-800 bg-black/40 hover:border-red-900/60 transition-all overflow-hidden"
                 >
-                  <IconComp className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="font-marcellus text-sm text-slate-100">{ev.city}</span>
-                  <span className="ml-auto text-[10px] font-mono-code text-slate-500 uppercase">
-                    Solicitar acceso →
-                  </span>
-                </a>
+                  <a
+                    href={`/${ev.slug}`}
+                    onClick={e => {
+                      e.preventDefault();
+                      sound.playClick();
+                      onSelectEvent(ev.slug);
+                    }}
+                    className="flex items-center gap-3 p-4 hover:bg-red-950/10 transition-all"
+                  >
+                    <IconComp className="w-4 h-4 text-amber-300 shrink-0" />
+                    <span className="font-marcellus text-sm text-slate-100">{ev.city}</span>
+                    <span className="ml-auto text-[10px] font-mono-code text-slate-500 uppercase">
+                      Solicitar acceso →
+                    </span>
+                  </a>
+
+                  {/* Fecha y localidades — información pública, visible sin
+                      necesidad de solicitar acceso ni iniciar sesión. */}
+                  {(ev.targetDate || (ev.tiers && ev.tiers.length > 0)) && (
+                    <div className="px-4 pb-4 pt-1 border-t border-slate-900 space-y-2.5">
+                      {ev.targetDate && (
+                        <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                          <CalendarDays className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                          <span className="capitalize">
+                            {new Date(ev.targetDate).toLocaleDateString('es-ES', {
+                              day: 'numeric',
+                              month: 'long',
+                              year: 'numeric',
+                            })}
+                          </span>
+                        </div>
+                      )}
+                      {ev.tiers && ev.tiers.length > 0 && (
+                        <div className="grid gap-1.5">
+                          {ev.tiers.map(t => (
+                            <div
+                              key={t.id}
+                              className="flex items-start justify-between gap-3 text-[11px] p-2 rounded-lg bg-black/40 border border-slate-900"
+                            >
+                              <div>
+                                <span className="text-slate-300 font-marcellus">{t.name}</span>
+                                {t.perks && t.perks.length > 0 && (
+                                  <ul className="mt-1 space-y-0.5">
+                                    {t.perks.map((perk, i) => (
+                                      <li key={i} className="flex items-center gap-1 text-slate-500">
+                                        <CheckCircle2 className="w-2.5 h-2.5 text-red-400 shrink-0" />
+                                        {perk}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                              <span className="font-mono-code text-slate-200 shrink-0">
+                                {formatMoney(t.price, ev.currency || 'USD')}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -116,7 +168,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate, onSelectEvent 
                     <IconComp className="w-4 h-4 text-slate-500 shrink-0" />
                     <span className="font-marcellus text-sm text-slate-400">{ev.city}</span>
                     <span className="ml-auto text-[10px] font-mono-code text-slate-600 uppercase">
-                      Próximamente
+                      Abre pronto
                     </span>
                   </div>
                 );

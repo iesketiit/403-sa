@@ -19,6 +19,7 @@ const FIXED_PATHS: Partial<Record<ScreenView, string>> = {
 // visualmente con la máscara/animaciones del resto del sitio.
 export const LegalFooterBar: React.FC<LegalFooterBarProps> = ({ onNavigate }) => {
   const [copied, setCopied] = useState(false);
+  const [infoCopied, setInfoCopied] = useState(false);
 
   // <a href> real (no solo un <button onClick>) — así un rastreador que no
   // ejecute JavaScript también puede descubrir y seguir estos enlaces
@@ -61,8 +62,25 @@ export const LegalFooterBar: React.FC<LegalFooterBarProps> = ({ onNavigate }) =>
           >
             Soporte{copied && <span className="text-emerald-400"> (correo copiado)</span>}
           </a>
+          <a
+            href="mailto:info@403events.com"
+            className="hover:text-slate-300 transition-colors"
+            onClick={() => {
+              navigator.clipboard?.writeText('info@403events.com').then(() => {
+                setInfoCopied(true);
+                setTimeout(() => setInfoCopied(false), 2000);
+              });
+            }}
+          >
+            info@403events.com{infoCopied && <span className="text-emerald-400"> (copiado)</span>}
+          </a>
+          <a href="tel:+17073806872" className="hover:text-slate-300 transition-colors">
+            +1 (707) 380-6872
+          </a>
         </div>
-        <p className="text-slate-600 text-center">403 Events LLC · New York City, New York, United States</p>
+        <p className="text-slate-600 text-center">
+          CUATROCIENTOSTRES 403 EVENTS S.A.S. · 403 Events LLC — New York City, New York, United States
+        </p>
       </div>
     </footer>
   );

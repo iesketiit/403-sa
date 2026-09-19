@@ -455,17 +455,17 @@ export const validatePromoterCode = async (code: string): Promise<boolean> => {
 };
 
 // ---------------------------------------------------------------------------
-// Confirmar un pago con tarjeta (Payphone) — nunca confía en los
-// parámetros de la URL por sí solos, el servidor le pregunta a Payphone
-// directamente si el pago de verdad se aprobó.
+// Verificar el estado real de un pago con tarjeta (dLocal Go) después de
+// volver de la autenticación 3DS — nunca confía en los parámetros de la
+// URL por sí solos, el servidor le pregunta a dLocal Go directamente,
+// usando el order_id que NOSOTROS guardamos, si el pago de verdad se
+// aprobó.
 // ---------------------------------------------------------------------------
-export const confirmPayphonePayment = async (
-  id: string,
-  clientTransactionId: string,
+export const verifyDlocalGoPayment = async (
   pendingPurchaseId: string
-): Promise<{ approved?: boolean; error?: string }> => {
-  const { data, error } = await supabase.functions.invoke('payphone-confirm', {
-    body: { id, clientTransactionId, pendingPurchaseId },
+): Promise<{ approved?: boolean; pending?: boolean; error?: string }> => {
+  const { data, error } = await supabase.functions.invoke('dlocalgo-verify-status', {
+    body: { pendingPurchaseId },
   });
   if (error) {
     return { error: error.message || 'No se pudo confirmar el pago.' };
@@ -473,7 +473,7 @@ export const confirmPayphonePayment = async (
   if (data?.error) {
     return { error: data.error };
   }
-  return { approved: !!data?.approved };
+  return { approved: !!data?.approved, pending: !!data?.pending };
 };
 
 export const getTierSoldQuantity = async (eventId: string, tierId: string): Promise<number> => {
@@ -620,7 +620,7 @@ const mapEvent = (data: any): EventConfig => ({
 export const getPublicEvents = async (): Promise<PublicEventSummary[]> => {
   const { data, error } = await supabase
     .from('events')
-    .select('id, slug, city, country, event_name, status, icon, category')
+    .select('id, slug, city, country, event_name, status, icon, category, target_date, currency, ticket_tiers')
     .eq('unlisted', false)
     .order('display_order', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true });
@@ -636,6 +636,18 @@ export const getPublicEvents = async (): Promise<PublicEventSummary[]> => {
     icon: row.icon ?? 'crown',
     status: row.status,
     category: row.category ?? undefined,
+    // Fecha y precios públicos — solo tienen sentido para ciudades ya
+    // abiertas; para "coming_soon" se ignoran aunque vengan en la fila.
+    targetDate: row.status === 'open' ? row.target_date ?? undefined : undefined,
+    currency: row.status === 'open' ? row.currency ?? 'USD' : undefined,
+    tiers: row.status === 'open'
+      ? (row.ticket_tiers ?? []).map((t: any) => ({
+          id: t.id,
+          name: t.name,
+          price: t.price ?? t.priceUsd ?? 0,
+          perks: Array.isArray(t.perks) ? t.perks : [],
+        }))
+      : undefined,
   }));
 };
 

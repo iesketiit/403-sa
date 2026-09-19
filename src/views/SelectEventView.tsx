@@ -112,7 +112,7 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
                       )}
                     </>
                   ) : (
-                    <span>{ev.city} (Próximamente)</span>
+                    <span>{ev.city} (Abre pronto)</span>
                   )}
                 </a>
               </Magnetic>

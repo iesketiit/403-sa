@@ -1,0 +1,155 @@
+// Edge Function: dlocalgo-confirm
+//
+// Segundo paso del pago con tarjeta. El frontend ya tokenizó la tarjeta
+// con SmartFields (el número de tarjeta NUNCA pasa por nuestro servidor)
+// y nos manda ese `cardToken` junto con los datos del titular. Esta
+// función NUNCA confía en el checkoutToken que mande el navegador — lee
+// el que nosotros mismos guardamos en dlocalgo-create-payment, y con ESE
+// llama a dLocal Go para confirmar el cobro. Así, aunque alguien
+// manipulara la respuesta en su navegador, la única fuente de verdad
+// sigue siendo la llamada servidor-a-servidor con nuestras llaves
+// secretas.
+//
+// Deploy: supabase functions deploy dlocalgo-confirm --no-verify-jwt
+// Requiere: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+//           DLOCALGO_API_KEY, DLOCALGO_API_SECRET,
+//           DLOCALGO_API_URL (opcional, default sandbox)
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const DLOCALGO_API_KEY = Deno.env.get('DLOCALGO_API_KEY')!;
+const DLOCALGO_API_SECRET = Deno.env.get('DLOCALGO_API_SECRET')!;
+const DLOCALGO_API_URL = Deno.env.get('DLOCALGO_API_URL') || 'https://api-sbx.dlocalgo.com';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
+
+// Valores de estado que hemos visto documentados para dLocal Go. Si en tu
+// cuenta real aparece un valor distinto, dímelo y lo agregamos aquí —
+// mientras tanto, cualquier estado que no reconozcamos como aprobado se
+// trata como NO aprobado, nunca al revés.
+const APPROVED_STATUSES = ['PAID', 'COMPLETED', 'APPROVED', 'SUCCEEDED'];
+const REJECTED_STATUSES = ['REJECTED', 'CANCELLED', 'DECLINED', 'EXPIRED'];
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    if (req.method !== 'POST') {
+      return json({ error: 'Método no permitido.' }, 405);
+    }
+
+    const {
+      pendingPurchaseId,
+      cardToken,
+      clientFirstName,
+      clientLastName,
+      clientDocumentType,
+      clientDocument,
+      clientEmail,
+      installmentsId,
+    } = await req.json();
+
+    if (!pendingPurchaseId || !cardToken || !clientDocumentType || !clientDocument) {
+      return json({ error: 'Faltan datos obligatorios para confirmar el pago.' }, 400);
+    }
+
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+
+    const { data: pending, error: pendingError } = await admin
+      .from('purchased_tickets')
+      .select('id, status, dlocalgo_checkout_token')
+      .eq('id', pendingPurchaseId)
+      .single();
+
+    if (pendingError || !pending) {
+      return json({ error: 'No se encontró la compra pendiente asociada.' }, 404);
+    }
+
+    if (pending.status === 'valid') {
+      return json({ success: true, alreadyConfirmed: true, purchaseId: pending.id });
+    }
+
+    if (!pending.dlocalgo_checkout_token) {
+      return json({ error: 'Esta compra no tiene un pago de dLocal Go iniciado.' }, 409);
+    }
+
+    const authorizationHeader = `Bearer ${DLOCALGO_API_KEY}:${DLOCALGO_API_SECRET}`;
+
+    const confirmBody: Record<string, unknown> = {
+      cardToken,
+      clientFirstName,
+      clientLastName,
+      clientDocumentType,
+      clientDocument,
+      clientEmail,
+    };
+    if (installmentsId) confirmBody.installmentsId = installmentsId;
+
+    const confirmResp = await fetch(
+      `${DLOCALGO_API_URL}/v1/payments/confirm/${pending.dlocalgo_checkout_token}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: authorizationHeader,
+        },
+        body: JSON.stringify(confirmBody),
+      }
+    );
+
+    const confirmData = await confirmResp.json().catch(() => null);
+
+    if (!confirmResp.ok || !confirmData) {
+      return json({ error: 'No se pudo confirmar el pago con dLocal Go.', detail: confirmData }, 502);
+    }
+
+    // Si dLocal Go pide autenticación 3DS, no hay nada que aprobar todavía
+    // — hay que mandar al comprador a esa URL. Cuando vuelva, otra función
+    // (dlocalgo-verify-status) vuelve a preguntar el estado real antes de
+    // dar por válida la compra.
+    if (confirmData.redirect_url) {
+      return json({ redirectUrl: confirmData.redirect_url });
+    }
+
+    const status = String(confirmData.status ?? '').toUpperCase();
+    const approved = APPROVED_STATUSES.includes(status);
+    const rejected = REJECTED_STATUSES.includes(status) || (!approved && !status);
+
+    if (approved) {
+      const { error: updateError } = await admin
+        .from('purchased_tickets')
+        .update({ status: 'valid', dlocalgo_payment_id: confirmData.id ?? pending.id })
+        .eq('id', pendingPurchaseId);
+
+      if (updateError) return json({ error: updateError.message }, 500);
+
+      return json({ success: true, approved: true, purchaseId: pending.id });
+    }
+
+    if (rejected) {
+      await admin.from('purchased_tickets').update({ status: 'rejected' }).eq('id', pendingPurchaseId);
+      return json({ success: false, approved: false, reason: status || 'unknown' });
+    }
+
+    // Ni aprobado ni rechazado todavía (ej. "PENDING") — no tocamos el
+    // estado, el comprador puede volver a consultar más tarde.
+    return json({ success: false, approved: false, pending: true, reason: status });
+  } catch (err) {
+    return json({ error: (err as Error).message }, 500);
+  }
+});

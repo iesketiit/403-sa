@@ -13,7 +13,7 @@ export type ScreenView =
   | 'privacy'
   | 'terms'
   | 'refunds'
-  | 'payphone-confirm';
+  | 'dlocalgo-confirm';
 
 export interface AccessRequest {
   id: string;
@@ -205,4 +205,10 @@ export interface PublicEventSummary {
   icon: EventIcon;
   status: 'open' | 'coming_soon';
   category?: 'main_event' | 'secret_sessions';
+  // Fecha y localidades — SOLO se llenan y se muestran públicamente para
+  // ciudades ya abiertas (status: 'open'), así cualquiera puede ver
+  // fecha, tipos de entrada y precio sin necesidad de solicitar acceso.
+  targetDate?: string;
+  currency?: string;
+  tiers?: { id: string; name: string; price: number; perks?: string[] }[];
 }

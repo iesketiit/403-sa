@@ -25,10 +25,14 @@ import { sound } from '../utils/soundEngine';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { formatMoney, formatPhaseDate } from '../utils/money';
 import { TiltCard } from './TiltCard';
-import { PayphoneWidget } from './PayphoneWidget';
+import { DlocalGoWidget, DocumentType } from './DlocalGoWidget';
 
-const PAYPHONE_TOKEN = import.meta.env.VITE_PAYPHONE_TOKEN as string;
-const PAYPHONE_STORE_ID = import.meta.env.VITE_PAYPHONE_STORE_ID as string;
+const DOCUMENT_TYPE_OPTIONS: { value: DocumentType; label: string }[] = [
+  { value: 'CI', label: 'Cédula' },
+  { value: 'PASSPORT', label: 'Pasaporte' },
+  { value: 'RUC', label: 'RUC' },
+  { value: 'OTRO', label: 'Otro' },
+];
 
 const DEFAULT_TIERS: EventConfig['ticketTiers'] = [
   { id: 'VIP', name: 'Pase Ritual VIP 403', price: 150 },
@@ -108,6 +112,12 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   const [completedTicket, setCompletedTicket] = useState<PurchasedTicket | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'transfer' | 'card'>('transfer');
   const [cardPendingTicket, setCardPendingTicket] = useState<PurchasedTicket | null>(null);
+  // dLocal Go exige el documento del titular de la tarjeta (esto no lo
+  // pedía Payphone) — se captura aquí, aparte del perfil del usuario, y
+  // solo se usa para esta transacción puntual.
+  const [cardDocType, setCardDocType] = useState<DocumentType>('CI');
+  const [cardDocNumber, setCardDocNumber] = useState('');
+  const [cardApproved, setCardApproved] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !eventId) return;
@@ -216,9 +226,15 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       }
     }
 
-    // El pago con tarjeta tiene su propio flujo (el widget de Payphone),
+    // El pago con tarjeta tiene su propio flujo (el widget de dLocal Go),
     // no pasa por el diálogo de "ya transferí" ni por bankAccountId.
     if (paymentMethod === 'card') {
+      if (!cardDocNumber.trim()) {
+        setErrorMsg('Ingresa tu número de documento para pagar con tarjeta.');
+        sound.playGlitch();
+        return;
+      }
+
       sound.playClick();
       setIsProcessing(true);
 
@@ -638,9 +654,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </div>
                 </div>
 
-                {/* Step 5 (tarjeta): widget real de Payphone, embebido.
-                   El recuadro blanco de Payphone (captura de tarjeta) lo
-                   controla Payphone por normativa PCI-DSS — no se puede
+                {/* Step 5 (tarjeta): campo de tarjeta embebido de dLocal Go
+                   (SmartFields). El recuadro de captura de tarjeta lo
+                   controla dLocal Go por normativa PCI-DSS — no se puede
                    re-diseñar ni re-colorear. Lo que SÍ es nuestro es el
                    marco alrededor: lo tratamos como una "Cámara de Pago
                    Protegida" (estética de sello/lacre) para que el salto
@@ -651,16 +667,46 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       5. Pago con Tarjeta
                     </label>
                     {!cardPendingTicket ? (
-                      <div className="p-3 rounded-lg bg-black/40 border border-red-900/40 flex items-start gap-2.5">
-                        <Lock className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                        <p className="text-[11px] text-slate-400 font-mono-code leading-relaxed">
-                          Al confirmar abajo se abrirá la{' '}
-                          <strong className="text-red-300">Cámara de Pago Protegida</strong> — el
-                          formulario oficial de Payphone para Visa, MasterCard, Diners Club y
-                          Discover. Verás una pantalla clara con el sello de Payphone: es normal, así
-                          viaja tu tarjeta cifrada directo a ellos — 403 Events nunca la recibe ni la
-                          guarda.
-                        </p>
+                      <div className="space-y-3">
+                        <div className="p-3 rounded-lg bg-black/40 border border-red-900/40 flex items-start gap-2.5">
+                          <Lock className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                          <p className="text-[11px] text-slate-400 font-mono-code leading-relaxed">
+                            Al confirmar abajo se abrirá la{' '}
+                            <strong className="text-red-300">Cámara de Pago Protegida</strong> — el
+                            formulario oficial de dLocal Go para Visa, MasterCard y otras tarjetas.
+                            403 Events nunca recibe ni almacena tu número de tarjeta.
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-mono-code text-slate-400 mb-1">
+                              Tipo de documento *
+                            </label>
+                            <select
+                              required
+                              value={cardDocType}
+                              onChange={e => setCardDocType(e.target.value as DocumentType)}
+                              className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                            >
+                              {DOCUMENT_TYPE_OPTIONS.map(opt => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-mono-code text-slate-400 mb-1">
+                              Número de documento *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={cardDocNumber}
+                              onChange={e => setCardDocNumber(e.target.value)}
+                              placeholder="Documento del titular de la tarjeta"
+                              className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                            />
+                          </div>
+                        </div>
                       </div>
                     ) : (
                       <div className="relative">
@@ -683,19 +729,44 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                             <span className="absolute bottom-2 left-2 w-3 h-3 border-b border-l border-red-500/60 rounded-bl" />
                             <span className="absolute bottom-2 right-2 w-3 h-3 border-b border-r border-red-500/60 rounded-br" />
 
-                            <PayphoneWidget
-                              token={PAYPHONE_TOKEN}
-                              storeId={PAYPHONE_STORE_ID}
-                              clientTransactionId={cardPendingTicket.id}
-                              amountUsd={totalAmount}
-                              reference={`403 Events — ${currentTierInfo.name}`}
+                            <DlocalGoWidget
+                              pendingPurchaseId={cardPendingTicket.id}
                               buyerEmail={currentUser.email}
+                              buyerFirstName={currentUser.fullName.trim().split(/\s+/)[0] || currentUser.fullName}
+                              buyerLastName={currentUser.fullName.trim().split(/\s+/).slice(1).join(' ') || currentUser.fullName.trim().split(/\s+/)[0]}
+                              documentType={cardDocType}
+                              documentNumber={cardDocNumber}
+                              onApproved={() => {
+                                sound.playSuccess();
+                                const approvedTicket = { ...cardPendingTicket, status: 'valid' as const };
+                                setCardApproved(true);
+                                onTicketPurchased(approvedTicket);
+                                setCompletedTicket(approvedTicket);
+                                try {
+                                  confetti({
+                                    particleCount: 80,
+                                    spread: 70,
+                                    origin: { y: 0.6 },
+                                    colors: ['#e2e8f0', '#a08d6f', '#cbd5e1', '#331413'],
+                                  });
+                                } catch {
+                                  // Fallback
+                                }
+                              }}
+                              onRejected={reason => {
+                                sound.playGlitch();
+                                setErrorMsg(`El pago no fue aprobado por dLocal Go (${reason}). Puedes intentar de nuevo con otra tarjeta.`);
+                              }}
+                              onError={message => {
+                                sound.playGlitch();
+                                setErrorMsg(message);
+                              }}
                             />
                           </div>
                         </div>
 
                         <p className="mt-2.5 text-[10px] text-slate-500 font-mono-code text-center">
-                          Procesado por Payphone · Cifrado SSL · 403 Events nunca almacena tu número de tarjeta.
+                          Procesado por dLocal Go · Cifrado SSL · 403 Events nunca almacena tu número de tarjeta.
                         </p>
                       </div>
                     )}
@@ -869,19 +940,24 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
               className="text-center py-4 space-y-6"
             >
               <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-900 to-black border border-slate-700 mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(225,29,72,0.3)]">
-                <Clock className="w-8 h-8 text-slate-100" />
+                {cardApproved ? (
+                  <CheckCircle2 className="w-8 h-8 text-green-400" />
+                ) : (
+                  <Clock className="w-8 h-8 text-slate-100" />
+                )}
               </div>
 
               <div>
                 <span className="text-xs font-marcellus text-red-400 uppercase tracking-widest block mb-1">
-                  // COMPRA EN VERIFICACIÓN
+                  {cardApproved ? '// PAGO APROBADO' : '// COMPRA EN VERIFICACIÓN'}
                 </span>
                 <h3 className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100">
-                  Tu compra fue registrada
+                  {cardApproved ? '¡Tu entrada ya está activa!' : 'Tu compra fue registrada'}
                 </h3>
                 <p className="text-xs text-slate-400 max-w-md mx-auto mt-2">
-                  Un Arconte validará tu transferencia y activará tu pase digital — normalmente en
-                  menos de 24-48 horas.
+                  {cardApproved
+                    ? 'Tu pago con tarjeta fue aprobado por dLocal Go — tu pase digital ya está listo, con su código y QR activos.'
+                    : 'Un Arconte validará tu transferencia y activará tu pase digital — normalmente en menos de 24-48 horas.'}
                 </p>
               </div>
 
@@ -950,23 +1026,27 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                 </div>
               )}
 
-              {/* Envío del comprobante por WhatsApp — acelera la verificación */}
-              <div className="max-w-md mx-auto p-4 rounded-xl bg-green-950/20 border border-green-700/30 text-left">
-                <p className="text-xs text-slate-300 mb-3">
-                  <strong className="text-green-300">¿Quieres que aprobemos más rápido?</strong>{' '}
-                  Envíanos la captura de tu comprobante de transferencia por WhatsApp.
-                </p>
-                <a
-                  href={buildWhatsAppProofLink(completedTicket)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => sound.playClick()}
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-green-700 hover:bg-green-600 text-white font-marcellus text-xs font-bold tracking-wide uppercase transition-all"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  Enviar comprobante por WhatsApp
-                </a>
-              </div>
+              {/* Envío del comprobante por WhatsApp — acelera la verificación.
+                 No aplica a pagos con tarjeta: esos ya quedaron aprobados
+                 directamente por dLocal Go, no hay nada que verificar. */}
+              {!cardApproved && (
+                <div className="max-w-md mx-auto p-4 rounded-xl bg-green-950/20 border border-green-700/30 text-left">
+                  <p className="text-xs text-slate-300 mb-3">
+                    <strong className="text-green-300">¿Quieres que aprobemos más rápido?</strong>{' '}
+                    Envíanos la captura de tu comprobante de transferencia por WhatsApp.
+                  </p>
+                  <a
+                    href={buildWhatsAppProofLink(completedTicket)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => sound.playClick()}
+                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-green-700 hover:bg-green-600 text-white font-marcellus text-xs font-bold tracking-wide uppercase transition-all"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Enviar comprobante por WhatsApp
+                  </a>
+                </div>
+              )}
 
               {/* Holographic VIP Ticket Pass */}
               <div className="relative max-w-md mx-auto p-6 rounded-2xl bg-gradient-to-b from-[#140407] via-[#090103] to-[#040102] border border-slate-700 shadow-[0_0_40px_rgba(225,29,72,0.2)] text-left overflow-hidden">
@@ -1007,12 +1087,14 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <div className="absolute inset-0 bg-gradient-to-r from-red-600/10 via-slate-500/10 to-red-600/10 animate-pulse" />
                   <QrCode className="w-28 h-28 text-slate-500 opacity-40 drop-shadow-[0_0_12px_rgba(226,232,240,0.3)]" />
                   <span className="mt-2 text-[9px] font-mono-code text-slate-400 tracking-widest uppercase">
-                    SE ACTIVA AL APROBAR TU TRANSFERENCIA
+                    {cardApproved ? 'ACTIVO' : 'SE ACTIVA AL APROBAR TU TRANSFERENCIA'}
                   </span>
                 </div>
 
                 <p className="text-[10px] text-slate-500 text-center font-mono-code">
-                  * Válido únicamente con documento de identidad original, una vez aprobado.
+                  {cardApproved
+                    ? '* Válido únicamente con documento de identidad original.'
+                    : '* Válido únicamente con documento de identidad original, una vez aprobado.'}
                 </p>
               </div>
 

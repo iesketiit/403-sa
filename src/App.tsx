@@ -18,7 +18,7 @@ import { UncensoredView } from './views/UncensoredView';
 // primera pantalla) — se difieren igual que los dashboards y el blog,
 // para que el paquete que sí hay que descargar de entrada sea más chico.
 const RequestAccessView = lazy(() => import('./views/RequestAccessView').then(m => ({ default: m.RequestAccessView })));
-const PayphoneConfirmView = lazy(() => import('./views/PayphoneConfirmView').then(m => ({ default: m.PayphoneConfirmView })));
+const DlocalGoConfirmView = lazy(() => import('./views/DlocalGoConfirmView').then(m => ({ default: m.DlocalGoConfirmView })));
 const LoginView = lazy(() => import('./views/LoginView').then(m => ({ default: m.LoginView })));
 // Vistas menos frecuentes (dashboards, blog, legales) — se cargan solo
 // cuando alguien de verdad las visita, no en la carga inicial del sitio.
@@ -167,11 +167,11 @@ export default function App() {
           }
         }
 
-        // Payphone te manda de vuelta a esta ruta exacta después de pagar
-        // con tarjeta — sin importar en qué pantalla estabas antes, hay
-        // que mostrar la confirmación del pago.
+        // dLocal Go te manda de vuelta a esta ruta exacta después de pagar
+        // con tarjeta (autenticación 3DS) — sin importar en qué pantalla
+        // estabas antes, hay que mostrar la confirmación del pago.
         if (window.location.pathname.replace(/\/+$/, '') === '/pago-confirmado') {
-          setCurrentScreen('payphone-confirm');
+          setCurrentScreen('dlocalgo-confirm');
         }
       } catch (e) {
         console.error(e);
@@ -532,15 +532,15 @@ export default function App() {
               </motion.div>
             )}
 
-            {currentScreen === 'payphone-confirm' && (
+            {currentScreen === 'dlocalgo-confirm' && (
               <motion.div
-                key="screen-payphone-confirm"
+                key="screen-dlocalgo-confirm"
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <PayphoneConfirmView onNavigate={handleNavigate} />
+                <DlocalGoConfirmView onNavigate={handleNavigate} />
               </motion.div>
             )}
           </AnimatePresence>
