@@ -114,6 +114,12 @@ Deno.serve(async (req: Request) => {
 
     const confirmData = await confirmResp.json().catch(() => null);
 
+    // LOG TEMPORAL — para ver exactamente qué campos manda dLocal Go en tu
+    // cuenta y ajustar la detección de estado. Se puede quitar una vez
+    // confirmado (búscalo en Supabase → Edge Functions → dlocalgo-confirm
+    // → Logs).
+    console.log('dLocal Go confirm response:', JSON.stringify(confirmData));
+
     if (!confirmResp.ok || !confirmData) {
       return json({ error: 'No se pudo confirmar el pago con dLocal Go.', detail: confirmData }, 502);
     }
@@ -126,14 +132,20 @@ Deno.serve(async (req: Request) => {
       return json({ redirectUrl: confirmData.redirect_url });
     }
 
+    // Tu cuenta de dLocal Go devuelve "success": true/false en vez de un
+    // campo "status" en esta respuesta — cubrimos los dos casos, por si
+    // otra cuenta/versión sí manda "status".
     const status = String(confirmData.status ?? '').toUpperCase();
-    const approved = APPROVED_STATUSES.includes(status);
-    const rejected = REJECTED_STATUSES.includes(status) || (!approved && !status);
+    const approved = confirmData.success === true || APPROVED_STATUSES.includes(status);
+    const rejected = confirmData.success === false || REJECTED_STATUSES.includes(status);
 
     if (approved) {
       const { error: updateError } = await admin
         .from('purchased_tickets')
-        .update({ status: 'valid', dlocalgo_payment_id: confirmData.id ?? pending.id })
+        .update({
+          status: 'valid',
+          dlocalgo_payment_id: confirmData.payment_id ?? confirmData.id ?? pending.id,
+        })
         .eq('id', pendingPurchaseId);
 
       if (updateError) return json({ error: updateError.message }, 500);
@@ -148,7 +160,7 @@ Deno.serve(async (req: Request) => {
 
     // Ni aprobado ni rechazado todavía (ej. "PENDING") — no tocamos el
     // estado, el comprador puede volver a consultar más tarde.
-    return json({ success: false, approved: false, pending: true, reason: status });
+    return json({ success: false, approved: false, pending: true, reason: status || 'unknown' });
   } catch (err) {
     return json({ error: (err as Error).message }, 500);
   }

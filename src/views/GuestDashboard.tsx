@@ -22,7 +22,12 @@ import {
   Stamp,
   Share2,
   MessageCircle,
-  Landmark
+  Landmark,
+  Gift,
+  Wallet,
+  Copy,
+  Download,
+  Coins
 } from 'lucide-react';
 import { Countdown } from '../components/Countdown';
 import { TicketGatewayModal } from '../components/TicketGatewayModal';
@@ -30,9 +35,8 @@ import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount } from '../types';
-import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts } from '../utils/api';
-import { formatMoney, formatPhaseDate } from '../utils/money';
-import { TiltCard } from '../components/TiltCard';
+import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser } from '../utils/api';
+import { formatMoney } from '../utils/money';
 import { sound } from '../utils/soundEngine';
 
 // Registro local (por navegador) de qué pases ya mostraron la animación de
@@ -95,7 +99,106 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     getBankAccounts(eventConfig.id).then(setBankAccounts);
   }, [eventConfig.id]);
 
-  const [activeTab, setActiveTab] = useState<'tickets' | 'data' | 'event'>('tickets');
+  const [activeTab, setActiveTab] = useState<'tickets' | 'data' | 'event' | 'referrals'>('tickets');
+
+  // Programa de Referidos — solo para invitados aprobados que NO son
+  // Arconte (los Arcontes ya tienen su propio programa de comisiones).
+  const [isGeneratingCode, setIsGeneratingCode] = useState(false);
+  const [referralError, setReferralError] = useState('');
+  const [copiedReferralCode, setCopiedReferralCode] = useState(false);
+  const [downloadingStory, setDownloadingStory] = useState(false);
+  const [storyError, setStoryError] = useState('');
+
+  const handleGenerateReferralCode = async () => {
+    sound.playClick();
+    setReferralError('');
+    setIsGeneratingCode(true);
+    const { code, error } = await generateReferralCode();
+    if (!code) {
+      setIsGeneratingCode(false);
+      sound.playGlitch();
+      setReferralError(error || 'No se pudo generar tu código de Referido.');
+      return;
+    }
+    const updatedUser = await refreshUser(currentUser.id);
+    setIsGeneratingCode(false);
+    if (updatedUser) {
+      sound.playSuccess();
+      onUserUpdated(updatedUser);
+    }
+  };
+
+  const handleCopyReferralCode = () => {
+    if (!currentUser.referralCode) return;
+    sound.playClick();
+    navigator.clipboard?.writeText(currentUser.referralCode).then(() => {
+      setCopiedReferralCode(true);
+      setTimeout(() => setCopiedReferralCode(false), 2000);
+    });
+  };
+
+  // Genera y descarga la historia de Instagram con el código de Referido
+  // superpuesto sobre la plantilla oficial de 403. La plantilla se sirve
+  // desde public/referidos/plantilla-historia.png (ya incluida en el
+  // proyecto) — si en algún momento no existe, se muestra un aviso en vez
+  // de romper la página.
+  const handleDownloadStory = async () => {
+    if (!currentUser.referralCode) return;
+    sound.playClick();
+    setStoryError('');
+    setDownloadingStory(true);
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const loaded = await new Promise<boolean>(resolve => {
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src = '/referidos/plantilla-historia.png';
+      });
+
+      if (!loaded) {
+        setStoryError('Aún no está lista la imagen de la historia — vuelve pronto.');
+        setDownloadingStory(false);
+        return;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('No se pudo preparar la imagen.');
+      ctx.drawImage(img, 0, 0);
+
+      // Código superpuesto en el recuadro crema de la plantilla oficial —
+      // coordenadas medidas directamente sobre la imagen real que envió
+      // Taty (recuadro centrado horizontalmente, entre 65.2% y 73.0% del
+      // alto de la imagen).
+      const codeText = currentUser.referralCode;
+      const boxTopFrac = 0.652;
+      const boxBottomFrac = 0.730;
+      const boxCenterYFrac = (boxTopFrac + boxBottomFrac) / 2;
+      const boxHeight = canvas.height * (boxBottomFrac - boxTopFrac);
+      ctx.font = `bold ${Math.round(boxHeight * 0.52)}px 'Courier New', monospace`;
+      ctx.fillStyle = '#722F37';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(codeText, canvas.width / 2, canvas.height * boxCenterYFrac, canvas.width * 0.62);
+
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `403-historia-${codeText}.png`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setDownloadingStory(false);
+      }, 'image/png');
+    } catch {
+      setStoryError('No se pudo generar tu historia. Intenta de nuevo.');
+      setDownloadingStory(false);
+    }
+  };
   const [isGatewayOpen, setIsGatewayOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState<string>(eventConfig.ticketTiers[0]?.id ?? 'VIP');
   const [selectedQty, setSelectedQty] = useState<1 | 2>(1);
@@ -277,6 +380,18 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Saldo 403 — siempre visible mientras el usuario tenga su
+             código de Referido generado (aunque el saldo sea $0). */}
+          {currentUser.referralCode && (
+            <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-800/40 font-mono-code text-right">
+              <span className="text-[10px] text-amber-300/80 uppercase block flex items-center justify-end gap-1">
+                <Coins className="w-3 h-3" /> SALDO 403
+              </span>
+              <span className="text-lg font-bold text-amber-200">
+                {formatMoney(currentUser.referralData?.saldo403 ?? 0, eventConfig.currency)}
+              </span>
+            </div>
+          )}
           <div className="p-3 rounded-xl bg-black/60 border border-slate-800 font-mono-code text-right">
             <span className="text-[10px] text-slate-400 uppercase block">ENTRADAS ADQUIRIDAS</span>
             <span className="text-lg font-bold text-slate-100">
@@ -286,8 +401,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         </div>
       </motion.div>
 
-      {/* 3 Main Apartados Navigation Tabs with Gold Edge */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+      {/* 4 Main Apartados Navigation Tabs with Gold Edge */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-8">
         {/* Tab 1: Compra tu entrada */}
         <button
           id="guest-tab-tickets-btn"
@@ -371,6 +486,34 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             </div>
           </div>
         </button>
+
+        {/* Tab 4: Programa de Referidos */}
+        <button
+          id="guest-tab-referrals-btn"
+          onClick={() => {
+            sound.playClick();
+            setActiveTab('referrals');
+          }}
+          className={`p-4 rounded-xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
+            activeTab === 'referrals'
+              ? 'border-amber-500/60 bg-amber-950/30 shadow-[0_0_20px_rgba(217,164,65,0.15)]'
+              : 'border-slate-800 bg-black/40 hover:border-slate-700'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div className={`p-2.5 rounded-lg border ${
+              activeTab === 'referrals' ? 'border-amber-500/60 bg-amber-900/40 text-amber-200' : 'border-slate-800 bg-red-950/30 text-slate-400'
+            }`}>
+              <Gift className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[10px] font-mono-code text-slate-400 block uppercase">APARTADO 4</span>
+              <span className="font-marcellus text-sm font-bold text-slate-100 group-hover:text-white transition-colors">
+                Programa de Referidos
+              </span>
+            </div>
+          </div>
+        </button>
       </div>
 
       {/* Tab Content Container */}
@@ -421,60 +564,6 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                 )}
               </div>
 
-              {/* Ticket Tiers Presentation */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                {eventConfig.ticketTiers.map((t, idx) => {
-                  const isFeatured = idx === eventConfig.ticketTiers.length - 1 && eventConfig.ticketTiers.length > 1;
-                  return (
-                    <TiltCard key={t.id} maxTilt={5}>
-                    <div
-                      className={
-                        isFeatured
-                          ? 'lift-card p-5 rounded-xl bg-gradient-to-br from-[#140407] to-black border border-slate-700 shadow-[0_0_20px_rgba(225,29,72,0.2)] flex flex-col justify-between relative overflow-hidden foil-sheen foil-sheen-auto'
-                          : 'lift-card p-5 rounded-xl bg-black/50 border border-slate-800 hover:border-slate-500 transition-all flex flex-col justify-between relative overflow-hidden foil-sheen'
-                      }
-                    >
-                      <div>
-                        <div className="flex justify-between items-start mb-3">
-                          <div>
-                            <span className="font-marcellus text-lg font-bold text-slate-100 block">{t.name}</span>
-                          </div>
-                          <span className={`font-mono-code text-xl font-bold ${isFeatured ? 'text-slate-100' : 'text-slate-200'}`}>
-                            {formatMoney(t.price, eventConfig.currency)}
-                          </span>
-                        </div>
-                        {t.phaseLabel && (
-                          <p className="text-[10px] font-mono-code text-amber-400/80 uppercase tracking-wide mb-1.5">
-                            {t.phaseLabel}
-                            {t.phaseStartDate && t.phaseEndDate && (
-                              <> · {formatPhaseDate(t.phaseStartDate)} al {formatPhaseDate(t.phaseEndDate)}</>
-                            )}
-                          </p>
-                        )}
-                        {t.description && (
-                          <p className="text-xs text-slate-400 leading-relaxed mb-3">{t.description}</p>
-                        )}
-                      </div>
-                      <button
-                        disabled={hasReachedTicketLimit}
-                        onClick={() => {
-                          sound.playClick();
-                          setSelectedTier(t.id);
-                          setIsGatewayOpen(true);
-                        }}
-                        className={
-                          isFeatured
-                            ? 'w-full py-2.5 bg-gradient-to-r from-red-900 to-black hover:from-red-800 hover:to-slate-900 border border-slate-700 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-bold rounded-lg transition-all disabled:opacity-40'
-                            : 'w-full py-2.5 bg-red-950/80 border border-slate-700 hover:border-slate-300 text-slate-200 font-marcellus text-xs font-bold rounded-lg transition-all disabled:opacity-40'
-                        }
-                      >
-                        Seleccionar {t.name} ({formatMoney(t.price, eventConfig.currency)})
-                      </button>
-                    </div>
-                    </TiltCard>
-                  );
-                })}
-              </div>
             </div>
 
             {/* List of Purchased Tickets */}
@@ -1069,6 +1158,155 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                   </div>
                 ))}
               </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* APARTADO 4: PROGRAMA DE REFERIDOS                                         */}
+        {/* ========================================================================= */}
+        {activeTab === 'referrals' && (
+          <motion.div
+            key="tab-referrals"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.4 }}
+            className="space-y-8"
+          >
+            <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#140407] via-[#090103] to-[#040102] border border-slate-800 shadow-[0_0_50px_rgba(160,141,111,0.2)]">
+              <div className="mb-6 pb-4 border-b border-slate-800">
+                <span className="text-xs font-marcellus tracking-widest text-amber-400 uppercase block mb-1">
+                  // APARTADO 4: PROGRAMA DE REFERIDOS
+                </span>
+                <h2 className="font-marcellus text-2xl font-bold text-slate-100">
+                  Invita a tu círculo y gana Saldo 403
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  Puedes referir hasta <strong className="text-slate-200">5 personas</strong> con tu propio código.
+                </p>
+              </div>
+
+              {/* Explicación de cómo funciona */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                <div className="p-4 rounded-xl bg-black/40 border border-slate-800">
+                  <h3 className="font-marcellus text-sm font-bold text-slate-200 mb-2 flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-red-400" />
+                    Miembro Referido
+                  </h3>
+                  <ul className="space-y-1.5 text-xs text-slate-400">
+                    <li className="flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
+                      Recibe 5% de descuento al comprar su entrada con tu código.
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
+                      El código no garantiza su aprobación — igual pasa por curaduría.
+                    </li>
+                  </ul>
+                </div>
+                <div className="p-4 rounded-xl bg-amber-950/10 border border-amber-800/40">
+                  <h3 className="font-marcellus text-sm font-bold text-amber-200 mb-2 flex items-center gap-2">
+                    <Wallet className="w-4 h-4 text-amber-400" />
+                    Tú, como Referidor
+                  </h3>
+                  <ul className="space-y-1.5 text-xs text-amber-100/80">
+                    <li className="flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      Recibes 5% del valor de cada compra como Saldo 403.
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      Úsalo en entradas, merch, futuras experiencias, coctelería dentro del evento, etc.
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      No se retira como dinero — es crédito interno de 403.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              {referralError && (
+                <div className="mb-4 p-3 rounded-lg bg-red-950/80 border border-red-500/50 flex items-center gap-2 text-xs text-red-200">
+                  <Info className="w-4 h-4 text-red-400 shrink-0" />
+                  <span>{referralError}</span>
+                </div>
+              )}
+
+              {!currentUser.referralCode ? (
+                <div className="p-6 rounded-xl bg-black/40 border border-slate-800 text-center">
+                  <Gift className="w-10 h-10 text-amber-400 mx-auto mb-3" />
+                  <h4 className="font-marcellus text-base font-bold text-slate-200 mb-1">
+                    Aún no tienes tu código de Referido
+                  </h4>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
+                    Genera tu código único para empezar a invitar y acumular Saldo 403.
+                  </p>
+                  <button
+                    id="guest-generate-referral-code-btn"
+                    onClick={handleGenerateReferralCode}
+                    disabled={isGeneratingCode}
+                    className="px-6 py-3 bg-[#1f0509] hover:bg-[#320810] border border-amber-700/60 hover:border-amber-400 text-amber-100 font-marcellus text-xs font-semibold tracking-[0.2em] uppercase rounded-md inline-flex items-center gap-2 transition-all disabled:opacity-50"
+                  >
+                    <Gift className="w-3.5 h-3.5" />
+                    <span>{isGeneratingCode ? 'Generando...' : 'Generar mi Código'}</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Tu código */}
+                  <div className="p-4 rounded-xl bg-gradient-to-br from-amber-950/30 to-black border border-amber-800/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div>
+                      <span className="text-[10px] font-mono-code text-amber-300/70 uppercase block mb-1">
+                        Tu Código de Referido
+                      </span>
+                      <span className="font-mono-code text-xl font-bold text-amber-200 tracking-wider">
+                        {currentUser.referralCode}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handleCopyReferralCode}
+                        className="px-4 py-2 rounded-lg border border-amber-700/50 bg-amber-950/30 text-amber-200 hover:bg-amber-900/40 text-xs font-marcellus font-bold flex items-center gap-1.5 transition-all"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        {copiedReferralCode ? 'Copiado' : 'Copiar'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Uso / tope */}
+                  <div className="p-3 rounded-lg bg-black/40 border border-slate-800 flex items-center justify-between text-xs font-mono-code">
+                    <span className="text-slate-400">Compras exitosas con tu código:</span>
+                    <span className="text-slate-200 font-bold">
+                      {currentUser.referralData?.usesCount ?? 0} / 5
+                    </span>
+                  </div>
+
+                  {/* Descargar historia de Instagram */}
+                  <div className="p-4 rounded-xl bg-black/40 border border-slate-800">
+                    <h4 className="font-marcellus text-sm font-bold text-slate-200 mb-1 flex items-center gap-2">
+                      <Share2 className="w-4 h-4 text-red-400" />
+                      Comparte tu código en Instagram
+                    </h4>
+                    <p className="text-xs text-slate-400 mb-3">
+                      Descarga tu historia con tu código de Referido ya colocado, lista para publicar.
+                    </p>
+                    {storyError && (
+                      <p className="text-xs text-amber-300 mb-2">{storyError}</p>
+                    )}
+                    <button
+                      onClick={handleDownloadStory}
+                      disabled={downloadingStory}
+                      className="px-5 py-2.5 bg-red-950/80 border border-slate-700 hover:border-slate-400 text-slate-200 font-marcellus text-xs font-bold rounded-lg flex items-center gap-2 transition-all disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      {downloadingStory ? 'Generando...' : 'Descargar mi Historia'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </motion.div>
         )}

@@ -32,6 +32,11 @@ export interface AccessRequest {
     promoterCode: string;
   };
   promoterCodeUsed?: string;
+  // Código de Referido (Programa de Referidos) usado al registrarse, si
+  // usó uno distinto al de Arconte — mutuamente excluyente con
+  // promoterCodeUsed en la práctica, pero se guardan por separado porque
+  // son dos sistemas distintos.
+  referralCodeUsed?: string;
 }
 
 export interface UserAccount {
@@ -51,6 +56,19 @@ export interface UserAccount {
   // se usa para aplicarle el 10% de descuento solo, sin que tenga que
   // volver a escribirlo al comprar.
   referredByPromoterCode?: string;
+  // Código de Referido que usó al registrarse (Programa de Referidos,
+  // distinto del programa de Arcontes) — aplica 5% de descuento en su
+  // primera compra sin tener que volver a escribirlo.
+  referredByReferralCode?: string;
+  // Programa de Referidos — solo lo tienen aprobados que NO son Arconte.
+  // Se genera una sola vez, no cambia. saldo403 es crédito interno, no
+  // retirable como dinero; usesCount cuenta compras exitosas hechas con
+  // este código (tope de 5).
+  referralCode?: string;
+  referralData?: {
+    saldo403: number;
+    usesCount: number;
+  };
   promoterData?: {
     code: string;
     commissionRate: number; // 0.10 - 0.15, según nivel actual
@@ -102,6 +120,11 @@ export interface PurchasedTicket {
   totalPrice: number;
   currency: string;
   promoterCodeUsed?: string;
+  // Código de Referido usado en ESTA compra (independiente del que se usó
+  // al registrarse, porque el campo unificado también aparece en el
+  // checkout) y cuánto Saldo 403 se aplicó como crédito a este total.
+  referralCodeUsed?: string;
+  saldo403Applied?: number;
   purchaseDate: string;
   qrPayload: string;
   companion?: CompanionData;

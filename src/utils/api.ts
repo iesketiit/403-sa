@@ -27,6 +27,14 @@ const mapPromoterData = (pdata: any) =>
       }
     : undefined;
 
+const mapReferralData = (rdata: any) =>
+  rdata && Object.keys(rdata).length > 0
+    ? {
+        saldo403: Number(rdata.saldo_403 ?? 0),
+        usesCount: Number(rdata.uses_count ?? 0),
+      }
+    : undefined;
+
 const mapProfile = (row: any): UserAccount => ({
   id: row.id,
   fullName: row.full_name,
@@ -40,6 +48,9 @@ const mapProfile = (row: any): UserAccount => ({
   eventId: row.event_id ?? undefined,
   promoterData: mapPromoterData(row.promoter_data),
   referredByPromoterCode: row.referred_by_promoter_code ?? undefined,
+  referredByReferralCode: row.referred_by_referral_code ?? undefined,
+  referralCode: row.referral_code ?? undefined,
+  referralData: mapReferralData(row.referral_data),
 });
 
 const mapAccessRequest = (row: any): AccessRequest => ({
@@ -55,6 +66,7 @@ const mapAccessRequest = (row: any): AccessRequest => ({
   invitationCode: row.invitation_code ?? undefined,
   courtesyFromPromoter: row.courtesy_from_promoter ?? undefined,
   promoterCodeUsed: row.promoter_code_used ?? undefined,
+  referralCodeUsed: row.referral_code_used ?? undefined,
 });
 
 const mapTicket = (row: any): PurchasedTicket => ({
@@ -70,6 +82,8 @@ const mapTicket = (row: any): PurchasedTicket => ({
   totalPrice: Number(row.total_price),
   currency: row.currency,
   promoterCodeUsed: row.promoter_code_used ?? undefined,
+  referralCodeUsed: row.referral_code_used ?? undefined,
+  saldo403Applied: row.saldo_403_applied != null ? Number(row.saldo_403_applied) : undefined,
   purchaseDate: row.purchase_date,
   qrPayload: row.qr_payload,
   companion: row.companion ?? undefined,
@@ -277,7 +291,10 @@ export const PRIVACY_POLICY_VERSION = '2026-08-30';
 export const TERMS_VERSION = '2026-08-30';
 
 export const saveAccessRequest = async (
-  req: Pick<AccessRequest, 'fullName' | 'city' | 'email' | 'phone' | 'instagram' | 'tiktok' | 'promoterCodeUsed'>,
+  req: Pick<
+    AccessRequest,
+    'fullName' | 'city' | 'email' | 'phone' | 'instagram' | 'tiktok' | 'promoterCodeUsed' | 'referralCodeUsed'
+  >,
   eventId: string | undefined,
   consent: { birthdate: string; privacyConsent: boolean; socialReviewConsent: boolean; marketingConsent: boolean }
 ): Promise<{ data?: AccessRequest; error?: string }> => {
@@ -297,6 +314,7 @@ export const saveAccessRequest = async (
       p_privacy_policy_version: PRIVACY_POLICY_VERSION,
       p_terms_version: TERMS_VERSION,
       p_promoter_code_used: req.promoterCodeUsed?.trim() ? req.promoterCodeUsed.trim().toUpperCase() : null,
+      p_referral_code_used: req.referralCodeUsed?.trim() ? req.referralCodeUsed.trim().toUpperCase() : null,
     })
     .single();
 
@@ -313,6 +331,12 @@ export const saveAccessRequest = async (
     }
     if (msg.includes('INVALID_PROMOTER_CODE')) {
       return { error: 'El código de Arconte que ingresaste no es válido. Corrígelo o déjalo vacío para continuar.' };
+    }
+    if (msg.includes('INVALID_REFERRAL_CODE')) {
+      return { error: 'El código de Referido que ingresaste no es válido. Corrígelo o déjalo vacío para continuar.' };
+    }
+    if (msg.includes('REFERRAL_CODE_EXHAUSTED')) {
+      return { error: 'Ese código de Referido ya llegó a su límite de usos. Corrígelo o déjalo vacío para continuar.' };
     }
     if (msg.includes('CONSENT_REQUIRED')) {
       return { error: 'Debes aceptar la Política de Privacidad y autorizar la revisión de tus redes para continuar.' };
@@ -455,6 +479,35 @@ export const validatePromoterCode = async (code: string): Promise<boolean> => {
 };
 
 // ---------------------------------------------------------------------------
+// Programa de Referidos
+// ---------------------------------------------------------------------------
+
+// Campo unificado (registro y compra): acepta un código de Arconte O de
+// Referido, y el servidor detecta cuál es de los dos.
+export const validateAccessCode = async (
+  code: string
+): Promise<{ valid: boolean; type: 'promoter' | 'referral' | null }> => {
+  if (!code.trim()) return { valid: false, type: null };
+  const { data, error } = await supabase.rpc('validate_access_code', { p_code: code.trim() });
+  if (error || !data) return { valid: false, type: null };
+  return { valid: !!data.valid, type: data.type ?? null };
+};
+
+// Genera (o recupera, si ya existe) el código de Referido propio del
+// invitado actual. Solo funciona para aprobados que NO son Arconte — el
+// servidor rechaza a cualquier otro rol.
+export const generateReferralCode = async (): Promise<{ code?: string; error?: string }> => {
+  const { data, error } = await supabase.rpc('generate_referral_code');
+  if (error) {
+    if (error.message.includes('ONLY_GUESTS_CAN_REFER')) {
+      return { error: 'El Programa de Referidos es solo para invitados aprobados que no son Arconte.' };
+    }
+    return { error: error.message || 'No se pudo generar tu código de Referido.' };
+  }
+  return { code: data as string };
+};
+
+// ---------------------------------------------------------------------------
 // Verificar el estado real de un pago con tarjeta (dLocal Go) después de
 // volver de la autenticación 3DS — nunca confía en los parámetros de la
 // URL por sí solos, el servidor le pregunta a dLocal Go directamente,
@@ -528,6 +581,8 @@ export const savePurchasedTicket = async (
       total_price: ticket.totalPrice,
       currency: ticket.currency,
       promoter_code_used: ticket.promoterCodeUsed ?? null,
+      referral_code_used: ticket.referralCodeUsed ?? null,
+      saldo_403_applied: ticket.saldo403Applied ?? 0,
       qr_payload: ticket.qrPayload,
       companion: ticket.companion ?? null,
       status: ticket.status,
@@ -550,6 +605,9 @@ export const savePurchasedTicket = async (
         error:
           'Ya registramos una compra igual a esta hace un momento — evita hacer doble click. Si crees que esto es un error, contacta a un Arconte por WhatsApp.',
       };
+    }
+    if (error?.message?.includes('INSUFFICIENT_SALDO_403')) {
+      return { error: 'Tu Saldo 403 ya no alcanza para esto — actualiza la página e intenta de nuevo.' };
     }
     return { error: error?.message || 'No se pudo registrar la compra.' };
   }

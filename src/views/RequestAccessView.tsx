@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ScreenView, AccessRequest } from '../types';
-import { saveAccessRequest, lookupAccessRequest, validatePromoterCode } from '../utils/api';
+import { saveAccessRequest, lookupAccessRequest, validateAccessCode } from '../utils/api';
 import { sound } from '../utils/soundEngine';
 
 interface RequestAccessViewProps {
@@ -49,13 +49,14 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
     instagram: '',
     tiktok: '',
     birthdate: '',
-    promoterCode: '',
+    accessCode: '',
     website: '', // honeypot: campo invisible para humanos, los bots sí lo llenan
   });
 
-  // Código de Arconte opcional — se valida en tiempo real contra los
-  // Arcontes reales (mismo patrón que el código de descuento al comprar).
-  const [promoterCodeStatus, setPromoterCodeStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle');
+  // Código de Arconte O de Referido — un solo campo, se valida en tiempo
+  // real y el servidor detecta cuál de los dos tipos es.
+  const [accessCodeStatus, setAccessCodeStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle');
+  const [accessCodeType, setAccessCodeType] = useState<'promoter' | 'referral' | null>(null);
 
   // Consentimientos — las dos primeras son obligatorias, la de marketing
   // es independiente y nunca bloquea el envío si queda desmarcada.
@@ -76,15 +77,17 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResult, setSearchResult] = useState<AccessRequest | null | 'not_found'>(null);
 
-  const handleCheckPromoterCode = async () => {
-    const code = formData.promoterCode.trim();
+  const handleCheckAccessCode = async () => {
+    const code = formData.accessCode.trim();
     if (!code) {
-      setPromoterCodeStatus('idle');
+      setAccessCodeStatus('idle');
+      setAccessCodeType(null);
       return;
     }
-    setPromoterCodeStatus('checking');
-    const isValid = await validatePromoterCode(code);
-    setPromoterCodeStatus(isValid ? 'valid' : 'invalid');
+    setAccessCodeStatus('checking');
+    const result = await validateAccessCode(code);
+    setAccessCodeStatus(result.valid ? 'valid' : 'invalid');
+    setAccessCodeType(result.type);
     sound.playClick();
   };
 
@@ -167,15 +170,32 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
       return;
     }
 
-    if (promoterCodeStatus === 'invalid') {
-      setErrorMsg('El código de Arconte que ingresaste no es válido. Corrígelo o bórralo para continuar.');
+    if (accessCodeStatus === 'invalid') {
+      setErrorMsg('El código de Arconte o Referido que ingresaste no es válido. Corrígelo o bórralo para continuar.');
       sound.playGlitch();
       return;
+    }
+
+    // Si escribió un código pero nunca presionó "Validar", lo verificamos
+    // ahora mismo antes de enviar — nunca se envía un código sin confirmar.
+    let finalCodeType = accessCodeType;
+    if (formData.accessCode.trim() && accessCodeStatus === 'idle') {
+      const result = await validateAccessCode(formData.accessCode.trim());
+      if (!result.valid) {
+        setErrorMsg('El código de Arconte o Referido que ingresaste no es válido. Corrígelo o bórralo para continuar.');
+        setAccessCodeStatus('invalid');
+        sound.playGlitch();
+        return;
+      }
+      finalCodeType = result.type;
+      setAccessCodeStatus('valid');
+      setAccessCodeType(result.type);
     }
 
     sound.playClick();
     setIsSubmitting(true);
 
+    const trimmedCode = formData.accessCode.trim();
     const { data: newRequest, error } = await saveAccessRequest({
       fullName: formData.fullName.trim(),
       city: formData.city.trim(),
@@ -185,7 +205,8 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
         ? formData.instagram.trim()
         : `@${formData.instagram.trim()}`,
       tiktok: formData.tiktok.trim() ? formData.tiktok.trim() : undefined,
-      promoterCodeUsed: formData.promoterCode.trim() ? formData.promoterCode.trim() : undefined,
+      promoterCodeUsed: trimmedCode && finalCodeType === 'promoter' ? trimmedCode : undefined,
+      referralCodeUsed: trimmedCode && finalCodeType === 'referral' ? trimmedCode : undefined,
     }, eventId, {
       birthdate: formData.birthdate,
       privacyConsent,
@@ -582,55 +603,58 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                 />
               </div>
 
-              {/* Código de Arconte — opcional, aumenta las probabilidades de ser aceptado */}
+              {/* Código de Arconte o Referido — opcional, aumenta las probabilidades de ser aceptado */}
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
                   <label className="text-xs font-marcellus font-semibold text-slate-300 uppercase flex items-center gap-1.5 tracking-wider">
                     <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    Código de Arconte
+                    Código de Arconte o Referido
                   </label>
                   <span className="text-[10px] font-mono-code text-slate-500 uppercase">
                     (OPCIONAL)
                   </span>
                 </div>
                 <p className="text-[11px] text-amber-200/60 mb-2">
-                  Esto te da más posibilidades de ser aceptado — un Arconte respalda tu solicitud.
+                  Esto te da más posibilidades de ser aceptado — un Arconte o un miembro de la
+                  comunidad respalda tu solicitud.
                 </p>
                 <div className="flex gap-2">
                   <input
-                    id="req-input-promoter-code"
+                    id="req-input-access-code"
                     type="text"
                     autoComplete="off"
-                    value={formData.promoterCode}
+                    value={formData.accessCode}
                     onChange={e => {
-                      setFormData({ ...formData, promoterCode: e.target.value });
-                      setPromoterCodeStatus('idle');
+                      setFormData({ ...formData, accessCode: e.target.value });
+                      setAccessCodeStatus('idle');
+                      setAccessCodeType(null);
                     }}
                     onKeyDown={() => sound.playKeyType()}
-                    placeholder="ARCONTE-403-NOMBRE (opcional)"
+                    placeholder="Código de Arconte o de Referido (opcional)"
                     className={`flex-1 px-4 py-3 bg-black/70 border rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all ${
-                      promoterCodeStatus === 'valid'
+                      accessCodeStatus === 'valid'
                         ? 'border-green-600/60'
-                        : promoterCodeStatus === 'invalid'
+                        : accessCodeStatus === 'invalid'
                         ? 'border-red-600/60'
                         : 'border-slate-800 focus:border-slate-400'
                     }`}
                   />
                   <button
                     type="button"
-                    onClick={handleCheckPromoterCode}
-                    disabled={promoterCodeStatus === 'checking' || !formData.promoterCode.trim()}
+                    onClick={handleCheckAccessCode}
+                    disabled={accessCodeStatus === 'checking' || !formData.accessCode.trim()}
                     className="px-4 py-3 rounded-xl border border-amber-700/50 bg-amber-950/30 text-amber-200 hover:bg-amber-900/40 text-xs font-marcellus tracking-wide transition-all disabled:opacity-40 shrink-0"
                   >
-                    {promoterCodeStatus === 'checking' ? '...' : 'Validar'}
+                    {accessCodeStatus === 'checking' ? '...' : 'Validar'}
                   </button>
                 </div>
-                {promoterCodeStatus === 'valid' && (
+                {accessCodeStatus === 'valid' && (
                   <p className="text-[11px] text-green-400 mt-1.5 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Código de Arconte válido.
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {accessCodeType === 'promoter' ? 'Código de Arconte válido.' : 'Código de Referido válido.'}
                   </p>
                 )}
-                {promoterCodeStatus === 'invalid' && (
+                {accessCodeStatus === 'invalid' && (
                   <p className="text-[11px] text-red-400 mt-1.5 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5" /> Código no reconocido — corrígelo o déjalo vacío.
                   </p>

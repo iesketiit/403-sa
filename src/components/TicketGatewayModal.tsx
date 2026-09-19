@@ -20,11 +20,10 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount } from '../types';
-import { savePurchasedTicket, getTierSoldQuantity, getBankAccounts, validatePromoterCode } from '../utils/api';
+import { savePurchasedTicket, getTierSoldQuantity, getBankAccounts, validateAccessCode } from '../utils/api';
 import { sound } from '../utils/soundEngine';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { formatMoney, formatPhaseDate } from '../utils/money';
-import { TiltCard } from './TiltCard';
 import { DlocalGoWidget, DocumentType } from './DlocalGoWidget';
 
 const DOCUMENT_TYPE_OPTIONS: { value: DocumentType; label: string }[] = [
@@ -72,9 +71,18 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 }) => {
   const [tier, setTier] = useState<string>(initialTier ?? ticketTiers[0]?.id ?? 'VIP');
   const [quantity, setQuantity] = useState<1 | 2>(forceCompanionMode ? 1 : (initialQuantity as 1 | 2));
+  // Código unificado — puede ser de Arconte (10% descuento) o de Referido
+  // (5% descuento) — el servidor detecta cuál es.
   const [promoCode, setPromoCode] = useState('');
   const [promoApplied, setPromoApplied] = useState(false);
-  const [promoDiscountRate, setPromoDiscountRate] = useState(0);
+  const [promoCodeType, setPromoCodeType] = useState<'promoter' | 'referral' | null>(null);
+  const promoDiscountRate = promoCodeType === 'promoter' ? 0.10 : promoCodeType === 'referral' ? 0.05 : 0;
+
+  // Saldo 403 — crédito interno del Programa de Referidos. Puede cubrir
+  // parte o todo el total, y se puede combinar con un código de Arconte o
+  // Referido de OTRA persona en la misma compra.
+  const availableSaldo403 = currentUser.referralData?.saldo403 ?? 0;
+  const [useSaldo403, setUseSaldo403] = useState(false);
 
   // Cuando se fuerza el modo acompañante, siempre se piden sus datos (no
   // depende de la cantidad, que aquí siempre es 1: esta entrada extra ES
@@ -129,30 +137,30 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     });
   }, [isOpen, eventId]);
 
-  // Si ya usó un código de Arconte válido al REGISTRARSE, se lo aplicamos
-  // solo aquí — no tiene que volver a escribirlo al comprar. Igual se
-  // revalida contra la base (el Arconte pudo haber sido dado de baja
-  // desde que se registró).
+  // Si ya usó un código de Arconte o de Referido válido al REGISTRARSE, se
+  // lo aplicamos solo aquí — no tiene que volver a escribirlo al comprar.
+  // Igual se revalida contra la base (pudo haber sido dado de baja o
+  // agotado desde que se registró).
   const [autoAppliedCode, setAutoAppliedCode] = useState(false);
 
   useEffect(() => {
     if (!isOpen || promoApplied) return;
-    const code = currentUser.referredByPromoterCode?.trim();
+    const code = (currentUser.referredByPromoterCode || currentUser.referredByReferralCode)?.trim();
     if (!code) return;
 
     let cancelled = false;
-    validatePromoterCode(code).then(isValid => {
-      if (cancelled || !isValid) return;
+    validateAccessCode(code).then(result => {
+      if (cancelled || !result.valid) return;
       setPromoCode(code);
       setPromoApplied(true);
-      setPromoDiscountRate(0.10);
+      setPromoCodeType(result.type);
       setAutoAppliedCode(true);
     });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, currentUser.referredByPromoterCode]);
+  }, [isOpen, currentUser.referredByPromoterCode, currentUser.referredByReferralCode]);
 
   const selectedBankAccount = bankAccounts.find(a => a.id === selectedBankAccountId);
 
@@ -177,7 +185,13 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   };
   const subtotal = currentTierInfo.price * quantity;
   const discountAmount = promoApplied ? subtotal * promoDiscountRate : 0;
-  const totalAmount = subtotal - discountAmount;
+  const totalAfterDiscount = subtotal - discountAmount;
+  // Saldo 403 aplicado — nunca más de lo que queda por pagar.
+  const saldoToApply = useSaldo403 ? Math.min(availableSaldo403, totalAfterDiscount) : 0;
+  // Lo que realmente hay que pagar con transferencia o tarjeta — puede ser
+  // 0 si el Saldo 403 cubre el total completo.
+  const amountDue = Math.max(0, totalAfterDiscount - saldoToApply);
+  const fullyCoveredBySaldo = totalAfterDiscount > 0 && amountDue <= 0.009;
 
   const [checkingPromo, setCheckingPromo] = useState(false);
 
@@ -185,15 +199,16 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     sound.playClick();
     if (!promoCode.trim()) return;
     setCheckingPromo(true);
-    const isValid = await validatePromoterCode(promoCode);
+    const result = await validateAccessCode(promoCode);
     setCheckingPromo(false);
-    if (isValid) {
+    if (result.valid) {
       setPromoApplied(true);
-      setPromoDiscountRate(0.10); // 10% discount
+      setPromoCodeType(result.type);
       sound.playSuccess();
       setErrorMsg('');
     } else {
       setPromoApplied(false);
+      setPromoCodeType(null);
       setErrorMsg('Código no reconocido o expirado');
       sound.playGlitch();
     }
@@ -226,6 +241,55 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       }
     }
 
+    const codeUsedFields = {
+      promoterCodeUsed: promoApplied && promoCodeType === 'promoter' ? promoCode.trim().toUpperCase() : undefined,
+      referralCodeUsed: promoApplied && promoCodeType === 'referral' ? promoCode.trim().toUpperCase() : undefined,
+      saldo403Applied: saldoToApply > 0 ? saldoToApply : undefined,
+    };
+
+    // Si el Saldo 403 cubre el total completo, no hay nada que transferir
+    // ni tarjeta que cobrar — la compra queda válida de inmediato.
+    if (fullyCoveredBySaldo) {
+      sound.playClick();
+      setIsProcessing(true);
+
+      const { data: newTicket, error } = await savePurchasedTicket({
+        userId: currentUser.id,
+        buyerName: currentUser.fullName,
+        buyerEmail: currentUser.email,
+        ticketTier: tier,
+        tierName: currentTierInfo.name,
+        quantity,
+        unitPrice: currentTierInfo.price,
+        discountApplied: discountAmount,
+        totalPrice: totalAfterDiscount,
+        currency,
+        ...codeUsedFields,
+        qrPayload: 'PENDING_SERVER_QR',
+        companion: requiresCompanionData ? companion : undefined,
+        status: 'valid',
+      }, eventId);
+
+      setIsProcessing(false);
+
+      if (!newTicket) {
+        sound.playGlitch();
+        setErrorMsg(error || 'No se pudo procesar tu compra con Saldo 403. Intenta de nuevo.');
+        return;
+      }
+
+      sound.playSuccess();
+      onTicketPurchased(newTicket);
+      setCompletedTicket(newTicket);
+      setCardApproved(true); // reutiliza la pantalla "pago aprobado" — ya está activa
+      try {
+        confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 }, colors: ['#e2e8f0', '#a08d6f', '#cbd5e1', '#331413'] });
+      } catch {
+        // Fallback
+      }
+      return;
+    }
+
     // El pago con tarjeta tiene su propio flujo (el widget de dLocal Go),
     // no pasa por el diálogo de "ya transferí" ni por bankAccountId.
     if (paymentMethod === 'card') {
@@ -247,9 +311,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
         quantity,
         unitPrice: currentTierInfo.price,
         discountApplied: discountAmount,
-        totalPrice: totalAmount,
+        totalPrice: amountDue,
         currency,
-        promoterCodeUsed: promoApplied ? promoCode.trim().toUpperCase() : undefined,
+        ...codeUsedFields,
         qrPayload: 'PENDING_SERVER_QR',
         companion: requiresCompanionData ? companion : undefined,
         status: 'pending_verification',
@@ -268,7 +332,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     }
 
     const confirmed = window.confirm(
-      `¿Seguro que ya hiciste la transferencia por ${formatMoney(totalAmount, currency)}?\n\nSolo confirma esto si el dinero ya salió de tu cuenta — de lo contrario tu compra puede quedar rechazada al no encontrarse el pago.`
+      `¿Seguro que ya hiciste la transferencia por ${formatMoney(amountDue, currency)}?\n\nSolo confirma esto si el dinero ya salió de tu cuenta — de lo contrario tu compra puede quedar rechazada al no encontrarse el pago.`
     );
     if (!confirmed) return;
 
@@ -284,9 +348,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       quantity,
       unitPrice: currentTierInfo.price,
       discountApplied: discountAmount,
-      totalPrice: totalAmount,
+      totalPrice: amountDue,
       currency,
-      promoterCodeUsed: promoApplied ? promoCode.trim().toUpperCase() : undefined,
+      ...codeUsedFields,
       // El valor real y seguro del QR lo genera el servidor (un trigger en
       // Supabase con un token aleatorio) — esto es solo un valor temporal
       // que la base de datos reemplaza antes de guardar.
@@ -383,71 +447,74 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
               )}
 
               <form onSubmit={handleProcessPayment} className="space-y-6">
-                {/* Step 1: Select Tier */}
+                {/* Step 1: Select Tier — un selector simple; al elegir una
+                   entrada se muestra abajo todo su detalle (precio,
+                   beneficios, fase de venta). */}
                 <div>
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2.5">
                     1. Selecciona tu Tipo de Entrada
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {activeTiers.map(t => {
-                      const isPremium = t.price === maxTierPrice;
-                      return (
-                      <TiltCard key={t.id} maxTilt={5}>
+                  <select
+                    id="ticket-tier-select"
+                    value={tier}
+                    onChange={e => {
+                      sound.playClick();
+                      setTier(e.target.value);
+                    }}
+                    className="w-full px-4 py-3.5 bg-black/70 border border-slate-700 focus:border-slate-400 rounded-xl text-sm text-slate-100 outline-none transition-all cursor-pointer"
+                  >
+                    {activeTiers.map(t => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} — {formatMoney(t.price, currency)}
+                      </option>
+                    ))}
+                  </select>
+
+                  {selectedTierData && (
+                    <div
+                      className={`relative mt-3 p-4 rounded-xl border transition-all ${
+                        selectedTierData.price === maxTierPrice && activeTiers.length > 1
+                          ? 'border-red-400/60 bg-red-950/40 shadow-[0_0_20px_rgba(176,160,132,0.2)]'
+                          : 'border-slate-700 bg-black/40'
+                      }`}
+                    >
+                      {selectedTierData.price === maxTierPrice && activeTiers.length > 1 && (
                         <div
-                          onClick={() => {
-                            sound.playClick();
-                            setTier(t.id);
-                          }}
-                          className={`relative cursor-pointer p-4 rounded-xl border transition-all foil-sheen ${isPremium ? 'foil-sheen-auto' : ''} ${
-                            tier === t.id
-                              ? isPremium
-                                ? 'border-red-400 bg-red-950/60 shadow-[0_0_20px_rgba(176,160,132,0.35)]'
-                                : 'border-slate-400 bg-red-950/60 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
-                              : isPremium
-                                ? 'border-red-700/50 bg-black/40 hover:border-red-400'
-                                : 'border-slate-800 bg-black/40 hover:border-slate-700'
-                          }`}
+                          title="Localidad exclusiva"
+                          className="absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full bg-red-900/90 border border-red-400/60 flex items-center justify-center shadow-[0_0_12px_rgba(176,160,132,0.5)]"
                         >
-                          {isPremium && (
-                            <div
-                              title="Localidad exclusiva"
-                              className="absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full bg-red-900/90 border border-red-400/60 flex items-center justify-center shadow-[0_0_12px_rgba(176,160,132,0.5)]"
-                            >
-                              <Crown className="w-3 h-3 text-red-100" />
-                            </div>
-                          )}
-                          <div className="flex justify-between items-start mb-2">
-                            <span className="font-marcellus text-sm font-bold text-slate-100">{t.name}</span>
-                            <span className="font-mono-code text-base font-bold text-slate-200">
-                              {formatMoney(t.price, currency)}
-                            </span>
-                          </div>
-                          {t.phaseLabel && (
-                            <p className="text-[10px] font-mono-code text-amber-400/80 uppercase tracking-wide mb-1">
-                              {t.phaseLabel}
-                              {t.phaseStartDate && t.phaseEndDate && (
-                                <> · {formatPhaseDate(t.phaseStartDate)} al {formatPhaseDate(t.phaseEndDate)}</>
-                              )}
-                            </p>
-                          )}
-                          {t.description && (
-                            <p className="text-[11px] text-slate-400 leading-relaxed">{t.description}</p>
-                          )}
-                          {t.perks && t.perks.length > 0 && (
-                            <ul className="mt-2 pt-2 border-t border-slate-800/60 space-y-1">
-                              {t.perks.map((perk, perkIdx) => (
-                                <li key={perkIdx} className="flex items-start gap-1.5 text-[11px] text-slate-300">
-                                  <CheckCircle2 className="w-3 h-3 mt-0.5 text-red-400 shrink-0" />
-                                  <span>{perk}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
+                          <Crown className="w-3 h-3 text-red-100" />
                         </div>
-                      </TiltCard>
-                      );
-                    })}
-                  </div>
+                      )}
+                      <div className="flex justify-between items-start mb-2">
+                        <span className="font-marcellus text-base font-bold text-slate-100">{selectedTierData.name}</span>
+                        <span className="font-mono-code text-lg font-bold text-slate-200">
+                          {formatMoney(selectedTierData.price, currency)}
+                        </span>
+                      </div>
+                      {selectedTierData.phaseLabel && (
+                        <p className="text-[10px] font-mono-code text-amber-400/80 uppercase tracking-wide mb-1">
+                          {selectedTierData.phaseLabel}
+                          {selectedTierData.phaseStartDate && selectedTierData.phaseEndDate && (
+                            <> · {formatPhaseDate(selectedTierData.phaseStartDate)} al {formatPhaseDate(selectedTierData.phaseEndDate)}</>
+                          )}
+                        </p>
+                      )}
+                      {selectedTierData.description && (
+                        <p className="text-[11px] text-slate-400 leading-relaxed">{selectedTierData.description}</p>
+                      )}
+                      {selectedTierData.perks && selectedTierData.perks.length > 0 && (
+                        <ul className="mt-2 pt-2 border-t border-slate-800/60 space-y-1">
+                          {selectedTierData.perks.map((perk, perkIdx) => (
+                            <li key={perkIdx} className="flex items-start gap-1.5 text-[11px] text-slate-300">
+                              <CheckCircle2 className="w-3 h-3 mt-0.5 text-red-400 shrink-0" />
+                              <span>{perk}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Step 2: Quantity (Max 2 rule strictly enforced) — oculto
@@ -579,19 +646,19 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </motion.div>
                 )}
 
-                {/* Step 3: Promo / Arconte Code — si ya se aplicó solo
-                   (porque usó un código de Arconte válido al registrarse),
-                   se muestra el aviso en vez del formulario manual. */}
+                {/* Step 3: Código de Arconte o Referido — si ya se aplicó
+                   solo (porque usó uno válido al registrarse), se muestra
+                   el aviso en vez del formulario manual. */}
                 <div>
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-1.5">
-                    3. ¿Tienes un Código de Invitación / Arconte?
+                    3. ¿Tienes un Código de Arconte o Referido?
                   </label>
                   {autoAppliedCode && promoApplied ? (
                     <p className="text-[11px] text-green-400 font-mono-code p-3 rounded-lg bg-green-950/20 border border-green-700/30 flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      Descuento aplicado por código de Arconte{' '}
+                      Descuento aplicado por código de {promoCodeType === 'promoter' ? 'Arconte' : 'Referido'}{' '}
                       <strong className="text-green-300">{promoCode}</strong> (el que usaste al
-                      registrarte) — 10% de descuento otorgado.
+                      registrarte) — {promoCodeType === 'promoter' ? '10%' : '5%'} de descuento otorgado.
                     </p>
                   ) : (
                     <>
@@ -599,8 +666,12 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                         <input
                           type="text"
                           value={promoCode}
-                          onChange={e => setPromoCode(e.target.value)}
-                          placeholder="Ej. ARCONTE-403-OMEGA"
+                          onChange={e => {
+                            setPromoCode(e.target.value);
+                            setPromoApplied(false);
+                            setPromoCodeType(null);
+                          }}
+                          placeholder="Código de Arconte o de Referido"
                           className="flex-1 px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs font-mono-code uppercase text-slate-100 outline-none"
                         />
                         <button
@@ -610,20 +681,56 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           disabled={checkingPromo}
                           className="px-4 py-2 bg-red-950/80 border border-slate-700 text-slate-200 text-xs font-marcellus font-bold rounded-lg hover:border-slate-400 transition-all disabled:opacity-50"
                         >
-                          {checkingPromo ? 'Verificando...' : 'Aplicar 10%'}
+                          {checkingPromo ? 'Verificando...' : 'Aplicar'}
                         </button>
                       </div>
                       {promoApplied && (
                         <p className="text-[11px] text-green-400 font-mono-code mt-1.5 flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Código de Arconte aplicado con éxito: 10% de descuento otorgado.
+                          Código de {promoCodeType === 'promoter' ? 'Arconte' : 'Referido'} aplicado con éxito:{' '}
+                          {promoCodeType === 'promoter' ? '10%' : '5%'} de descuento otorgado.
                         </p>
                       )}
                     </>
                   )}
                 </div>
 
-                {/* Selector de método de pago */}
+                {/* Saldo 403 — crédito interno del Programa de Referidos.
+                   Solo se muestra si el comprador tiene saldo disponible. */}
+                {availableSaldo403 > 0 && (
+                  <div className="p-4 rounded-xl bg-amber-950/10 border border-amber-800/40">
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        id="ticket-use-saldo403"
+                        checked={useSaldo403}
+                        onChange={e => {
+                          sound.playClick();
+                          setUseSaldo403(e.target.checked);
+                        }}
+                        className="mt-0.5 w-4 h-4 shrink-0 accent-amber-500 cursor-pointer"
+                      />
+                      <span className="text-xs text-amber-100">
+                        Utilizar mi Saldo 403 —{' '}
+                        <strong className="text-amber-300">{formatMoney(availableSaldo403, currency)}</strong>{' '}
+                        disponibles.
+                        {useSaldo403 && (
+                          <span className="block mt-1 text-[11px] text-amber-200/70 font-mono-code">
+                            Se aplicarán {formatMoney(saldoToApply, currency)} a esta compra
+                            {fullyCoveredBySaldo
+                              ? ' — cubre el total, no necesitas transferencia ni tarjeta.'
+                              : ` — el resto (${formatMoney(amountDue, currency)}) se paga con el método que elijas abajo.`}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  </div>
+                )}
+
+                {/* Selector de método de pago — no aplica si el Saldo 403
+                   ya cubrió el total completo. */}
+                {!fullyCoveredBySaldo && (
+                <>
                 <div>
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
                     4. Método de Pago
@@ -891,6 +998,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </div>
                 </div>
                 )}
+                </>
+                )}
 
                 {/* Total breakdown & submit */}
                 <div className="p-4 rounded-xl bg-gradient-to-r from-red-950/80 to-black border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -898,14 +1007,19 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     <span className="text-xs text-slate-400 font-mono-code">TOTAL A PAGAR</span>
                     <div className="flex items-baseline gap-2">
                       <span className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100 drop-shadow-[0_0_10px_rgba(226,232,240,0.3)]">
-                        {formatMoney(totalAmount, currency)}
+                        {formatMoney(amountDue, currency)}
                       </span>
-                      {promoApplied && (
+                      {(promoApplied || saldoToApply > 0) && (
                         <span className="text-xs line-through text-slate-500 font-mono-code">
                           {formatMoney(subtotal, currency)}
                         </span>
                       )}
                     </div>
+                    {saldoToApply > 0 && (
+                      <span className="block text-[10px] text-amber-300 font-mono-code">
+                        Incluye {formatMoney(saldoToApply, currency)} de tu Saldo 403
+                      </span>
+                    )}
                     <span className="text-[10px] text-slate-400 font-mono-code">
                       {quantity} {quantity === 1 ? 'Entrada' : 'Entradas'} · Cifrado SSL Seguro
                     </span>
@@ -914,18 +1028,26 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <button
                     type="submit"
                     id="ticket-submit-payment-btn"
-                    disabled={isProcessing || (paymentMethod === 'transfer' && bankAccounts.length === 0) || !!cardPendingTicket}
+                    disabled={isProcessing || (!fullyCoveredBySaldo && paymentMethod === 'transfer' && bankAccounts.length === 0) || !!cardPendingTicket}
                     className={`w-full sm:w-auto px-8 py-3.5 bg-[#1f0509] hover:bg-[#320810] border border-red-900 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-extrabold uppercase tracking-widest rounded-xl flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 ${cardPendingTicket ? 'hidden' : ''}`}
                   >
                     {isProcessing ? (
                       <>
                         <div className="w-4 h-4 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" />
-                        <span>{paymentMethod === 'card' ? 'Preparando pago...' : 'Registrando tu compra...'}</span>
+                        <span>
+                          {fullyCoveredBySaldo ? 'Registrando tu compra...' : paymentMethod === 'card' ? 'Preparando pago...' : 'Registrando tu compra...'}
+                        </span>
                       </>
                     ) : (
                       <>
                         <Lock className="w-4 h-4 text-slate-300" />
-                        <span>{paymentMethod === 'card' ? 'Continuar al Pago' : 'Ya Transferí, Confirmar Compra'}</span>
+                        <span>
+                          {fullyCoveredBySaldo
+                            ? 'Confirmar Compra con Saldo 403'
+                            : paymentMethod === 'card'
+                            ? 'Continuar al Pago'
+                            : 'Ya Transferí, Confirmar Compra'}
+                        </span>
                       </>
                     )}
                   </button>
@@ -955,7 +1077,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   {cardApproved ? '¡Tu entrada ya está activa!' : 'Tu compra fue registrada'}
                 </h3>
                 <p className="text-xs text-slate-400 max-w-md mx-auto mt-2">
-                  {cardApproved
+                  {fullyCoveredBySaldo
+                    ? 'Tu Saldo 403 cubrió el total de esta compra — tu pase digital ya está listo, con su código y QR activos.'
+                    : cardApproved
                     ? 'Tu pago con tarjeta fue aprobado por dLocal Go — tu pase digital ya está listo, con su código y QR activos.'
                     : 'Un Arconte validará tu transferencia y activará tu pase digital — normalmente en menos de 24-48 horas.'}
                 </p>
@@ -963,8 +1087,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
               {/* Datos de la transferencia — se quedan visibles aquí
                   también, para que si aún no la has hecho (o quieres
-                  volver a revisarla) no tengas que salir a buscarla. */}
-              {selectedBankAccount && (
+                  volver a revisarla) no tengas que salir a buscarla. No
+                  aplica si el pago fue con tarjeta o con Saldo 403. */}
+              {!cardApproved && selectedBankAccount && (
                 <div className="max-w-md mx-auto p-4 rounded-xl bg-gradient-to-br from-[#140407] to-black border border-slate-800 space-y-3 text-left">
                   <div className="flex items-center gap-2 text-xs font-marcellus font-bold text-slate-200">
                     <Landmark className="w-4 h-4 text-red-400" />

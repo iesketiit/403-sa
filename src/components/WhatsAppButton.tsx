@@ -2,7 +2,7 @@ import React from 'react';
 import { MessageCircle } from 'lucide-react';
 import { sound } from '../utils/soundEngine';
 
-const WHATSAPP_NUMBER = '12562011873';
+const WHATSAPP_NUMBER = '17073806872';
 const WHATSAPP_MESSAGE = 'Hola, tengo un problema / duda con mi acceso a 403.';
 
 export const WhatsAppButton: React.FC = () => {
