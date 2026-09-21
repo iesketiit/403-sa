@@ -14,9 +14,9 @@ const H2: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 export const PrivacyView: React.FC<Props> = ({ onNavigate }) => (
   <LegalLayout title="Política de Privacidad" lastUpdated={PRIVACY_POLICY_VERSION} onNavigate={onNavigate}>
     <p>
-      <strong className="text-slate-100">Responsable:</strong> CUATROCIENTOSTRES 403 EVENTS S.A.S. y 403
-      Events LLC (New York City, New York, United States) — ambas entidades operan la marca 403 de forma
-      conjunta. Contacto general:{' '}
+      <strong className="text-slate-100">Responsable:</strong> CUATROCIENTOSTRES 403 EVENTS S.A.S. (RUC
+      0491535057001) y 403 Events LLC (New York City, New York, United States) — ambas entidades operan la
+      marca 403 de forma conjunta. Contacto general:{' '}
       <a href="mailto:info@403events.com" className="text-slate-200 underline">info@403events.com</a>{' '}
       · Contacto de privacidad:{' '}
       <a href="mailto:privacy@403events.com" className="text-slate-200 underline">privacy@403events.com</a>{' '}
