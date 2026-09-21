@@ -55,6 +55,9 @@ interface TicketGatewayModalProps {
    * acompañante — así esa entrada extra queda atribuida a alguien, sin
    * poder saltarse el requisito comprando "solo" una segunda vez. */
   forceCompanionMode?: boolean;
+  /** % de recargo que se suma SOLO al pagar con tarjeta (configurado por
+   * evento desde King). 0/undefined = sin recargo. */
+  cardFeePercent?: number;
 }
 
 export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
@@ -68,6 +71,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   currency = 'USD',
   eventId,
   forceCompanionMode = false,
+  cardFeePercent = 0,
 }) => {
   const [tier, setTier] = useState<string>(initialTier ?? ticketTiers[0]?.id ?? 'VIP');
   const [quantity, setQuantity] = useState<1 | 2>(forceCompanionMode ? 1 : (initialQuantity as 1 | 2));
@@ -193,6 +197,14 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   const amountDue = Math.max(0, totalAfterDiscount - saldoToApply);
   const fullyCoveredBySaldo = totalAfterDiscount > 0 && amountDue <= 0.009;
 
+  // Recargo por pago con tarjeta — SOLO aplica si de verdad se va a cobrar
+  // algo por tarjeta (nunca en transferencia, nunca si el Saldo 403 ya
+  // cubrió todo). Se calcula sobre lo que realmente queda por pagar.
+  const cardFeeRate = (cardFeePercent || 0) / 100;
+  const cardFeeAmount =
+    paymentMethod === 'card' && !fullyCoveredBySaldo && cardFeeRate > 0 ? amountDue * cardFeeRate : 0;
+  const amountDueWithCardFee = amountDue + cardFeeAmount;
+
   const [checkingPromo, setCheckingPromo] = useState(false);
 
   const handleApplyPromo = async () => {
@@ -311,7 +323,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
         quantity,
         unitPrice: currentTierInfo.price,
         discountApplied: discountAmount,
-        totalPrice: amountDue,
+        totalPrice: amountDueWithCardFee,
         currency,
         ...codeUsedFields,
         qrPayload: 'PENDING_SERVER_QR',
@@ -759,6 +771,17 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       Tarjeta de Crédito/Débito
                     </button>
                   </div>
+
+                  {/* Aviso de recargo por tarjeta — solo si este evento
+                     tiene configurado un % mayor a 0. Nunca aplica a
+                     transferencia. */}
+                  {paymentMethod === 'card' && cardFeeRate > 0 && (
+                    <p className="mt-2.5 text-[11px] text-amber-300/90 font-mono-code p-2.5 rounded-lg bg-amber-950/20 border border-amber-800/40">
+                      Al pagar con tarjeta se sumará el IVA del {cardFeePercent}% al valor total a pagar
+                      ({formatMoney(cardFeeAmount, currency)} adicionales) — total con tarjeta:{' '}
+                      <strong className="text-amber-200">{formatMoney(amountDueWithCardFee, currency)}</strong>.
+                    </p>
+                  )}
                 </div>
 
                 {/* Step 5 (tarjeta): campo de tarjeta embebido de dLocal Go
@@ -1007,7 +1030,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     <span className="text-xs text-slate-400 font-mono-code">TOTAL A PAGAR</span>
                     <div className="flex items-baseline gap-2">
                       <span className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100 drop-shadow-[0_0_10px_rgba(226,232,240,0.3)]">
-                        {formatMoney(amountDue, currency)}
+                        {formatMoney(amountDueWithCardFee, currency)}
                       </span>
                       {(promoApplied || saldoToApply > 0) && (
                         <span className="text-xs line-through text-slate-500 font-mono-code">
@@ -1018,6 +1041,11 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     {saldoToApply > 0 && (
                       <span className="block text-[10px] text-amber-300 font-mono-code">
                         Incluye {formatMoney(saldoToApply, currency)} de tu Saldo 403
+                      </span>
+                    )}
+                    {cardFeeAmount > 0 && (
+                      <span className="block text-[10px] text-amber-300 font-mono-code">
+                        Incluye {formatMoney(cardFeeAmount, currency)} de IVA por pago con tarjeta
                       </span>
                     )}
                     <span className="text-[10px] text-slate-400 font-mono-code">

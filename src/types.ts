@@ -202,6 +202,9 @@ export interface EventConfig {
   // (llama o neón) que rodea sus botones.
   category?: 'main_event' | 'secret_sessions';
   minAge: number;
+  // % de recargo que se suma SOLO al pagar con tarjeta (dLocal Go) — se
+  // configura desde King por evento. 0 = sin recargo.
+  cardFeePercent?: number;
   unlisted?: boolean;
   locationRevealed: boolean;
   secretVenueName: string;

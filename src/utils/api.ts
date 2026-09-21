@@ -652,6 +652,7 @@ const mapEvent = (data: any): EventConfig => ({
   specialLogoUrl: data.special_logo_url ?? undefined,
   category: data.category ?? undefined,
   minAge: data.min_age ?? 18,
+  cardFeePercent: data.card_fee_percent != null ? Number(data.card_fee_percent) : 0,
   unlisted: data.unlisted ?? false,
   locationRevealed: data.location_revealed,
   secretVenueName: data.secret_venue_name ?? '',

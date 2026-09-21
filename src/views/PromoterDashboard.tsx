@@ -1130,6 +1130,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
         ticketTiers={eventConfig.ticketTiers}
         eventId={eventConfig.id}
         currency={eventConfig.currency}
+        cardFeePercent={eventConfig.cardFeePercent}
       />
 
       {/* Official Digital Pass Modal */}

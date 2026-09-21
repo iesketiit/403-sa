@@ -1324,6 +1324,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         eventId={eventConfig.id}
         currency={eventConfig.currency}
         forceCompanionMode={isBuyingCompanionTicket}
+        cardFeePercent={eventConfig.cardFeePercent}
       />
 
       {/* Official Digital Pass Modal */}
