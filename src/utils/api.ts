@@ -147,6 +147,24 @@ export const signOutUser = async (): Promise<void> => {
   await supabase.auth.signOut();
 };
 
+// Manda el correo de recuperación de contraseña (lo maneja Supabase Auth
+// directamente — la plantilla y el remitente se configuran del lado de
+// Supabase, no aquí). El link del correo trae al usuario de vuelta a
+// /reset-password con una sesión temporal ya activa, desde donde puede
+// definir su nueva contraseña con changePassword() de abajo.
+export const sendPasswordResetEmail = async (
+  email: string
+): Promise<{ success: boolean; error?: string }> => {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: `${window.location.origin}/reset-password`,
+  });
+  // Por seguridad, Supabase no distingue "no existe" de "ya se mandó" en su
+  // respuesta normal — igual devolvemos éxito salvo un error real (de red,
+  // de formato, etc.) para no filtrar qué correos están registrados.
+  if (error) return { success: false, error: error.message };
+  return { success: true };
+};
+
 // Permite al invitado cambiar la contraseña temporal que le enviamos por
 // correo al aprobar su solicitud, por una que él prefiera.
 export const changePassword = async (

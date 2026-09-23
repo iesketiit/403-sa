@@ -177,6 +177,19 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
                   )}
                 </button>
               </div>
+              <div className="text-right mt-1.5">
+                <button
+                  type="button"
+                  id="login-goto-forgot-password-btn"
+                  onClick={() => {
+                    sound.playClick();
+                    onNavigate('forgot-password');
+                  }}
+                  className="text-[11px] text-slate-500 hover:text-slate-300 underline underline-offset-2 transition-colors cursor-pointer"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
             </div>
 
             <div className="pt-3">

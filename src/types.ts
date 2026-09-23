@@ -13,7 +13,9 @@ export type ScreenView =
   | 'privacy'
   | 'terms'
   | 'refunds'
-  | 'dlocalgo-confirm';
+  | 'dlocalgo-confirm'
+  | 'forgot-password'
+  | 'reset-password';
 
 export interface AccessRequest {
   id: string;

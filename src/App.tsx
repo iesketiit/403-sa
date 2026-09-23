@@ -20,6 +20,8 @@ import { UncensoredView } from './views/UncensoredView';
 const RequestAccessView = lazy(() => import('./views/RequestAccessView').then(m => ({ default: m.RequestAccessView })));
 const DlocalGoConfirmView = lazy(() => import('./views/DlocalGoConfirmView').then(m => ({ default: m.DlocalGoConfirmView })));
 const LoginView = lazy(() => import('./views/LoginView').then(m => ({ default: m.LoginView })));
+const ForgotPasswordView = lazy(() => import('./views/ForgotPasswordView').then(m => ({ default: m.ForgotPasswordView })));
+const ResetPasswordView = lazy(() => import('./views/ResetPasswordView').then(m => ({ default: m.ResetPasswordView })));
 // Vistas menos frecuentes (dashboards, blog, legales) — se cargan solo
 // cuando alguien de verdad las visita, no en la carga inicial del sitio.
 // Esto baja bastante el peso del bundle que descarga todo el mundo solo
@@ -95,6 +97,16 @@ export default function App() {
     if (cleanPath === 'reembolsos') {
       setCurrentScreen('refunds');
       window.history.replaceState({ screen: 'refunds' }, '', '/reembolsos');
+      return null;
+    }
+    // Acá cae el link del correo de "olvidé mi contraseña" (Supabase manda
+    // al usuario de vuelta aquí, con el token de recuperación en el hash de
+    // la URL — supabase-js ya lo detecta solo al inicializar el cliente).
+    if (cleanPath === 'reset-password') {
+      setCurrentScreen('reset-password');
+      // Limpia el token de recuperación de la URL visible una vez que
+      // supabase-js ya lo leyó (queda solo la ruta, sin el hash).
+      window.history.replaceState({ screen: 'reset-password' }, '', '/reset-password');
       return null;
     }
 
@@ -422,6 +434,30 @@ export default function App() {
                   isUncensored={eventConfig?.slug === 'uncensored'}
                   onSwitchEvent={handleSwitchEvent}
                 />
+              </motion.div>
+            )}
+
+            {currentScreen === 'forgot-password' && (
+              <motion.div
+                key="screen-forgot-password"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <ForgotPasswordView onNavigate={handleNavigate} />
+              </motion.div>
+            )}
+
+            {currentScreen === 'reset-password' && (
+              <motion.div
+                key="screen-reset-password"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <ResetPasswordView onNavigate={handleNavigate} />
               </motion.div>
             )}
 
