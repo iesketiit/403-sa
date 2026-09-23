@@ -415,6 +415,7 @@ export default function App() {
                   eventId={eventConfig.id}
                   minAge={eventConfig.minAge}
                   isUncensored={eventConfig.slug === 'uncensored'}
+                  soldOutPercent={eventConfig.soldOutPercent}
                 />
               </motion.div>
             )}

@@ -166,6 +166,10 @@ export interface TicketTier {
   // cortesía", "Acceso a zona VIP") — se muestra como lista con check,
   // separada de la descripción corta de arriba.
   perks?: string[];
+  // Localidad tipo "Palco": precio fijo por un paquete que cubre a varias
+  // personas juntas — cada una recibe su propia entrada/QR al comprar.
+  isGroupTier?: boolean;
+  groupSize?: number;
 }
 
 export const EVENT_ICONS = [
@@ -221,6 +225,9 @@ export interface EventConfig {
     locked: boolean;
   }[];
   ticketTiers: TicketTier[];
+  // Aviso manual tipo "50% AGOTADO" (lo escribe el equipo en King, no se
+  // calcula solo) — undefined/null = no se muestra ningún aviso.
+  soldOutPercent?: number;
 }
 
 // Ficha ligera para la home multi-evento (botones por ciudad)

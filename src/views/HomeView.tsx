@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Play, Crown } from 'lucide-react';
+import { Play, Crown, Flame } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { Countdown } from '../components/Countdown';
@@ -196,6 +196,22 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
           })()}
           <span className="font-marcellus text-[11px] tracking-[0.35em] uppercase">{eventConfig.city}</span>
         </motion.div>
+
+        {/* Aviso "% AGOTADO" — lo configura el equipo desde King, estrategia
+           de marketing para motivar la compra, no un dato calculado. */}
+        {eventConfig.soldOutPercent != null && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, delay: 0.05 }}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-red-700/50 bg-red-950/30 text-red-200 shadow-[0_0_15px_rgba(225,29,72,0.2)]"
+          >
+            <Flame className="w-3.5 h-3.5 text-red-400" />
+            <span className="font-marcellus text-[11px] font-semibold tracking-[0.2em] uppercase">
+              {eventConfig.soldOutPercent}% AGOTADO
+            </span>
+          </motion.div>
+        )}
 
         {/* Descripción fija de la categoría (Main Event / Secret Sessions) */}
         {categoryDescription(eventConfig.category) && (

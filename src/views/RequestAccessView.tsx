@@ -18,7 +18,8 @@ import {
   Search,
   Clock,
   CheckCircle2,
-  ArrowRight
+  ArrowRight,
+  Flame
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ScreenView, AccessRequest } from '../types';
@@ -31,6 +32,7 @@ interface RequestAccessViewProps {
   eventId?: string;
   minAge?: number;
   isUncensored?: boolean;
+  soldOutPercent?: number;
 }
 
 export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
@@ -39,6 +41,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
   eventId,
   minAge = 18,
   isUncensored = false,
+  soldOutPercent,
 }) => {
   const [activeTab, setActiveTab] = useState<'new' | 'lookup'>('new');
   const [formData, setFormData] = useState({
@@ -446,6 +449,19 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
               <h2 className="font-marcellus text-2xl sm:text-3xl font-bold text-slate-100">
                 Solicitud de Invitación
               </h2>
+              {soldOutPercent != null && (
+                <div className="flex justify-center mt-3">
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.5, delay: 0.05 }}
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-red-700/50 bg-red-950/30 text-red-200 shadow-[0_0_15px_rgba(225,29,72,0.2)]"
+                  >
+                    <Flame className="w-3.5 h-3.5 text-red-400" />
+                    <span className="font-marcellus text-[11px] font-semibold tracking-[0.2em] uppercase">{soldOutPercent}% AGOTADO</span>
+                  </motion.div>
+                </div>
+              )}
               <p className="text-xs text-slate-400 mt-2 max-w-md mx-auto leading-relaxed font-sans">
                 El evento cuenta con cupos estrictamente limitados. Rellena todos los campos requeridos para someter tu perfil a curaduría.
               </p>

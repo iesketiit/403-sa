@@ -689,7 +689,10 @@ const mapEvent = (data: any): EventConfig => ({
     phaseEndDate: t.phaseEndDate ?? undefined,
     capacity: t.capacity ?? undefined,
     perks: Array.isArray(t.perks) ? t.perks : [],
+    isGroupTier: t.isGroupTier ?? false,
+    groupSize: t.groupSize ?? undefined,
   })),
+  soldOutPercent: data.sold_out_percent ?? undefined,
 });
 
 // Lista ligera para la home multi-evento (botones por ciudad). Trae todos
