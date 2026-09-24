@@ -101,11 +101,10 @@ export interface PromoterCourtesy {
   ticketTier?: string;
 }
 
+// Datos del acompañante en una compra — simplificado a solo nombre e
+// Instagram (antes también pedía documento, correo y teléfono).
 export interface CompanionData {
   fullName: string;
-  documentId: string;
-  email: string;
-  phone: string;
   instagram: string;
 }
 
@@ -116,7 +115,7 @@ export interface PurchasedTicket {
   buyerEmail: string;
   ticketTier: string;
   tierName: string;
-  quantity: 1 | 2;
+  quantity: 1 | 2 | 3;
   unitPrice: number;
   discountApplied: number;
   totalPrice: number;
@@ -130,6 +129,8 @@ export interface PurchasedTicket {
   purchaseDate: string;
   qrPayload: string;
   companion?: CompanionData;
+  // Datos del segundo acompañante, solo aplica cuando quantity === 3.
+  companion2?: CompanionData;
   status: 'pending_verification' | 'valid' | 'used' | 'rejected';
   transferBank?: 'pichincha' | 'otro';
   bankAccountId?: string;

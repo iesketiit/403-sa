@@ -80,7 +80,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   cardFeePercent = 0,
 }) => {
   const [tier, setTier] = useState<string>(initialTier ?? ticketTiers[0]?.id ?? 'VIP');
-  const [quantity, setQuantity] = useState<1 | 2>(forceCompanionMode ? 1 : (initialQuantity as 1 | 2));
+  const [quantity, setQuantity] = useState<1 | 2 | 3>(forceCompanionMode ? 1 : (initialQuantity as 1 | 2 | 3));
   // Código unificado — puede ser de Arconte (10% descuento) o de Referido
   // (5% descuento) — el servidor detecta cuál es.
   const [promoCode, setPromoCode] = useState('');
@@ -97,7 +97,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   // Cuando se fuerza el modo acompañante, siempre se piden sus datos (no
   // depende de la cantidad, que aquí siempre es 1: esta entrada extra ES
   // la del acompañante).
-  const requiresCompanionData = forceCompanionMode || quantity === 2;
+  const requiresCompanionData = forceCompanionMode || quantity >= 2;
+  const requiresCompanion2Data = !forceCompanionMode && quantity === 3;
 
   // Palco: se detecta por el tier seleccionado. En modo Palco no aplica la
   // selección de cantidad (1 o 2) ni el formulario de un solo acompañante —
@@ -137,12 +138,15 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     onClose();
   };
 
-  // Companion form if quantity === 2
+  // Datos del acompañante — solo se piden si quantity >= 2. Simplificado a
+  // solo nombre completo e Instagram (nada de documento/correo/teléfono).
   const [companion, setCompanion] = useState<CompanionData>({
     fullName: '',
-    documentId: '',
-    email: '',
-    phone: '',
+    instagram: '',
+  });
+  // Datos del SEGUNDO acompañante — solo aplica cuando quantity === 3.
+  const [companion2, setCompanion2] = useState<CompanionData>({
+    fullName: '',
     instagram: '',
   });
 
@@ -275,8 +279,16 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     setErrorMsg('');
 
     if (requiresCompanionData && !isPalco) {
-      if (!companion.fullName || !companion.email || !companion.phone || !companion.instagram) {
+      if (!companion.fullName || !companion.instagram) {
         setErrorMsg('Por favor completa todos los datos obligatorios de tu acompañante.');
+        sound.playGlitch();
+        return;
+      }
+    }
+
+    if (requiresCompanion2Data && !isPalco) {
+      if (!companion2.fullName || !companion2.instagram) {
+        setErrorMsg('Por favor completa todos los datos obligatorios de tu segundo acompañante.');
         sound.playGlitch();
         return;
       }
@@ -334,6 +346,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
         ...codeUsedFields,
         qrPayload: 'PENDING_SERVER_QR',
         companion: requiresCompanionData && !isPalco ? companion : undefined,
+        companion2: requiresCompanion2Data && !isPalco ? companion2 : undefined,
         status: 'valid' as const,
       };
 
@@ -395,6 +408,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
         ...codeUsedFields,
         qrPayload: 'PENDING_SERVER_QR',
         companion: requiresCompanionData && !isPalco ? companion : undefined,
+        companion2: requiresCompanion2Data && !isPalco ? companion2 : undefined,
         status: 'pending_verification' as const,
       };
 
@@ -447,6 +461,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       // que la base de datos reemplaza antes de guardar.
       qrPayload: 'PENDING_SERVER_QR',
       companion: requiresCompanionData && !isPalco ? companion : undefined,
+      companion2: requiresCompanion2Data && !isPalco ? companion2 : undefined,
       status: 'pending_verification' as const,
       bankAccountId: selectedBankAccountId || undefined,
     };
@@ -625,7 +640,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   )}
                 </div>
 
-                {/* Step 2: Quantity (Max 2 rule strictly enforced) — oculto
+                {/* Step 2: Quantity (Max 3 rule strictly enforced) — oculto
                    en modo acompañante (esa entrada extra ya es fija: 1 sola)
                    y en modo Palco (el tamaño del grupo lo define la
                    localidad, no se elige aquí). */}
@@ -636,7 +651,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                         2. ¿Cuántas entradas?
                       </label>
                       <span className="text-[11px] font-mono-code text-slate-400">
-                        Máximo 2 por persona
+                        Máximo 3 por persona
                       </span>
                     </div>
 
@@ -672,11 +687,26 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                         >
                           2
                         </button>
+                        <button
+                          type="button"
+                          id="ticket-qty-3-btn"
+                          onClick={() => {
+                            sound.playClick();
+                            setQuantity(3);
+                          }}
+                          className={`w-16 py-3 font-marcellus font-black text-xl border-l border-slate-700 transition-all ${
+                            quantity === 3
+                              ? 'bg-red-950 text-slate-100 shadow-[0_0_12px_rgba(226,232,240,0.15)]'
+                              : 'bg-black/40 text-slate-500 hover:text-slate-300'
+                          }`}
+                        >
+                          3
+                        </button>
                       </div>
                       <p className="text-[11px] text-slate-400 leading-tight">
-                        {quantity === 2
-                          ? 'Vas a llenar los datos de tu acompañante una sola vez y pagas ambas entradas juntas.'
-                          : '¿Vienes con alguien? Selecciona 2 para llenar sus datos ahora y comprar de una vez.'}
+                        {quantity >= 2
+                          ? 'Vas a llenar los datos de tu(s) acompañante(s) una sola vez y pagan todas las entradas juntas.'
+                          : '¿Vienes con alguien? Selecciona 2 o 3 para llenar sus datos ahora y comprar de una vez.'}
                       </p>
                     </div>
                   </div>
@@ -723,7 +753,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                 )}
 
                 {/* Step 2.5: Companion Details — siempre visible en modo
-                   acompañante; si no, solo cuando eligieron quantity=2. */}
+                   acompañante; si no, solo cuando eligieron quantity>=2.
+                   Simplificado a solo nombre completo e Instagram. */}
                 {requiresCompanionData && !isPalco && (
                   <motion.div
                     initial={{ opacity: 0, height: 0 }}
@@ -747,40 +778,6 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Documento / Pasaporte *</label>
-                        <input
-                          type="text"
-                          required
-                          value={companion.documentId}
-                          onChange={e => setCompanion({ ...companion, documentId: e.target.value })}
-                          placeholder="C.C. o Pasaporte"
-                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Correo Electrónico *</label>
-                        <input
-                          type="email"
-                          required
-                          value={companion.email}
-                          onChange={e => setCompanion({ ...companion, email: e.target.value })}
-                          placeholder="correo@acompanante.com"
-                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">WhatsApp / Teléfono *</label>
-                        <input
-                          type="tel"
-                          required
-                          value={companion.phone}
-                          autoComplete="off"
-                          onChange={e => setCompanion({ ...companion, phone: e.target.value })}
-                          placeholder="123456789"
-                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
                         <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Instagram (@usuario) *</label>
                         <input
                           type="text"
@@ -788,6 +785,44 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           value={companion.instagram}
                           onChange={e => setCompanion({ ...companion, instagram: e.target.value })}
                           placeholder="@acompanante"
+                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* Step 2.6: Segundo acompañante — solo cuando quantity=3. */}
+                {requiresCompanion2Data && !isPalco && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="p-4 rounded-xl bg-red-950/30 border border-slate-800 space-y-3"
+                  >
+                    <div className="flex items-center gap-2 text-xs font-marcellus font-bold text-slate-200 pb-1 border-b border-slate-800">
+                      <UserCheck className="w-4 h-4 text-red-400" />
+                      Datos Obligatorios de tu Segundo Acompañante
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Nombre Completo *</label>
+                        <input
+                          type="text"
+                          required
+                          value={companion2.fullName}
+                          onChange={e => setCompanion2({ ...companion2, fullName: e.target.value })}
+                          placeholder="Ej. Ana Torres"
+                          className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Instagram (@usuario) *</label>
+                        <input
+                          type="text"
+                          required
+                          value={companion2.instagram}
+                          onChange={e => setCompanion2({ ...companion2, instagram: e.target.value })}
+                          placeholder="@acompanante2"
                           className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
                         />
                       </div>
@@ -1366,7 +1401,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     <span className="font-mono-code font-bold text-slate-200">
                       {completedTicket.groupBatchId
                         ? `Palco · ${groupSize} personas`
-                        : `${completedTicket.quantity} ${completedTicket.quantity === 1 ? 'Entrada' : 'Entradas (Tú + Acompañante)'}`}
+                        : `${completedTicket.quantity} ${completedTicket.quantity === 1 ? 'Entrada' : `Entradas (Tú + ${completedTicket.quantity === 3 ? 'Acompañantes' : 'Acompañante'})`}`}
                     </span>
                   </div>
                   {completedTicket.groupBatchId && palcoNames.length > 0 && (
@@ -1379,6 +1414,12 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     <div className="flex justify-between text-[11px] text-slate-300 bg-red-950/40 p-2 rounded border border-red-900/40">
                       <span className="text-slate-400">Acompañante:</span>
                       <span className="font-bold">{completedTicket.companion.fullName} ({completedTicket.companion.instagram})</span>
+                    </div>
+                  )}
+                  {completedTicket.companion2 && (
+                    <div className="flex justify-between text-[11px] text-slate-300 bg-red-950/40 p-2 rounded border border-red-900/40">
+                      <span className="text-slate-400">Acompañante 2:</span>
+                      <span className="font-bold">{completedTicket.companion2.fullName} ({completedTicket.companion2.instagram})</span>
                     </div>
                   )}
                   <div className="flex justify-between">

@@ -202,7 +202,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   };
   const [isGatewayOpen, setIsGatewayOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState<string>(eventConfig.ticketTiers[0]?.id ?? 'VIP');
-  const [selectedQty, setSelectedQty] = useState<1 | 2>(1);
+  const [selectedQty, setSelectedQty] = useState<1 | 2 | 3>(1);
   const [userTickets, setUserTickets] = useState<PurchasedTicket[]>([]);
   const [selectedPassForModal, setSelectedPassForModal] = useState<PassData | null>(null);
   const [isPassModalOpen, setIsPassModalOpen] = useState(false);
@@ -256,9 +256,6 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
 
   const [companionData, setCompanionData] = useState<CompanionData>({
     fullName: '',
-    documentId: '',
-    email: '',
-    phone: '',
     instagram: '',
   });
 
@@ -343,7 +340,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     t => t.status === 'valid' || t.status === 'used' || (t.status === 'pending_verification' && !!t.bankAccountId)
   );
   const totalTicketsBought = activeTickets.reduce((acc, t) => acc + t.quantity, 0);
-  const hasReachedTicketLimit = totalTicketsBought >= 2;
+  const hasReachedTicketLimit = totalTicketsBought >= 3;
 
   // Un intento de pago con tarjeta que nunca se completó no debe ni
   // aparecer en la lista de pases — para quien lo ve, es como si nunca
@@ -352,7 +349,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   const visibleTickets = userTickets.filter(
     t => t.status !== 'pending_verification' || !!t.bankAccountId
   );
-  const isBuyingCompanionTicket = totalTicketsBought === 1;
+  const isBuyingCompanionTicket = totalTicketsBought >= 1 && totalTicketsBought < 3;
 
   // Palco: varias filas comparten groupBatchId (una por persona). Se
   // agrupan para mostrar UNA sola tarjeta por Palco en vez de N tarjetas
@@ -430,7 +427,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
           <div className="p-3 rounded-xl bg-black/60 border border-slate-800 font-mono-code text-right">
             <span className="text-[10px] text-slate-400 uppercase block">ENTRADAS ADQUIRIDAS</span>
             <span className="text-lg font-bold text-slate-100">
-              {totalTicketsBought} / 2 MÁXIMO
+              {totalTicketsBought} / 3 MÁXIMO
             </span>
           </div>
         </div>
@@ -750,6 +747,11 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                               Acompañante: {ticket.companion.fullName}
                             </p>
                           )}
+                          {ticket.companion2 && (
+                            <p className="text-[11px] text-slate-400">
+                              Acompañante 2: {ticket.companion2.fullName}
+                            </p>
+                          )}
                           <p className="text-[10px] font-mono-code text-slate-500">
                             Comprado el: {new Date(ticket.purchaseDate).toLocaleDateString()}
                           </p>
@@ -1007,7 +1009,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                       2. Datos de con Quién Irá (Acompañante de tu Entrada)
                     </h3>
                     <span className="text-[10px] font-mono-code text-slate-400 bg-slate-900 px-2.5 py-0.5 rounded border border-slate-800">
-                      Entradas: {totalTicketsBought}/2
+                      Entradas: {totalTicketsBought}/3
                     </span>
                   </div>
 
@@ -1028,37 +1030,6 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-mono-code text-slate-400 mb-1">Documento de Identidad / C.C.</label>
-                        <input
-                          type="text"
-                          value={companionData.documentId}
-                          onChange={e => setCompanionData({ ...companionData, documentId: e.target.value })}
-                          placeholder="C.C. o Pasaporte"
-                          className="w-full px-3.5 py-2.5 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-mono-code text-slate-400 mb-1">Correo Electrónico</label>
-                        <input
-                          type="email"
-                          value={companionData.email}
-                          onChange={e => setCompanionData({ ...companionData, email: e.target.value })}
-                          placeholder="correo@acompanante.com"
-                          className="w-full px-3.5 py-2.5 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-mono-code text-slate-400 mb-1">WhatsApp / Teléfono</label>
-                        <input
-                          type="tel"
-                          value={companionData.phone}
-                          onChange={e => setCompanionData({ ...companionData, phone: e.target.value })}
-                          autoComplete="off"
-                          placeholder="123456789"
-                          className="w-full px-3.5 py-2.5 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
                         <label className="block text-xs font-mono-code text-slate-400 mb-1">Instagram (@usuario)</label>
                         <input
                           type="text"
