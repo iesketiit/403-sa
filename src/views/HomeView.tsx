@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Play, Crown, Flame } from 'lucide-react';
+import { Play, Crown, Flame, ChevronDown } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { Countdown } from '../components/Countdown';
@@ -12,6 +12,16 @@ import { HomeViewCollab } from './HomeViewCollab';
 import { ScreenView, EventConfig } from '../types';
 import { sound } from '../utils/soundEngine';
 import { categoryDescription, categoryEffectClass } from '../utils/eventCategory';
+
+// Plantillas de la página pública (debajo del ritual) — se eligen solas
+// según la categoría del evento. Carga diferida: solo se descargan cuando
+// alguien rompe la máscara en una ciudad que tiene categoría.
+const MainEventLanding = lazy(() =>
+  import('../components/cityLanding/MainEventLanding').then(m => ({ default: m.MainEventLanding }))
+);
+const SecretSessionLanding = lazy(() =>
+  import('../components/cityLanding/SecretSessionLanding').then(m => ({ default: m.SecretSessionLanding }))
+);
 
 interface HomeViewProps {
   eventConfig: EventConfig;
@@ -131,7 +141,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
     return <HomeViewCollab eventConfig={eventConfig} onNavigate={onNavigate} />;
   }
 
+  const hasLanding = eventConfig.category === 'main_event' || eventConfig.category === 'secret_sessions';
+
   return (
+    <>
     <div className={`relative z-10 min-h-screen flex flex-col items-center justify-center px-4 sm:px-6 py-12 text-center select-none overflow-hidden transition-transform duration-100 ${
       shakeScreen ? 'translate-y-[2px] translate-x-[-1px]' : ''
     }`}>
@@ -358,6 +371,20 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
               >
                 ¿Cómo funciona?
               </button>
+
+              {/* Aviso de que la página sigue hacia abajo (plantilla de la ciudad) */}
+              {hasLanding && (
+                <motion.button
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1, y: [0, 6, 0] }}
+                  transition={{ opacity: { delay: 0.8 }, y: { duration: 2, repeat: Infinity } }}
+                  onClick={() => document.getElementById('city-landing')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="flex flex-col items-center gap-1 text-[10px] font-marcellus tracking-[0.35em] text-slate-500 hover:text-slate-300 uppercase cursor-pointer"
+                >
+                  Descubre más
+                  <ChevronDown className="w-4 h-4" />
+                </motion.button>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -365,5 +392,19 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
 
       <FaqModal isOpen={showFaq} onClose={() => setShowFaq(false)} />
     </div>
+
+    {/* Plantilla de la ciudad — aparece al romper la máscara, debajo del ritual */}
+    {hasLanding && phase === 'revealed' && (
+      <div id="city-landing" className="relative z-10">
+        <Suspense fallback={null}>
+          {eventConfig.category === 'main_event' ? (
+            <MainEventLanding eventConfig={eventConfig} onNavigate={onNavigate} />
+          ) : (
+            <SecretSessionLanding eventConfig={eventConfig} onNavigate={onNavigate} />
+          )}
+        </Suspense>
+      </div>
+    )}
+    </>
   );
 };

@@ -198,6 +198,9 @@ export interface EventConfig {
   country: string;
   currency: string;
   targetDate: string; // ISO string
+  // Zona horaria IANA del evento (ej. "America/Guayaquil") — se usa para
+  // mostrar fecha/hora del evento tal cual es allá, no la del navegador.
+  timezone?: string;
   // Canción propia de esta ciudad (opcional) — subida desde King, suena
   // en vez del paisaje sonoro genérico al abrir la ciudad.
   backgroundMusicUrl?: string;
@@ -212,6 +215,11 @@ export interface EventConfig {
   collabTextColor?: string; // hex, ej. "#f2ead9"
   collabFontFamily?: string; // 'Marcellus' | 'Cinzel' | 'Cinzel Decorative' | 'Cormorant Garamond'
   specialLogoUrl?: string;
+  // Plantilla de la página pública (debajo del ritual): video de fondo
+  // propio de la plantilla Main Event (NO activa el diseño collab) y los
+  // géneros musicales que menciona el texto. Vacíos = defaults.
+  landingVideoUrl?: string;
+  musicGenres?: string;
   // Categoría del evento — define la etiqueta junto al nombre de la
   // ciudad, la descripción fija en su página, y el efecto visual
   // (llama o neón) que rodea sus botones.
@@ -254,8 +262,14 @@ export interface CityBlogPost {
   eventId: string;
   slug: string;
   title: string;
+  // Etiqueta/subtítulo corto tipo "CRÓNICA 001" — se muestra arriba del
+  // título con la estética Uncensored (opcional).
+  subtitle?: string;
   excerpt: string;
   imageUrl?: string;
+  // Imagen grande de fondo/portada del post (distinta de imageUrl, que es
+  // la miniatura chica de la tarjeta en el listado).
+  coverImageUrl?: string;
   content: string[];
   displayOrder: number;
   published: boolean;

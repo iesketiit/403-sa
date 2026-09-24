@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { ScreenView, EventConfig } from '../types';
 import { sound } from '../utils/soundEngine';
 import { ShatteringMask } from '../components/ShatteringMask';
-import { ScrambleText } from '../components/ScrambleText';
+import { useUncensoredFont, FlickerWord, UncensoredStyles, ScrambleHeading } from '../utils/uncensoredEffects';
 
 interface UncensoredViewProps {
   eventConfig: EventConfig;
@@ -11,59 +11,7 @@ interface UncensoredViewProps {
   onSwitchEvent: () => void;
 }
 
-// Carga Bebas Neue SOLO cuando alguien visita esta página — nunca se pide
-// en ninguna otra parte del sitio, así que no afecta el rendimiento de
-// las demás ciudades. El resto de la tipografía (texto, botones, nav)
-// reutiliza Plus Jakarta Sans, que ya es la fuente base de todo el sitio
-// — el brief permite reusar la selección tipográfica oficial existente
-// en vez de sumar una fuente nueva solo para eso.
-function useUncensoredFont() {
-  useEffect(() => {
-    const id = 'uncensored-font-link';
-    if (document.getElementById(id)) return;
-    const link = document.createElement('link');
-    link.id = id;
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap';
-    document.head.appendChild(link);
-  }, []);
-}
-
 const BAR_WORDS = ['RESTRICTED', 'PRIVATE', 'ACCESS PENDING', '403 ERROR', 'CONTENT HIDDEN'];
-
-// Título que se "descifra" letra por letra la PRIMERA VEZ que entra en
-// pantalla al hacer scroll (no apenas se monta el componente) —
-// reutiliza ScrambleText, con el efecto disparado por intersección.
-const ScrambleHeading: React.FC<{ text: string }> = ({ text }) => {
-  const [entered, setEntered] = useState(false);
-  return (
-    <motion.span
-      onViewportEnter={() => setEntered(true)}
-      viewport={{ once: true, amount: 0.6 }}
-    >
-      <ScrambleText text={text} autoStart={false} trigger={entered || undefined} duration={1100} />
-    </motion.span>
-  );
-};
-
-// Palabra con cada letra titilando de forma independiente y al azar —
-// como una señal corrupta/interferida. Puro CSS, cada letra arranca su
-// parpadeo en un momento distinto para que nunca se vea sincronizado.
-const FlickerWord: React.FC<{ text: string; className?: string }> = ({ text, className }) => {
-  return (
-    <span className={className}>
-      {text.split('').map((ch, i) => (
-        <span
-          key={i}
-          className="uncensored-flicker-letter"
-          style={{ animationDelay: `${(i * 0.37) % 2.6}s` }}
-        >
-          {ch}
-        </span>
-      ))}
-    </span>
-  );
-};
 
 type MaskPhase = 'idle' | 'shattering' | 'revealed';
 
@@ -147,69 +95,7 @@ export const UncensoredView: React.FC<UncensoredViewProps> = ({ eventConfig, onN
 
   return (
     <div className="relative w-full bg-black text-[#FCF8F0] font-sans overflow-x-hidden">
-      <style>{`
-        .uncensored-headline {
-          font-family: 'Bebas Neue', 'Cinzel', sans-serif;
-          letter-spacing: 0.04em;
-        }
-        /* Efecto glitch — capas de color desfasadas que aparecen y
-           desaparecen, aludiendo a interferencia digital/censura */
-        .uncensored-glitch {
-          position: relative;
-          display: inline-block;
-        }
-        .uncensored-glitch::before,
-        .uncensored-glitch::after {
-          content: attr(data-text);
-          position: absolute;
-          inset: 0;
-          overflow: hidden;
-        }
-        .uncensored-glitch::before {
-          left: 2px;
-          text-shadow: -2px 0 #DC3A16;
-          animation: uncensored-glitch-1 3.2s infinite linear alternate-reverse;
-        }
-        .uncensored-glitch::after {
-          left: -2px;
-          text-shadow: 2px 0 #722F37;
-          animation: uncensored-glitch-2 2.6s infinite linear alternate-reverse;
-        }
-        @keyframes uncensored-glitch-1 {
-          0%, 92%, 100% { clip-path: inset(0 0 0 0); opacity: 0; }
-          93% { clip-path: inset(20% 0 60% 0); opacity: 0.7; }
-          95% { clip-path: inset(60% 0 10% 0); opacity: 0.7; }
-          97% { clip-path: inset(10% 0 80% 0); opacity: 0; }
-        }
-        @keyframes uncensored-glitch-2 {
-          0%, 90%, 100% { clip-path: inset(0 0 0 0); opacity: 0; }
-          91% { clip-path: inset(70% 0 5% 0); opacity: 0.6; }
-          94% { clip-path: inset(15% 0 65% 0); opacity: 0.6; }
-          96% { clip-path: inset(45% 0 30% 0); opacity: 0; }
-        }
-        /* Glassmorphism — paneles con vidrio esmerilado, para las
-           tarjetas de contenido sobre el video de fondo */
-        .uncensored-glass {
-          background: rgba(255, 255, 255, 0.04);
-          backdrop-filter: blur(16px);
-          -webkit-backdrop-filter: blur(16px);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-        }
-        /* Letra por letra titilando al azar, como señal interferida */
-        .uncensored-flicker-letter {
-          display: inline-block;
-          animation: uncensored-flicker 2.6s infinite ease-in-out;
-        }
-        @keyframes uncensored-flicker {
-          0%, 100% { opacity: 1; }
-          42% { opacity: 1; }
-          45% { opacity: 0.15; }
-          48% { opacity: 1; }
-          70% { opacity: 1; }
-          72% { opacity: 0.3; }
-          74% { opacity: 1; }
-        }
-      `}</style>
+      <UncensoredStyles />
 
       {/* Video de fondo — fijo, cubre TODA la página mientras haces
           scroll (no solo el hero). Opacidad baja + capa oscura pareja

@@ -35,6 +35,7 @@ import { TicketGatewayModal } from '../components/TicketGatewayModal';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { PalcoTicketsModal } from '../components/PalcoTicketsModal';
 import { CityBlogPostModal } from '../components/CityBlogPostModal';
+import { UncensoredStyles, useUncensoredFont } from '../utils/uncensoredEffects';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { buildGoogleMapsUrl, buildAppleMapsUrl } from '../utils/maps';
@@ -103,12 +104,14 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     getBankAccounts(eventConfig.id).then(setBankAccounts);
   }, [eventConfig.id]);
 
-  // Blog propio de esta ciudad — posts administrados desde King.
+  // Blog propio de esta ciudad — posts administrados desde King, con la
+  // estética Uncensored (usa Bebas Neue, cargada solo si hay posts que mostrar).
   const [cityBlogPosts, setCityBlogPosts] = useState<CityBlogPost[]>([]);
   const [openBlogPost, setOpenBlogPost] = useState<CityBlogPost | null>(null);
   useEffect(() => {
     getCityBlogPosts(eventConfig.id).then(setCityBlogPosts);
   }, [eventConfig.id]);
+  useUncensoredFont();
 
   const [activeTab, setActiveTab] = useState<'tickets' | 'data' | 'event' | 'referrals'>('tickets');
 
@@ -1298,45 +1301,62 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
               )}
             </div>
 
-            {/* Blog propio de la ciudad */}
+            {/* Blog propio de la ciudad — estética Uncensored (Bebas Neue + glitch) */}
             {cityBlogPosts.length > 0 && (
               <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-800 shadow-[0_0_30px_rgba(0,0,0,0.8)]">
+                <UncensoredStyles />
                 <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
                   <div>
                     <span className="text-[10px] font-marcellus text-slate-400 uppercase tracking-widest block">
                       // CRÓNICAS DE {eventConfig.city.toUpperCase()}
                     </span>
-                    <h3 className="font-marcellus text-xl font-bold text-slate-100">
+                    <h3 className="uncensored-headline text-2xl text-slate-100">
                       Blog
                     </h3>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {cityBlogPosts.map(post => (
-                    <button
-                      key={post.id}
-                      onClick={() => {
-                        sound.playClick();
-                        setOpenBlogPost(post);
-                      }}
-                      className="text-left p-4 rounded-xl border border-slate-800 bg-red-950/20 hover:border-slate-600 transition-all"
-                    >
-                      {post.imageUrl && (
-                        <img
-                          src={post.imageUrl}
-                          alt={post.title}
-                          className="w-full h-32 object-cover rounded-lg mb-3"
-                        />
-                      )}
-                      <h4 className="font-marcellus text-sm font-bold text-slate-100 mb-1">
-                        {post.title}
-                      </h4>
-                      <p className="text-xs text-slate-400 leading-relaxed">
-                        {post.excerpt}
-                      </p>
-                    </button>
-                  ))}
+                  {cityBlogPosts.map(post => {
+                    const cover = post.coverImageUrl || post.imageUrl;
+                    return (
+                      <button
+                        key={post.id}
+                        onClick={() => {
+                          sound.playClick();
+                          setOpenBlogPost(post);
+                        }}
+                        className="relative text-left h-44 rounded-xl border border-slate-800 hover:border-[#DC3A16]/60 transition-all overflow-hidden group"
+                      >
+                        {cover ? (
+                          <img
+                            src={cover}
+                            alt={post.title}
+                            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div className="absolute inset-0 bg-red-950/20" />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/10" />
+                        <div className="absolute inset-x-0 bottom-0 p-4">
+                          {post.subtitle && (
+                            <span className="uncensored-headline text-[10px] tracking-[0.25em] text-[#DC3A16] block mb-0.5">
+                              {post.subtitle}
+                            </span>
+                          )}
+                          <h4
+                            className="uncensored-headline uncensored-glitch text-xl leading-none text-slate-100 block"
+                            data-text={post.title}
+                          >
+                            {post.title}
+                          </h4>
+                          <p className="text-xs text-slate-400 leading-relaxed mt-1.5 line-clamp-2">
+                            {post.excerpt}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
