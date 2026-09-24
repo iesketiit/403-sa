@@ -27,16 +27,19 @@ import {
   Wallet,
   Copy,
   Download,
-  Coins
+  Coins,
+  Music
 } from 'lucide-react';
 import { Countdown } from '../components/Countdown';
 import { TicketGatewayModal } from '../components/TicketGatewayModal';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { PalcoTicketsModal } from '../components/PalcoTicketsModal';
+import { CityBlogPostModal } from '../components/CityBlogPostModal';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
-import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount } from '../types';
-import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser } from '../utils/api';
+import { buildGoogleMapsUrl, buildAppleMapsUrl } from '../utils/maps';
+import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CityBlogPost } from '../types';
+import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts } from '../utils/api';
 import { formatMoney } from '../utils/money';
 import { sound } from '../utils/soundEngine';
 
@@ -98,6 +101,13 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
 
   useEffect(() => {
     getBankAccounts(eventConfig.id).then(setBankAccounts);
+  }, [eventConfig.id]);
+
+  // Blog propio de esta ciudad — posts administrados desde King.
+  const [cityBlogPosts, setCityBlogPosts] = useState<CityBlogPost[]>([]);
+  const [openBlogPost, setOpenBlogPost] = useState<CityBlogPost | null>(null);
+  useEffect(() => {
+    getCityBlogPosts(eventConfig.id).then(setCityBlogPosts);
   }, [eventConfig.id]);
 
   const [activeTab, setActiveTab] = useState<'tickets' | 'data' | 'event' | 'referrals'>('tickets');
@@ -1135,6 +1145,30 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                     <p className="text-xs text-slate-200 font-mono-code">
                       📡 Coordenadas GPS: {eventConfig.secretCoordinates}
                     </p>
+                    {eventConfig.secretLat != null && eventConfig.secretLng != null && (
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <a
+                          href={buildGoogleMapsUrl(eventConfig.secretLat, eventConfig.secretLng)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => sound.playClick()}
+                          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-black/60 border border-slate-700 hover:border-slate-400 text-[11px] font-marcellus font-bold text-slate-200 uppercase tracking-wide transition-all"
+                        >
+                          <MapPin className="w-3.5 h-3.5 text-red-400" />
+                          Abrir en Google Maps
+                        </a>
+                        <a
+                          href={buildAppleMapsUrl(eventConfig.secretLat, eventConfig.secretLng, eventConfig.secretVenueName)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => sound.playClick()}
+                          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-black/60 border border-slate-700 hover:border-slate-400 text-[11px] font-marcellus font-bold text-slate-200 uppercase tracking-wide transition-all"
+                        >
+                          <MapPin className="w-3.5 h-3.5 text-red-400" />
+                          Abrir en Apple Maps
+                        </a>
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-2 text-xs text-slate-300">
@@ -1223,6 +1257,89 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* Line Up del evento — si está vacío, animación "Próximamente" en bucle */}
+            <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-800 shadow-[0_0_30px_rgba(0,0,0,0.8)]">
+              <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
+                <div>
+                  <span className="text-[10px] font-marcellus text-slate-400 uppercase tracking-widest block">
+                    // SONIDO DE LA NOCHE
+                  </span>
+                  <h3 className="font-marcellus text-xl font-bold text-slate-100">
+                    LINE UP
+                  </h3>
+                </div>
+                <Music className="w-5 h-5 text-slate-400" />
+              </div>
+
+              {eventConfig.lineup.length > 0 ? (
+                <div className="space-y-2.5">
+                  {eventConfig.lineup.map((slot, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between p-3.5 rounded-xl border border-slate-800 bg-red-950/20"
+                    >
+                      <span className="font-marcellus text-sm font-bold text-slate-100">{slot.artist}</span>
+                      <span className="font-mono-code text-xs text-red-400">{slot.time}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-8 gap-3">
+                  <div className="flex gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-bounce [animation-delay:-0.3s]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-bounce [animation-delay:-0.15s]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-bounce" />
+                  </div>
+                  <p className="font-mono-code text-xs text-slate-400 uppercase tracking-widest">
+                    Line up clasificado — próximamente
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Blog propio de la ciudad */}
+            {cityBlogPosts.length > 0 && (
+              <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-800 shadow-[0_0_30px_rgba(0,0,0,0.8)]">
+                <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
+                  <div>
+                    <span className="text-[10px] font-marcellus text-slate-400 uppercase tracking-widest block">
+                      // CRÓNICAS DE {eventConfig.city.toUpperCase()}
+                    </span>
+                    <h3 className="font-marcellus text-xl font-bold text-slate-100">
+                      Blog
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {cityBlogPosts.map(post => (
+                    <button
+                      key={post.id}
+                      onClick={() => {
+                        sound.playClick();
+                        setOpenBlogPost(post);
+                      }}
+                      className="text-left p-4 rounded-xl border border-slate-800 bg-red-950/20 hover:border-slate-600 transition-all"
+                    >
+                      {post.imageUrl && (
+                        <img
+                          src={post.imageUrl}
+                          alt={post.title}
+                          className="w-full h-32 object-cover rounded-lg mb-3"
+                        />
+                      )}
+                      <h4 className="font-marcellus text-sm font-bold text-slate-100 mb-1">
+                        {post.title}
+                      </h4>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        {post.excerpt}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </motion.div>
         )}
 
@@ -1409,6 +1526,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
           handleOpenPassModal(ticket);
         }}
       />
+
+      <CityBlogPostModal post={openBlogPost} onClose={() => setOpenBlogPost(null)} />
     </div>
   );
 };

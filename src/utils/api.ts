@@ -8,6 +8,7 @@ import {
   PromoterCourtesy,
   PublicEventSummary,
   BankAccount,
+  CityBlogPost,
 } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -766,9 +767,11 @@ const mapEvent = (data: any): EventConfig => ({
   secretVenueName: data.secret_venue_name ?? '',
   secretAddress: data.secret_address ?? '',
   secretCoordinates: data.secret_coordinates ?? '',
+  secretLat: data.secret_lat != null ? Number(data.secret_lat) : undefined,
+  secretLng: data.secret_lng != null ? Number(data.secret_lng) : undefined,
   secretHints: data.secret_hints ?? [],
-  whatToFindRevealed: data.what_to_find_revealed,
   whatToFindItems: data.what_to_find_items ?? [],
+  lineup: data.lineup ?? [],
   ticketTiers: (data.ticket_tiers ?? []).map((t: any) => ({
     id: t.id,
     name: t.name,
@@ -831,4 +834,47 @@ export const getEventConfig = async (slug: string): Promise<EventConfig | null> 
 
   if (error || !data) return null;
   return mapEvent(data);
+};
+
+// ---------------------------------------------------------------------------
+// "Uncensored [Ciudad]" — posts tipo blog por evento, administrados desde
+// King. Solo se leen los publicados (RLS ya lo filtra, esto es defensivo).
+// ---------------------------------------------------------------------------
+
+const mapCityBlogPost = (row: any): CityBlogPost => ({
+  id: row.id,
+  eventId: row.event_id,
+  slug: row.slug,
+  title: row.title,
+  excerpt: row.excerpt ?? '',
+  imageUrl: row.image_url ?? undefined,
+  content: Array.isArray(row.content) ? row.content : [],
+  displayOrder: row.display_order ?? 0,
+  published: row.published ?? true,
+  createdAt: row.created_at,
+});
+
+export const getCityBlogPosts = async (eventId: string): Promise<CityBlogPost[]> => {
+  const { data, error } = await supabase
+    .from('city_blog_posts')
+    .select('*')
+    .eq('event_id', eventId)
+    .eq('published', true)
+    .order('display_order', { ascending: true });
+
+  if (error || !data) return [];
+  return data.map(mapCityBlogPost);
+};
+
+export const getCityBlogPost = async (eventId: string, slug: string): Promise<CityBlogPost | null> => {
+  const { data, error } = await supabase
+    .from('city_blog_posts')
+    .select('*')
+    .eq('event_id', eventId)
+    .eq('slug', slug)
+    .eq('published', true)
+    .single();
+
+  if (error || !data) return null;
+  return mapCityBlogPost(data);
 };

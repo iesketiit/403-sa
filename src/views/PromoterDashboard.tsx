@@ -41,6 +41,7 @@ import {
 } from '../utils/api';
 import { sound } from '../utils/soundEngine';
 import { computeCourtesyTierCaps } from '../utils/courtesyTiers';
+import { buildGoogleMapsUrl, buildAppleMapsUrl } from '../utils/maps';
 import { formatMoney } from '../utils/money';
 
 interface PromoterDashboardProps {
@@ -1097,6 +1098,26 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
                   <p className="text-xs text-slate-300 font-mono-code">
                     📡 Coordenadas GPS: {eventConfig.secretCoordinates}
                   </p>
+                  {eventConfig.secretLat != null && eventConfig.secretLng != null && (
+                    <div className="flex flex-wrap gap-2">
+                      <a
+                        href={buildGoogleMapsUrl(eventConfig.secretLat, eventConfig.secretLng)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-black/60 border border-slate-700 hover:border-slate-400 text-[11px] font-marcellus font-bold text-slate-200 uppercase tracking-wide transition-all"
+                      >
+                        Abrir en Google Maps
+                      </a>
+                      <a
+                        href={buildAppleMapsUrl(eventConfig.secretLat, eventConfig.secretLng, eventConfig.secretVenueName)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-black/60 border border-slate-700 hover:border-slate-400 text-[11px] font-marcellus font-bold text-slate-200 uppercase tracking-wide transition-all"
+                      >
+                        Abrir en Apple Maps
+                      </a>
+                    </div>
+                  )}
                   {eventConfig.secretHints.length > 0 && (
                     <div className="space-y-1.5 pt-1">
                       <span className="font-mono-code font-bold text-slate-400 uppercase text-[11px]">

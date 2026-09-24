@@ -225,18 +225,41 @@ export interface EventConfig {
   secretVenueName: string;
   secretAddress: string;
   secretCoordinates: string;
+  // Coordenadas reales (lat/lng) para los botones de abrir en Google Maps /
+  // Apple Maps — separadas de secretCoordinates (que es solo texto de
+  // ambientación, no necesariamente coordenadas exactas).
+  secretLat?: number;
+  secretLng?: number;
   secretHints: string[];
-  whatToFindRevealed: boolean;
   whatToFindItems: {
     title: string;
     description: string;
     iconName: string;
     locked: boolean;
   }[];
+  // Line Up del evento — vacío = el sitio muestra una animación de
+  // "Próximamente" en bucle en vez de la lista.
+  lineup: { artist: string; time: string }[];
   ticketTiers: TicketTier[];
   // Aviso manual tipo "50% AGOTADO" (lo escribe el equipo en King, no se
   // calcula solo) — undefined/null = no se muestra ningún aviso.
   soldOutPercent?: number;
+}
+
+// "Uncensored [Ciudad]" — posts tipo blog, propios de cada evento/ciudad,
+// administrados desde King (a diferencia del blog general de la marca, que
+// es fijo en el código).
+export interface CityBlogPost {
+  id: string;
+  eventId: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  imageUrl?: string;
+  content: string[];
+  displayOrder: number;
+  published: boolean;
+  createdAt: string;
 }
 
 // Ficha ligera para la home multi-evento (botones por ciudad)
