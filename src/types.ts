@@ -133,6 +133,14 @@ export interface PurchasedTicket {
   status: 'pending_verification' | 'valid' | 'used' | 'rejected';
   transferBank?: 'pichincha' | 'otro';
   bankAccountId?: string;
+  // Palco (entrada tipo grupo): filas que comparten groupBatchId pertenecen
+  // a la misma compra — cada una es la entrada individual (con su propio
+  // QR) de una persona del grupo. groupHolderName es el nombre de ESA
+  // persona (el titular usa su propio buyerName). isGroupPrimary marca la
+  // fila que lleva el precio total (las demás quedan en $0).
+  groupBatchId?: string;
+  groupHolderName?: string;
+  isGroupPrimary?: boolean;
 }
 
 export interface BankAccount {

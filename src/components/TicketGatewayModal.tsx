@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount } from '../types';
-import { savePurchasedTicket, getTierSoldQuantity, getBankAccounts, validateAccessCode } from '../utils/api';
+import { savePurchasedTicket, savePalcoPurchase, getTierSoldQuantity, getBankAccounts, validateAccessCode } from '../utils/api';
 import { sound } from '../utils/soundEngine';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { formatMoney, formatPhaseDate } from '../utils/money';
@@ -43,6 +43,11 @@ interface TicketGatewayModalProps {
   onClose: () => void;
   currentUser: UserAccount;
   onTicketPurchased: (ticket: PurchasedTicket) => void;
+  /** Se dispara ADEMÁS de onTicketPurchased cuando la compra es un Palco
+   * (varias filas/QRs de una sola vez) — trae las filas completas, incluida
+   * la del titular. Opcional: si no se pasa, esas filas aparecerán solas
+   * la próxima vez que se recargue la lista de entradas. */
+  onGroupPurchased?: (tickets: PurchasedTicket[]) => void;
   initialQuantity?: number;
   initialTier?: string;
   ticketTiers?: EventConfig['ticketTiers'];
@@ -65,6 +70,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   onClose,
   currentUser,
   onTicketPurchased,
+  onGroupPurchased,
   initialQuantity = 1,
   initialTier,
   ticketTiers = DEFAULT_TIERS,
@@ -93,6 +99,33 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   // la del acompañante).
   const requiresCompanionData = forceCompanionMode || quantity === 2;
 
+  // Palco: se detecta por el tier seleccionado. En modo Palco no aplica la
+  // selección de cantidad (1 o 2) ni el formulario de un solo acompañante —
+  // el "grupo" completo se arma abajo con un nombre por persona.
+  const activeTiersForPalco = ticketTiers.length > 0 ? ticketTiers : DEFAULT_TIERS;
+  const selectedTierForPalco = activeTiersForPalco.find(t => t.id === tier) ?? activeTiersForPalco[0];
+  const isPalco = !forceCompanionMode && !!selectedTierForPalco?.isGroupTier;
+  const groupSize = isPalco && selectedTierForPalco.groupSize && selectedTierForPalco.groupSize > 0
+    ? selectedTierForPalco.groupSize
+    : 1;
+
+  // Al cambiar a un tier de Palco (o cambiar su tamaño), se ajusta la
+  // cantidad de campos de nombre a llenar (groupSize - 1 acompañantes).
+  useEffect(() => {
+    if (!isPalco) {
+      if (palcoNames.length) setPalcoNames([]);
+      return;
+    }
+    const needed = Math.max(0, groupSize - 1);
+    setPalcoNames(prev => {
+      if (prev.length === needed) return prev;
+      const next = prev.slice(0, needed);
+      while (next.length < needed) next.push('');
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPalco, groupSize]);
+
   React.useEffect(() => {
     if (isOpen) {
       sound.playModalOpen();
@@ -113,6 +146,11 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     instagram: '',
   });
 
+  // Palco: precio fijo por un paquete de varias personas. Solo se pide el
+  // nombre completo de cada acompañante (nada de correo/teléfono/IG) — cada
+  // uno recibe su propia entrada con su propio QR al comprar.
+  const [palcoNames, setPalcoNames] = useState<string[]>([]);
+
   // Cuentas bancarias configuradas para este evento — el comprador elige
   // cuál le facilita más (ya no es una sola cuenta fija para todos).
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
@@ -124,6 +162,10 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   const [completedTicket, setCompletedTicket] = useState<PurchasedTicket | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'transfer' | 'card'>('transfer');
   const [cardPendingTicket, setCardPendingTicket] = useState<PurchasedTicket | null>(null);
+  // Cuando la compra con tarjeta es un Palco, aquí quedan las N filas
+  // (titular + acompañantes) para avisarle al padre una vez que dLocal Go
+  // aprueba el pago.
+  const [cardPendingGroupTickets, setCardPendingGroupTickets] = useState<PurchasedTicket[] | undefined>(undefined);
   // dLocal Go exige el documento del titular de la tarjeta (esto no lo
   // pedía Payphone) — se captura aquí, aparte del perfil del usuario, y
   // solo se usa para esta transacción puntual.
@@ -187,7 +229,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     name: selectedTierData.name,
     price: selectedTierData.price,
   };
-  const subtotal = currentTierInfo.price * quantity;
+  // El precio de un Palco ya es el del paquete completo — no se multiplica
+  // por cantidad de personas.
+  const subtotal = currentTierInfo.price * (isPalco ? 1 : quantity);
   const discountAmount = promoApplied ? subtotal * promoDiscountRate : 0;
   const totalAfterDiscount = subtotal - discountAmount;
   // Saldo 403 aplicado — nunca más de lo que queda por pagar.
@@ -230,7 +274,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     e.preventDefault();
     setErrorMsg('');
 
-    if (requiresCompanionData) {
+    if (requiresCompanionData && !isPalco) {
       if (!companion.fullName || !companion.email || !companion.phone || !companion.instagram) {
         setErrorMsg('Por favor completa todos los datos obligatorios de tu acompañante.');
         sound.playGlitch();
@@ -238,10 +282,21 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       }
     }
 
-    // Aforo máximo por localidad (0 o sin valor = sin límite).
+    if (isPalco) {
+      const missingIdx = palcoNames.findIndex(n => !n.trim() || n.trim().split(/\s+/).length < 2);
+      if (missingIdx !== -1) {
+        setErrorMsg(`Escribe el nombre completo de la persona ${missingIdx + 2} del Palco.`);
+        sound.playGlitch();
+        return;
+      }
+    }
+
+    // Aforo máximo por localidad (0 o sin valor = sin límite). En Palco se
+    // cuenta el grupo completo (groupSize personas), no solo 1 o 2.
+    const seatsRequested = isPalco ? groupSize : quantity;
     if (eventId && selectedTierData.capacity && selectedTierData.capacity > 0) {
       const sold = await getTierSoldQuantity(eventId, tier);
-      if (sold + quantity > selectedTierData.capacity) {
+      if (sold + seatsRequested > selectedTierData.capacity) {
         const remaining = Math.max(0, selectedTierData.capacity - sold);
         setErrorMsg(
           remaining === 0
@@ -265,22 +320,33 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       sound.playClick();
       setIsProcessing(true);
 
-      const { data: newTicket, error } = await savePurchasedTicket({
+      const primaryFields = {
         userId: currentUser.id,
         buyerName: currentUser.fullName,
         buyerEmail: currentUser.email,
         ticketTier: tier,
         tierName: currentTierInfo.name,
-        quantity,
+        quantity: isPalco ? 1 : quantity,
         unitPrice: currentTierInfo.price,
         discountApplied: discountAmount,
         totalPrice: totalAfterDiscount,
         currency,
         ...codeUsedFields,
         qrPayload: 'PENDING_SERVER_QR',
-        companion: requiresCompanionData ? companion : undefined,
-        status: 'valid',
-      }, eventId);
+        companion: requiresCompanionData && !isPalco ? companion : undefined,
+        status: 'valid' as const,
+      };
+
+      const { newTicket, groupTickets, error } = isPalco
+        ? await (async () => {
+            const res = await savePalcoPurchase(primaryFields, palcoNames.map(n => n.trim()), eventId);
+            const primary = res.data?.find(t => t.isGroupPrimary) ?? res.data?.[0];
+            return { newTicket: primary, groupTickets: res.data, error: res.error };
+          })()
+        : await (async () => {
+            const res = await savePurchasedTicket(primaryFields, eventId);
+            return { newTicket: res.data, groupTickets: undefined, error: res.error };
+          })();
 
       setIsProcessing(false);
 
@@ -292,6 +358,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
       sound.playSuccess();
       onTicketPurchased(newTicket);
+      if (groupTickets && onGroupPurchased) onGroupPurchased(groupTickets);
       setCompletedTicket(newTicket);
       setCardApproved(true); // reutiliza la pantalla "pago aprobado" — ya está activa
       try {
@@ -314,22 +381,33 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       sound.playClick();
       setIsProcessing(true);
 
-      const { data: pendingTicket, error: pendingError } = await savePurchasedTicket({
+      const cardFields = {
         userId: currentUser.id,
         buyerName: currentUser.fullName,
         buyerEmail: currentUser.email,
         ticketTier: tier,
         tierName: currentTierInfo.name,
-        quantity,
+        quantity: isPalco ? 1 : quantity,
         unitPrice: currentTierInfo.price,
         discountApplied: discountAmount,
         totalPrice: amountDueWithCardFee,
         currency,
         ...codeUsedFields,
         qrPayload: 'PENDING_SERVER_QR',
-        companion: requiresCompanionData ? companion : undefined,
-        status: 'pending_verification',
-      }, eventId);
+        companion: requiresCompanionData && !isPalco ? companion : undefined,
+        status: 'pending_verification' as const,
+      };
+
+      const { pendingTicket, groupTickets, pendingError } = isPalco
+        ? await (async () => {
+            const res = await savePalcoPurchase(cardFields, palcoNames.map(n => n.trim()), eventId);
+            const primary = res.data?.find(t => t.isGroupPrimary) ?? res.data?.[0];
+            return { pendingTicket: primary, groupTickets: res.data, pendingError: res.error };
+          })()
+        : await (async () => {
+            const res = await savePurchasedTicket(cardFields, eventId);
+            return { pendingTicket: res.data, groupTickets: undefined, pendingError: res.error };
+          })();
 
       setIsProcessing(false);
 
@@ -340,6 +418,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       }
 
       setCardPendingTicket(pendingTicket);
+      setCardPendingGroupTickets(groupTickets);
       return;
     }
 
@@ -351,13 +430,13 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     sound.playClick();
     setIsProcessing(true);
 
-    const { data: newTicket, error } = await savePurchasedTicket({
+    const transferFields = {
       userId: currentUser.id,
       buyerName: currentUser.fullName,
       buyerEmail: currentUser.email,
       ticketTier: tier,
       tierName: currentTierInfo.name,
-      quantity,
+      quantity: isPalco ? 1 : quantity,
       unitPrice: currentTierInfo.price,
       discountApplied: discountAmount,
       totalPrice: amountDue,
@@ -367,10 +446,21 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       // Supabase con un token aleatorio) — esto es solo un valor temporal
       // que la base de datos reemplaza antes de guardar.
       qrPayload: 'PENDING_SERVER_QR',
-      companion: requiresCompanionData ? companion : undefined,
-      status: 'pending_verification',
+      companion: requiresCompanionData && !isPalco ? companion : undefined,
+      status: 'pending_verification' as const,
       bankAccountId: selectedBankAccountId || undefined,
-    }, eventId);
+    };
+
+    const { newTicket, groupTickets, error } = isPalco
+      ? await (async () => {
+          const res = await savePalcoPurchase(transferFields, palcoNames.map(n => n.trim()), eventId);
+          const primary = res.data?.find(t => t.isGroupPrimary) ?? res.data?.[0];
+          return { newTicket: primary, groupTickets: res.data, error: res.error };
+        })()
+      : await (async () => {
+          const res = await savePurchasedTicket(transferFields, eventId);
+          return { newTicket: res.data, groupTickets: undefined, error: res.error };
+        })();
 
     setIsProcessing(false);
 
@@ -382,6 +472,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
     sound.playSuccess();
     onTicketPurchased(newTicket);
+    if (groupTickets && onGroupPurchased) onGroupPurchased(groupTickets);
     setCompletedTicket(newTicket);
 
     // Trigger celebration platinum-red confetti
@@ -525,14 +616,20 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           ))}
                         </ul>
                       )}
+                      {isPalco && (
+                        <p className="mt-2 pt-2 border-t border-slate-800/60 text-[11px] text-amber-300/90 font-mono-code">
+                          Palco para {groupSize} personas — precio fijo por el paquete completo. Cada quien recibe su propia entrada y su propio QR.
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
 
                 {/* Step 2: Quantity (Max 2 rule strictly enforced) — oculto
-                   en modo acompañante, porque esa entrada extra ya es fija:
-                   1 sola, para la persona que va a nombrar abajo. */}
-                {!forceCompanionMode && (
+                   en modo acompañante (esa entrada extra ya es fija: 1 sola)
+                   y en modo Palco (el tamaño del grupo lo define la
+                   localidad, no se elige aquí). */}
+                {!forceCompanionMode && !isPalco && (
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <label className="text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase">
@@ -585,9 +682,49 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </div>
                 )}
 
+                {/* Step 2.5 (Palco): un campo de nombre completo por cada
+                   acompañante — nada de correo/teléfono/IG, solo el nombre
+                   con el que se identifica su entrada individual. */}
+                {isPalco && groupSize > 1 && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="p-4 rounded-xl bg-red-950/30 border border-slate-800 space-y-3"
+                  >
+                    <div className="flex items-center gap-2 text-xs font-marcellus font-bold text-slate-200 pb-1 border-b border-slate-800">
+                      <UserCheck className="w-4 h-4 text-red-400" />
+                      Personas del Palco ({groupSize})
+                    </div>
+                    <p className="text-[11px] text-slate-400 -mt-1">
+                      Tú (<strong className="text-slate-200">{currentUser.fullName}</strong>) ya cuentas como la persona 1. Escribe el nombre completo de las {groupSize - 1} personas restantes.
+                    </p>
+                    <div className="space-y-2.5">
+                      {palcoNames.map((name, idx) => (
+                        <div key={idx}>
+                          <label className="block text-[11px] font-mono-code text-slate-400 mb-1">
+                            Persona {idx + 2} — Nombre completo *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={name}
+                            onChange={e => {
+                              const next = [...palcoNames];
+                              next[idx] = e.target.value;
+                              setPalcoNames(next);
+                            }}
+                            placeholder="Ej. Mateo Andrés Gómez Reyes"
+                            className="w-full px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+
                 {/* Step 2.5: Companion Details — siempre visible en modo
                    acompañante; si no, solo cuando eligieron quantity=2. */}
-                {requiresCompanionData && (
+                {requiresCompanionData && !isPalco && (
                   <motion.div
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
@@ -871,6 +1008,11 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                                 const approvedTicket = { ...cardPendingTicket, status: 'valid' as const };
                                 setCardApproved(true);
                                 onTicketPurchased(approvedTicket);
+                                if (cardPendingGroupTickets && onGroupPurchased) {
+                                  onGroupPurchased(
+                                    cardPendingGroupTickets.map(t => ({ ...t, status: 'valid' as const }))
+                                  );
+                                }
                                 setCompletedTicket(approvedTicket);
                                 try {
                                   confetti({
@@ -1049,7 +1191,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       </span>
                     )}
                     <span className="text-[10px] text-slate-400 font-mono-code">
-                      {quantity} {quantity === 1 ? 'Entrada' : 'Entradas'} · Cifrado SSL Seguro
+                      {isPalco ? `Palco · ${groupSize} personas` : `${quantity} ${quantity === 1 ? 'Entrada' : 'Entradas'}`} · Cifrado SSL Seguro
                     </span>
                   </div>
 
@@ -1221,8 +1363,18 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400 font-mono-code">CANTIDAD:</span>
-                    <span className="font-mono-code font-bold text-slate-200">{completedTicket.quantity} {completedTicket.quantity === 1 ? 'Entrada' : 'Entradas (Tú + Acompañante)'}</span>
+                    <span className="font-mono-code font-bold text-slate-200">
+                      {completedTicket.groupBatchId
+                        ? `Palco · ${groupSize} personas`
+                        : `${completedTicket.quantity} ${completedTicket.quantity === 1 ? 'Entrada' : 'Entradas (Tú + Acompañante)'}`}
+                    </span>
                   </div>
+                  {completedTicket.groupBatchId && palcoNames.length > 0 && (
+                    <div className="text-[11px] text-slate-300 bg-red-950/40 p-2 rounded border border-red-900/40">
+                      <span className="text-slate-400 block mb-1">Personas del Palco:</span>
+                      <span className="font-bold">{[currentUser.fullName, ...palcoNames].join(' · ')}</span>
+                    </div>
+                  )}
                   {completedTicket.companion && (
                     <div className="flex justify-between text-[11px] text-slate-300 bg-red-950/40 p-2 rounded border border-red-900/40">
                       <span className="text-slate-400">Acompañante:</span>

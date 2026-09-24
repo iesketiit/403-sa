@@ -32,6 +32,7 @@ import {
 import { Countdown } from '../components/Countdown';
 import { TicketGatewayModal } from '../components/TicketGatewayModal';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
+import { PalcoTicketsModal } from '../components/PalcoTicketsModal';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount } from '../types';
@@ -205,16 +206,31 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   const [userTickets, setUserTickets] = useState<PurchasedTicket[]>([]);
   const [selectedPassForModal, setSelectedPassForModal] = useState<PassData | null>(null);
   const [isPassModalOpen, setIsPassModalOpen] = useState(false);
+  // Palco: al tocar "Ver mis entradas de Palco" se abre esta pantalla con
+  // las filas (una por persona) de ese grupo.
+  const [palcoModalTickets, setPalcoModalTickets] = useState<PurchasedTicket[] | null>(null);
 
   useEffect(() => {
     getPurchasedTickets(currentUser.id).then(setUserTickets);
   }, [currentUser.id]);
 
+  // Se llama además de handleTicketPurchased cuando la compra es un Palco
+  // (varias filas de una sola vez) — y de nuevo cuando dLocal Go aprueba el
+  // pago, para reflejar el nuevo estado sin recargar la página.
+  const handleGroupPurchased = (tickets: PurchasedTicket[]) => {
+    setUserTickets(prev => {
+      const ids = new Set(tickets.map(t => t.id));
+      return [...tickets, ...prev.filter(t => !ids.has(t.id))];
+    });
+  };
+
   const handleOpenPassModal = (ticket: PurchasedTicket) => {
     sound.playClick();
     setSelectedPassForModal({
       id: ticket.id,
-      holderName: ticket.buyerName,
+      // En un Palco, cada fila es la entrada de una persona distinta —
+      // groupHolderName es su nombre; el titular usa su propio buyerName.
+      holderName: ticket.groupHolderName || ticket.buyerName,
       tierName: ticket.tierName,
       code: ticket.qrPayload || `403-${ticket.id}`,
       // La ciudad del PASE es la del evento donde compró esta entrada, no
@@ -337,6 +353,25 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     t => t.status !== 'pending_verification' || !!t.bankAccountId
   );
   const isBuyingCompanionTicket = totalTicketsBought === 1;
+
+  // Palco: varias filas comparten groupBatchId (una por persona). Se
+  // agrupan para mostrar UNA sola tarjeta por Palco en vez de N tarjetas
+  // sueltas — el resto de entradas (normales) se muestran como siempre.
+  const palcoGroups = new Map<string, PurchasedTicket[]>();
+  const singleTickets: PurchasedTicket[] = [];
+  for (const t of visibleTickets) {
+    if (t.groupBatchId) {
+      const list = palcoGroups.get(t.groupBatchId) ?? [];
+      list.push(t);
+      palcoGroups.set(t.groupBatchId, list);
+    } else {
+      singleTickets.push(t);
+    }
+  }
+  const palcoCards = Array.from(palcoGroups.values()).map(list => {
+    const primary = list.find(t => t.isGroupPrimary) ?? list[0];
+    return { primary, tickets: list };
+  });
 
   const isUncensored = eventConfig.slug === 'uncensored';
 
@@ -570,10 +605,10 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             <div>
               <h3 className="font-marcellus text-lg font-bold text-slate-200 mb-4 flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-red-400" />
-                Tus Pases Emitidos ({visibleTickets.length})
+                Tus Pases Emitidos ({palcoCards.length + singleTickets.length})
               </h3>
 
-              {visibleTickets.length === 0 ? (
+              {palcoCards.length === 0 && singleTickets.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-black/40 border border-slate-800 text-center">
                   <Ticket className="w-12 h-12 text-slate-600 mx-auto mb-3" />
                   <h4 className="font-marcellus text-base font-bold text-slate-300">Aún no has adquirido tu entrada</h4>
@@ -592,7 +627,65 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {visibleTickets.map(ticket => (
+                  {palcoCards.map(({ primary, tickets }) => (
+                    <div
+                      key={primary.groupBatchId}
+                      className="lift-card p-5 rounded-2xl bg-gradient-to-b from-[#1a0a06] to-black border border-amber-700/40 shadow-[0_0_25px_rgba(217,119,6,0.12)] relative overflow-hidden flex flex-col"
+                    >
+                      <div className="flex justify-between items-start border-b border-slate-800 pb-3 mb-3">
+                        <div>
+                          <span className="flex items-center gap-1.5 font-marcellus font-bold text-amber-100 text-sm">
+                            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                            {primary.tierName} — Palco
+                          </span>
+                          <span className="text-[10px] font-mono-code text-slate-400">
+                            {tickets.length} {tickets.length === 1 ? 'persona' : 'personas'}
+                          </span>
+                        </div>
+                        {primary.status === 'rejected' ? (
+                          <span className="px-2 py-0.5 rounded bg-red-950 border border-red-700/60 text-red-300 text-[10px] font-mono-code font-bold">
+                            ✕ RECHAZADO
+                          </span>
+                        ) : primary.status === 'pending_verification' ? (
+                          <span className="px-2 py-0.5 rounded bg-amber-950 border border-amber-700/60 text-amber-300 text-[10px] font-mono-code font-bold flex items-center gap-1.5">
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-400" />
+                            </span>
+                            EN VERIFICACIÓN
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-green-950 border border-green-700/60 text-green-300 text-[10px] font-mono-code font-bold">
+                            ✓ ACTIVO Y VÁLIDO
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-xs text-slate-300 mb-1">
+                        Titular: <strong className="text-white">{primary.buyerName}</strong>
+                      </p>
+                      <p className="text-xs text-slate-300 mb-3">
+                        Total del palco: <strong className="text-slate-100">{formatMoney(primary.totalPrice, primary.currency)}</strong>
+                      </p>
+                      <p className="text-[10px] font-mono-code text-slate-500 mb-4">
+                        Comprado el: {new Date(primary.purchaseDate).toLocaleDateString()}
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sound.playClick();
+                          setPalcoModalTickets(tickets);
+                        }}
+                        className="mt-auto w-full py-2.5 px-4 rounded-lg bg-amber-950/40 border border-amber-700/50 text-amber-100 font-marcellus text-xs font-bold tracking-wide hover:border-amber-400 transition-all flex items-center justify-center gap-2"
+                      >
+                        <QrCode className="w-4 h-4" />
+                        Ver mis entradas de Palco
+                      </button>
+                    </div>
+                  ))}
+
+                  {singleTickets.map(ticket => (
                     <div
                       key={ticket.id}
                       className="lift-card p-5 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-700 shadow-[0_0_25px_rgba(225,29,72,0.15)] relative overflow-hidden"
@@ -1318,6 +1411,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         onClose={() => setIsGatewayOpen(false)}
         currentUser={currentUser}
         onTicketPurchased={handleTicketPurchased}
+        onGroupPurchased={handleGroupPurchased}
         initialTier={selectedTier}
         initialQuantity={selectedQty}
         ticketTiers={eventConfig.ticketTiers}
@@ -1332,6 +1426,17 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         isOpen={isPassModalOpen}
         onClose={() => setIsPassModalOpen(false)}
         pass={selectedPassForModal}
+      />
+
+      {/* Palco: lista de personas del grupo, cada una abre su propio pase */}
+      <PalcoTicketsModal
+        isOpen={!!palcoModalTickets}
+        onClose={() => setPalcoModalTickets(null)}
+        tickets={palcoModalTickets ?? []}
+        onOpenPass={ticket => {
+          setPalcoModalTickets(null);
+          handleOpenPassModal(ticket);
+        }}
       />
     </div>
   );

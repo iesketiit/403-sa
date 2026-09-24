@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: pending, error: pendingError } = await admin
       .from('purchased_tickets')
-      .select('id, status, dlocalgo_order_id')
+      .select('id, status, dlocalgo_order_id, group_batch_id')
       .eq('id', pendingPurchaseId)
       .single();
 
@@ -99,11 +99,27 @@ Deno.serve(async (req: Request) => {
         .update({ status: 'valid', dlocalgo_payment_id: payment.id ?? pending.id })
         .eq('id', pendingPurchaseId);
       if (updateError) return json({ error: updateError.message }, 500);
+      // Palco: esta fila es la "cabecera" que llevó el cobro — el resto de
+      // personas del grupo (mismo group_batch_id) se activan junto con ella.
+      if (pending.group_batch_id) {
+        await admin
+          .from('purchased_tickets')
+          .update({ status: 'valid' })
+          .eq('group_batch_id', pending.group_batch_id)
+          .neq('id', pendingPurchaseId);
+      }
       return json({ success: true, approved: true, purchaseId: pending.id });
     }
 
     if (rejected) {
       await admin.from('purchased_tickets').update({ status: 'rejected' }).eq('id', pendingPurchaseId);
+      if (pending.group_batch_id) {
+        await admin
+          .from('purchased_tickets')
+          .update({ status: 'rejected' })
+          .eq('group_batch_id', pending.group_batch_id)
+          .neq('id', pendingPurchaseId);
+      }
       return json({ success: false, approved: false, reason: status || 'unknown' });
     }
 

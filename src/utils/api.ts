@@ -90,6 +90,9 @@ const mapTicket = (row: any): PurchasedTicket => ({
   status: row.status,
   transferBank: row.transfer_bank ?? undefined,
   bankAccountId: row.bank_account_id ?? undefined,
+  groupBatchId: row.group_batch_id ?? undefined,
+  groupHolderName: row.group_holder_name ?? undefined,
+  isGroupPrimary: row.is_group_primary ?? undefined,
 });
 
 // ---------------------------------------------------------------------------
@@ -639,6 +642,91 @@ export const savePurchasedTicket = async (
   });
 
   return { data: mappedTicket };
+};
+
+// ---------------------------------------------------------------------------
+// Compra de "Palco" (localidad tipo grupo, precio fijo por paquete) — crea
+// UNA fila por persona (titular + acompañantes), cada una con su propio QR,
+// en vez de una sola fila con quantity > 1. Todas comparten group_batch_id
+// para poder mostrarse juntas y para que King apruebe/rechace el pago de
+// todo el grupo de una sola vez. El precio total queda en la fila del
+// titular (is_group_primary = true); las demás quedan en $0 para no
+// duplicar el ingreso en los reportes de Finanzas.
+// ---------------------------------------------------------------------------
+export const savePalcoPurchase = async (
+  primary: Omit<PurchasedTicket, 'id' | 'purchaseDate'>,
+  companionFullNames: string[],
+  eventId?: string
+): Promise<{ data?: PurchasedTicket[]; error?: string }> => {
+  const groupBatchId = crypto.randomUUID();
+
+  const baseRow = {
+    user_id: primary.userId,
+    buyer_name: primary.buyerName,
+    buyer_email: primary.buyerEmail,
+    ticket_tier: primary.ticketTier,
+    tier_name: primary.tierName,
+    currency: primary.currency,
+    promoter_code_used: primary.promoterCodeUsed ?? null,
+    referral_code_used: primary.referralCodeUsed ?? null,
+    qr_payload: 'PENDING_SERVER_QR',
+    companion: null,
+    status: primary.status,
+    transfer_bank: primary.transferBank ?? null,
+    bank_account_id: primary.bankAccountId ?? null,
+    event_id: eventId ?? null,
+    group_batch_id: groupBatchId,
+  };
+
+  const rows = [
+    {
+      ...baseRow,
+      quantity: 1,
+      unit_price: primary.unitPrice,
+      discount_applied: primary.discountApplied,
+      total_price: primary.totalPrice,
+      saldo_403_applied: primary.saldo403Applied ?? 0,
+      group_holder_name: primary.buyerName,
+      is_group_primary: true,
+    },
+    ...companionFullNames.map(fullName => ({
+      ...baseRow,
+      quantity: 1,
+      unit_price: 0,
+      discount_applied: 0,
+      total_price: 0,
+      saldo_403_applied: 0,
+      group_holder_name: fullName,
+      is_group_primary: false,
+    })),
+  ];
+
+  const { data, error } = await supabase.from('purchased_tickets').insert(rows).select('*');
+
+  if (error || !data) {
+    if (error?.message?.includes('PURCHASE_DEADLINE_PASSED')) {
+      return {
+        error:
+          'Tu plazo de compra ya venció (hasta las 23:59 del día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
+      };
+    }
+    if (error?.message?.includes('INSUFFICIENT_SALDO_403')) {
+      return { error: 'Tu Saldo 403 ya no alcanza para esto — actualiza la página e intenta de nuevo.' };
+    }
+    return { error: error?.message || 'No se pudo registrar la compra del Palco.' };
+  }
+
+  const mappedTickets = data.map(mapTicket);
+  const primaryTicket = mappedTickets.find(t => t.isGroupPrimary) ?? mappedTickets[0];
+
+  notifyAdminWhatsApp('new_purchase', {
+    buyerName: primaryTicket.buyerName,
+    tierName: `${primaryTicket.tierName} (Palco · ${mappedTickets.length} personas)`,
+    quantity: mappedTickets.length,
+    totalFormatted: formatMoney(primaryTicket.totalPrice, primaryTicket.currency),
+  });
+
+  return { data: mappedTickets };
 };
 
 // ---------------------------------------------------------------------------
