@@ -15,6 +15,7 @@
 //           DLOCALGO_API_URL (opcional, default sandbox)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { notifyCardPurchaseApproved } from '../_shared/notifyPurchase.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -94,10 +95,14 @@ Deno.serve(async (req: Request) => {
     const rejected = REJECTED_STATUSES.includes(status);
 
     if (approved) {
-      const { error: updateError } = await admin
+      // neq('status','valid'): solo una de las funciones (esta o
+      // dlocalgo-confirm) hace la transición — y solo esa manda los avisos.
+      const { data: transitioned, error: updateError } = await admin
         .from('purchased_tickets')
         .update({ status: 'valid', dlocalgo_payment_id: payment.id ?? pending.id })
-        .eq('id', pendingPurchaseId);
+        .eq('id', pendingPurchaseId)
+        .neq('status', 'valid')
+        .select('id');
       if (updateError) return json({ error: updateError.message }, 500);
       // Palco: esta fila es la "cabecera" que llevó el cobro — el resto de
       // personas del grupo (mismo group_batch_id) se activan junto con ella.
@@ -107,6 +112,9 @@ Deno.serve(async (req: Request) => {
           .update({ status: 'valid' })
           .eq('group_batch_id', pending.group_batch_id)
           .neq('id', pendingPurchaseId);
+      }
+      if (transitioned && transitioned.length > 0) {
+        await notifyCardPurchaseApproved(admin, pendingPurchaseId);
       }
       return json({ success: true, approved: true, purchaseId: pending.id });
     }

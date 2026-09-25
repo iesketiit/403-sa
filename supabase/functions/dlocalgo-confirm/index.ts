@@ -16,6 +16,7 @@
 //           DLOCALGO_API_URL (opcional, default sandbox)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { notifyCardPurchaseApproved } from '../_shared/notifyPurchase.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -72,7 +73,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: pending, error: pendingError } = await admin
       .from('purchased_tickets')
-      .select('id, status, dlocalgo_checkout_token')
+      .select('id, status, dlocalgo_checkout_token, group_batch_id')
       .eq('id', pendingPurchaseId)
       .single();
 
@@ -140,21 +141,47 @@ Deno.serve(async (req: Request) => {
     const rejected = confirmData.success === false || REJECTED_STATUSES.includes(status);
 
     if (approved) {
-      const { error: updateError } = await admin
+      // Solo pasa a válida si todavía no lo era (neq) — así, si
+      // dlocalgo-verify-status también la aprueba al mismo tiempo, solo UNA
+      // de las dos manda el correo y el WhatsApp (sin avisos duplicados).
+      const { data: transitioned, error: updateError } = await admin
         .from('purchased_tickets')
         .update({
           status: 'valid',
           dlocalgo_payment_id: confirmData.payment_id ?? confirmData.id ?? pending.id,
         })
-        .eq('id', pendingPurchaseId);
+        .eq('id', pendingPurchaseId)
+        .neq('status', 'valid')
+        .select('id');
 
       if (updateError) return json({ error: updateError.message }, 500);
+
+      // Palco: el resto de personas del grupo se activan junto con la
+      // cabecera que llevó el cobro (igual que en dlocalgo-verify-status).
+      if (pending.group_batch_id) {
+        await admin
+          .from('purchased_tickets')
+          .update({ status: 'valid' })
+          .eq('group_batch_id', pending.group_batch_id)
+          .neq('id', pendingPurchaseId);
+      }
+
+      if (transitioned && transitioned.length > 0) {
+        await notifyCardPurchaseApproved(admin, pendingPurchaseId);
+      }
 
       return json({ success: true, approved: true, purchaseId: pending.id });
     }
 
     if (rejected) {
       await admin.from('purchased_tickets').update({ status: 'rejected' }).eq('id', pendingPurchaseId);
+      if (pending.group_batch_id) {
+        await admin
+          .from('purchased_tickets')
+          .update({ status: 'rejected' })
+          .eq('group_batch_id', pending.group_batch_id)
+          .neq('id', pendingPurchaseId);
+      }
       return json({ success: false, approved: false, reason: status || 'unknown' });
     }
 
