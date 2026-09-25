@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Play } from 'lucide-react';
+import { Play, ChevronDown } from 'lucide-react';
 import { ScreenView, EventConfig } from '../types';
 import { sound } from '../utils/soundEngine';
 import { Countdown } from '../components/Countdown';
 import { ScrambleText } from '../components/ScrambleText';
 import { Magnetic } from '../components/Magnetic';
 import { ShatteringMask } from '../components/ShatteringMask';
+import { CityLanding, hasCityLanding } from '../components/cityLanding/CityLanding';
 
 const SHATTER_DURATION = 1.1;
 
@@ -91,6 +92,7 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
     .toUpperCase();
 
   return (
+    <>
     <div className="relative w-full min-h-screen overflow-hidden bg-black flex flex-col">
       {eventConfig.collabBackgroundVideoUrl && (
         <video
@@ -248,6 +250,25 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
           </div>
         </>
       )}
+
+      {/* Aviso de que la página sigue hacia abajo (plantilla de la ciudad) */}
+      {phase === 'revealed' && hasCityLanding(eventConfig) && (
+        <motion.button
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, y: [0, 6, 0] }}
+          transition={{ opacity: { delay: 0.8 }, y: { duration: 2, repeat: Infinity } }}
+          onClick={() => document.getElementById('city-landing')?.scrollIntoView({ behavior: 'smooth' })}
+          className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1 ${fontClass} text-[10px] tracking-[0.35em] uppercase cursor-pointer`}
+          style={{ color: textColor, opacity: 0.6 }}
+        >
+          Descubre más
+          <ChevronDown className="w-4 h-4" />
+        </motion.button>
+      )}
     </div>
+
+    {/* Plantilla de la ciudad (Main Event / Secret Session) debajo del ritual */}
+    {phase === 'revealed' && <CityLanding eventConfig={eventConfig} onNavigate={onNavigate} />}
+    </>
   );
 };

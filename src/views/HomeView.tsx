@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Play, Crown, Flame, ChevronDown } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -13,15 +13,7 @@ import { ScreenView, EventConfig } from '../types';
 import { sound } from '../utils/soundEngine';
 import { categoryDescription, categoryEffectClass } from '../utils/eventCategory';
 
-// Plantillas de la página pública (debajo del ritual) — se eligen solas
-// según la categoría del evento. Carga diferida: solo se descargan cuando
-// alguien rompe la máscara en una ciudad que tiene categoría.
-const MainEventLanding = lazy(() =>
-  import('../components/cityLanding/MainEventLanding').then(m => ({ default: m.MainEventLanding }))
-);
-const SecretSessionLanding = lazy(() =>
-  import('../components/cityLanding/SecretSessionLanding').then(m => ({ default: m.SecretSessionLanding }))
-);
+import { CityLanding, hasCityLanding } from '../components/cityLanding/CityLanding';
 
 interface HomeViewProps {
   eventConfig: EventConfig;
@@ -141,7 +133,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
     return <HomeViewCollab eventConfig={eventConfig} onNavigate={onNavigate} />;
   }
 
-  const hasLanding = eventConfig.category === 'main_event' || eventConfig.category === 'secret_sessions';
+  const hasLanding = hasCityLanding(eventConfig);
 
   return (
     <>
@@ -394,17 +386,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
     </div>
 
     {/* Plantilla de la ciudad — aparece al romper la máscara, debajo del ritual */}
-    {hasLanding && phase === 'revealed' && (
-      <div id="city-landing" className="relative z-10">
-        <Suspense fallback={null}>
-          {eventConfig.category === 'main_event' ? (
-            <MainEventLanding eventConfig={eventConfig} onNavigate={onNavigate} />
-          ) : (
-            <SecretSessionLanding eventConfig={eventConfig} onNavigate={onNavigate} />
-          )}
-        </Suspense>
-      </div>
-    )}
+    {hasLanding && phase === 'revealed' && <CityLanding eventConfig={eventConfig} onNavigate={onNavigate} />}
     </>
   );
 };

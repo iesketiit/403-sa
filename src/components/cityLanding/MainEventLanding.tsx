@@ -27,10 +27,13 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
   const reduce = useReducedMotion();
   const videoRef = useRef<HTMLVideoElement>(null);
   const d = getCityLandingData(eventConfig);
+  // Video propio de la plantilla; si no hay, reusa el video de fondo de la
+  // home (ej. el telón de Ibarra) para que la página se sienta continua.
+  const videoUrl = eventConfig.landingVideoUrl || eventConfig.collabBackgroundVideoUrl;
 
   useEffect(() => {
     videoRef.current?.play().catch(() => {});
-  }, [eventConfig.landingVideoUrl]);
+  }, [videoUrl]);
 
   const goRequest = () => {
     sound.playPortalTransition();
@@ -86,10 +89,10 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
           plantilla (sticky + margen negativo) — no se estira ni se deforma
           aunque la página sea larga. */}
       <div className="sticky top-0 h-screen w-full -mb-[100vh] overflow-hidden pointer-events-none">
-        {eventConfig.landingVideoUrl ? (
+        {videoUrl ? (
           <video
             ref={videoRef}
-            src={eventConfig.landingVideoUrl}
+            src={videoUrl}
             autoPlay
             loop
             muted
