@@ -844,6 +844,15 @@ export const getEventConfig = async (slug: string): Promise<EventConfig | null> 
 // King. Solo se leen los publicados (RLS ya lo filtra, esto es defensivo).
 // ---------------------------------------------------------------------------
 
+// Plazo personal de compra del invitado logueado (para su cuenta regresiva).
+// null = sin plazo (o con excepción autorizada) o si la función aún no
+// existe en la base — el panel simplemente no muestra la cuenta regresiva.
+export const getMyPurchaseDeadline = async (eventId: string): Promise<string | null> => {
+  const { data, error } = await supabase.rpc('get_my_purchase_deadline', { p_event_id: eventId });
+  if (error || !data) return null;
+  return data as string;
+};
+
 const mapCityBlogPost = (row: any): CityBlogPost => ({
   id: row.id,
   eventId: row.event_id,

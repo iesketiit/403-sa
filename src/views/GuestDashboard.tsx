@@ -35,6 +35,7 @@ import { TicketGatewayModal } from '../components/TicketGatewayModal';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { PalcoTicketsModal } from '../components/PalcoTicketsModal';
 import { CityBlogPostModal } from '../components/CityBlogPostModal';
+import { PurchaseUrgencyBanner } from '../components/PurchaseUrgencyBanner';
 import { UncensoredStyles, useUncensoredFont } from '../utils/uncensoredEffects';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
@@ -414,7 +415,11 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         <div>
           <div className="flex items-center gap-2 text-xs font-marcellus text-red-400 mb-1">
             <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-            <span>ACCESO AUTORIZADO // INVITADO EXCLUSIVO</span>
+            <span>
+              {totalTicketsBought === 0
+                ? 'ACCESO APROBADO // ENTRADA PENDIENTE'
+                : 'ACCESO AUTORIZADO // INVITADO EXCLUSIVO'}
+            </span>
           </div>
           <h1 className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100">
             Bienvenido, {currentUser.fullName}
@@ -445,6 +450,17 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
           </div>
         </div>
       </motion.div>
+
+      {/* Aprobado sin entrada: aviso de urgencia con su plazo real y precio */}
+      {totalTicketsBought === 0 && (
+        <PurchaseUrgencyBanner
+          eventConfig={eventConfig}
+          onBuy={() => {
+            setActiveTab('tickets');
+            setIsGatewayOpen(true);
+          }}
+        />
+      )}
 
       {/* 4 Main Apartados Navigation Tabs with Gold Edge */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-8">
