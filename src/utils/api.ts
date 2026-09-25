@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient';
 import { formatMoney } from './money';
+import { stripSpaces } from './sanitize';
 import {
   UserAccount,
   AccessRequest,
@@ -120,7 +121,10 @@ export const signIn = async (
   password: string,
   eventId?: string
 ): Promise<{ user?: UserAccount; error?: string }> => {
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: stripSpaces(email).toLowerCase(),
+    password: stripSpaces(password),
+  });
   if (error || !data.user) {
     return { error: 'Credenciales no autorizadas en el sistema 403. Verifica tus datos o solicita acceso.' };
   }
@@ -160,7 +164,7 @@ export const signOutUser = async (): Promise<void> => {
 export const sendPasswordResetEmail = async (
   email: string
 ): Promise<{ success: boolean; error?: string }> => {
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+  const { error } = await supabase.auth.resetPasswordForEmail(stripSpaces(email).toLowerCase(), {
     redirectTo: `${window.location.origin}/reset-password`,
   });
   // Por seguridad, Supabase no distingue "no existe" de "ya se mandó" en su
@@ -175,6 +179,9 @@ export const sendPasswordResetEmail = async (
 export const changePassword = async (
   newPassword: string
 ): Promise<{ success: boolean; error?: string }> => {
+  if (/\s/.test(newPassword)) {
+    return { success: false, error: 'La contraseña no puede tener espacios.' };
+  }
   if (newPassword.length < 8) {
     return { success: false, error: 'La nueva contraseña debe tener al menos 8 caracteres.' };
   }

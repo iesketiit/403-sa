@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { stripSpaces } from '../utils/sanitize';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -135,7 +136,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
                 required
                 autoComplete="username"
                 value={email}
-                onChange={e => setEmail(e.target.value)}
+                onChange={e => setEmail(stripSpaces(e.target.value))}
                 onKeyDown={() => sound.playKeyType()}
                 placeholder="tu-correo@ejemplo.com"
                 className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"
@@ -154,7 +155,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
                   required
                   autoComplete="current-password"
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  onChange={e => setPassword(stripSpaces(e.target.value))}
                   onKeyDown={() => sound.playKeyType()}
                   placeholder="••••••••••••"
                   className="w-full px-4 py-3 pr-11 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"

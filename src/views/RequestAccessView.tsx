@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { stripSpaces } from '../utils/sanitize';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ArrowLeft, 
@@ -551,7 +552,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                   required
                   autoComplete="off"
                   value={formData.email}
-                  onChange={e => setFormData({ ...formData, email: e.target.value })}
+                  onChange={e => setFormData({ ...formData, email: stripSpaces(e.target.value) })}
                   onKeyDown={() => sound.playKeyType()}
                   placeholder="correo@ejemplo.com"
                   className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"
@@ -641,7 +642,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                     autoComplete="off"
                     value={formData.accessCode}
                     onChange={e => {
-                      setFormData({ ...formData, accessCode: e.target.value });
+                      setFormData({ ...formData, accessCode: stripSpaces(e.target.value) });
                       setAccessCodeStatus('idle');
                       setAccessCodeType(null);
                     }}

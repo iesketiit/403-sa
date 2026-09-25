@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { stripSpaces } from '../utils/sanitize';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Ticket, 
@@ -1002,7 +1003,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                       <input
                         type="password"
                         value={newPassword}
-                        onChange={e => setNewPassword(e.target.value)}
+                        onChange={e => setNewPassword(stripSpaces(e.target.value))}
                         placeholder="Mínimo 8 caracteres"
                         className="w-full px-3.5 py-2.5 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
                       />
@@ -1012,7 +1013,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                       <input
                         type="password"
                         value={confirmPassword}
-                        onChange={e => setConfirmPassword(e.target.value)}
+                        onChange={e => setConfirmPassword(stripSpaces(e.target.value))}
                         placeholder="Repite la contraseña"
                         className="w-full px-3.5 py-2.5 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-lg text-xs text-slate-100 outline-none"
                       />
