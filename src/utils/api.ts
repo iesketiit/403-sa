@@ -596,7 +596,23 @@ export const getBankAccounts = async (eventId: string): Promise<BankAccount[]> =
 export const savePurchasedTicket = async (
   ticket: Omit<PurchasedTicket, 'id' | 'purchaseDate'>,
   eventId?: string
-): Promise<{ data?: PurchasedTicket; error?: string }> => {
+): Promise<{ data?: PurchasedTicket; groupTickets?: PurchasedTicket[]; error?: string }> => {
+  // Compra para 2 o 3 personas (tú + acompañantes): una fila POR PERSONA,
+  // cada una con su propio QR — mismo mecanismo que el Palco
+  // (group_batch_id). El cobro completo queda en la fila del titular.
+  const companionNames = [ticket.companion?.fullName, ticket.companion2?.fullName]
+    .map(n => (n ?? '').trim())
+    .filter(Boolean);
+  if (ticket.quantity > 1 && companionNames.length > 0) {
+    const res = await savePalcoPurchase(ticket, companionNames.slice(0, ticket.quantity - 1), eventId, {
+      companion: ticket.companion ?? null,
+      companion2: ticket.companion2 ?? null,
+    });
+    if (!res.data) return { error: res.error };
+    const primaryTicket = res.data.find(t => t.isGroupPrimary) ?? res.data[0];
+    return { data: primaryTicket, groupTickets: res.data };
+  }
+
   const { data, error } = await supabase
     .from('purchased_tickets')
     .insert({
@@ -620,6 +636,11 @@ export const savePurchasedTicket = async (
       transfer_bank: ticket.transferBank ?? null,
       bank_account_id: ticket.bankAccountId ?? null,
       event_id: eventId ?? null,
+      // Entrada comprada DESPUÉS para un acompañante (1 sola entrada con
+      // sus datos): el QR es de esa persona, así que el pase y la puerta
+      // deben mostrar SU nombre, no el de quien la pagó.
+      group_holder_name:
+        ticket.quantity === 1 && ticket.companion?.fullName ? ticket.companion.fullName.trim() : null,
     })
     .select('*')
     .single();
@@ -666,7 +687,10 @@ export const savePurchasedTicket = async (
 export const savePalcoPurchase = async (
   primary: Omit<PurchasedTicket, 'id' | 'purchaseDate'>,
   companionFullNames: string[],
-  eventId?: string
+  eventId?: string,
+  // Solo para compras normales de 2–3 personas: se guardan los datos del
+  // acompañante (nombre + Instagram) en la fila del titular, como siempre.
+  primaryCompanions?: { companion: unknown; companion2: unknown }
 ): Promise<{ data?: PurchasedTicket[]; error?: string }> => {
   const groupBatchId = crypto.randomUUID();
 
@@ -698,9 +722,15 @@ export const savePalcoPurchase = async (
       saldo_403_applied: primary.saldo403Applied ?? 0,
       group_holder_name: primary.buyerName,
       is_group_primary: true,
+      ...(primaryCompanions ?? {}),
     },
     ...companionFullNames.map(fullName => ({
       ...baseRow,
+      // El código de Arconte/Referido va SOLO en la fila del titular (la que
+      // lleva el cobro). Si se copiara aquí, cada acompañante contaría como
+      // un "uso" más del código al aprobarse el pago (tope de 5 usos).
+      promoter_code_used: null,
+      referral_code_used: null,
       quantity: 1,
       unit_price: 0,
       discount_applied: 0,
@@ -731,7 +761,7 @@ export const savePalcoPurchase = async (
 
   notifyAdminWhatsApp('new_purchase', {
     buyerName: primaryTicket.buyerName,
-    tierName: `${primaryTicket.tierName} (Palco · ${mappedTickets.length} personas)`,
+    tierName: `${primaryTicket.tierName} (${primaryCompanions ? '' : 'Palco · '}${mappedTickets.length} personas)`,
     quantity: mappedTickets.length,
     totalFormatted: formatMoney(primaryTicket.totalPrice, primaryTicket.currency),
   });

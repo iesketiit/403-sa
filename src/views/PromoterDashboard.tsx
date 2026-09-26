@@ -1009,13 +1009,14 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
             sound.playClick();
             setSelectedPassForModal({
               id: ticket.id,
-              holderName: ticket.buyerName,
+              // Cada persona de un grupo tiene su propio QR y su propio nombre.
+              holderName: ticket.groupHolderName || ticket.buyerName,
               tierName: ticket.tierName,
               code: ticket.qrPayload || `403-${ticket.id}`,
               // La ciudad del PASE es la del evento, no la del perfil.
               city: eventConfig.city,
               dateIso: eventConfig.targetDate,
-              companionName: ticket.companion?.fullName,
+              companionName: ticket.groupBatchId ? undefined : ticket.companion?.fullName,
               venueName: eventConfig.locationRevealed ? eventConfig.secretVenueName : 'Ubicación Secreta',
               icon: eventConfig.icon,
             });
@@ -1148,6 +1149,12 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
         onClose={() => setIsGatewayOpen(false)}
         currentUser={currentUser}
         onTicketPurchased={(newTkt) => setUserTickets(prev => [newTkt, ...prev])}
+        onGroupPurchased={(tickets) =>
+          setUserTickets(prev => {
+            const ids = new Set(tickets.map(t => t.id));
+            return [...tickets, ...prev.filter(t => !ids.has(t.id))];
+          })
+        }
         ticketTiers={eventConfig.ticketTiers}
         eventId={eventConfig.id}
         currency={eventConfig.currency}

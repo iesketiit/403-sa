@@ -358,7 +358,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
           })()
         : await (async () => {
             const res = await savePurchasedTicket(primaryFields, eventId);
-            return { newTicket: res.data, groupTickets: undefined, error: res.error };
+            return { newTicket: res.data, groupTickets: res.groupTickets, error: res.error };
           })();
 
       setIsProcessing(false);
@@ -420,7 +420,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
           })()
         : await (async () => {
             const res = await savePurchasedTicket(cardFields, eventId);
-            return { pendingTicket: res.data, groupTickets: undefined, pendingError: res.error };
+            return { pendingTicket: res.data, groupTickets: res.groupTickets, pendingError: res.error };
           })();
 
       setIsProcessing(false);
@@ -474,7 +474,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
         })()
       : await (async () => {
           const res = await savePurchasedTicket(transferFields, eventId);
-          return { newTicket: res.data, groupTickets: undefined, error: res.error };
+          return { newTicket: res.data, groupTickets: res.groupTickets, error: res.error };
         })();
 
     setIsProcessing(false);

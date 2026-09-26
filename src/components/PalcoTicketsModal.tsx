@@ -51,7 +51,7 @@ export const PalcoTicketsModal: React.FC<PalcoTicketsModalProps> = ({
           <div className="overflow-y-auto p-6 sm:p-7">
             <div className="flex items-center gap-2 text-xs font-marcellus text-red-400 tracking-widest uppercase mb-1">
               <Crown className="w-4 h-4 text-red-400" />
-              Palco
+              Entradas del grupo
             </div>
             <h3 className="font-marcellus text-xl font-bold text-slate-100 mb-1">{primary.tierName}</h3>
             <p className="text-xs text-slate-400 mb-5">
