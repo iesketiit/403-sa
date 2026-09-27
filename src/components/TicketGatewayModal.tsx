@@ -1113,7 +1113,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                               }}
                               onRejected={reason => {
                                 sound.playGlitch();
-                                setErrorMsg(`El pago no fue aprobado por dLocal Go (${reason}). Puedes intentar de nuevo con otra tarjeta.`);
+                                setErrorMsg(`Tu tarjeta no fue aprobada (${reason}). El formulario ya está listo: prueba con otra tarjeta.`);
                               }}
                               onError={message => {
                                 sound.playGlitch();

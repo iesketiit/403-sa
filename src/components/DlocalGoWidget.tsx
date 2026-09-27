@@ -96,12 +96,20 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [installments, setInstallments] = useState<InstallmentOption[]>([]);
   const [installmentsId, setInstallmentsId] = useState<string>('');
+  // Cada intento de cobro usa un pago nuevo en dLocal Go: si la tarjeta es
+  // rechazada, se sube este contador y el formulario se vuelve a preparar
+  // para probar con otra tarjeta sin salir de la compra.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
     async function init() {
-      if (initedForRef.current === pendingPurchaseId) return;
+      const initKey = `${pendingPurchaseId}:${attempt}`;
+      if (initedForRef.current === initKey) return;
+      setStatus('loading');
+      setInstallments([]);
+      setInstallmentsId('');
 
       if (!SMARTFIELDS_API_KEY) {
         setStatus('error');
@@ -146,6 +154,7 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
             invalid: { color: '#f87171' },
           },
         });
+        cardContainerRef.current.innerHTML = '';
         cardField.mount(cardContainerRef.current);
         cardFieldRef.current = cardField;
 
@@ -154,7 +163,7 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
           setInstallmentsId('');
         });
 
-        initedForRef.current = pendingPurchaseId;
+        initedForRef.current = initKey;
         setStatus('ready');
       } catch (e) {
         if (!cancelled) {
@@ -170,7 +179,7 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingPurchaseId]);
+  }, [pendingPurchaseId, attempt]);
 
   const handlePay = async () => {
     if (!window.dlocalGo || !cardFieldRef.current || submitting) return;
@@ -196,7 +205,14 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
       });
 
       if (error) {
-        onError(error.message || 'No se pudo confirmar el pago.');
+        // 409 = el pago de este intento ya no sirve: preparar uno nuevo.
+        const ctxBody = await (error as { context?: Response }).context?.json?.().catch(() => null);
+        if (ctxBody?.needsNewPayment) {
+          onRejected(ctxBody.error || 'El pago expiró.');
+          setAttempt(a => a + 1);
+        } else {
+          onError(ctxBody?.error || error.message || 'No se pudo confirmar el pago.');
+        }
         setSubmitting(false);
         return;
       }
@@ -212,9 +228,14 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
       if (data?.approved) {
         onApproved();
       } else if (data?.pending) {
-        onError('El pago quedó pendiente de confirmación. Te avisaremos apenas se resuelva.');
+        onError(
+          data?.reason && data.reason.length > 20
+            ? data.reason
+            : 'El pago quedó pendiente de confirmación. Si se aprueba, tu entrada se activará sola y te llegará el aviso.'
+        );
       } else {
         onRejected(data?.reason || 'No se pudo procesar el pago con esa tarjeta.');
+        setAttempt(a => a + 1);
       }
     } catch (e) {
       onError((e as Error).message || 'No se pudo procesar el pago con esa tarjeta.');

@@ -1,13 +1,15 @@
 // Edge Function: dlocalgo-verify-status
 //
 // A esta se llega después de que el comprador vuelve de la autenticación
-// 3DS (redirect_url) — la página de confirmación NO recibe ningún dato
-// de pago fiable en la URL de vuelta, así que aquí NUNCA se confía en
-// nada que traiga el navegador salvo el ID de la compra pendiente. Con
-// ese ID buscamos, en nuestra propia base de datos, el order_id que
-// nosotros guardamos al crear el pago (dlocalgo-create-payment) y le
-// preguntamos a dLocal Go directamente, con nuestras llaves secretas,
-// cuál es el estado real de esa transacción.
+// 3DS (redirect_url). La página de confirmación NO recibe ningún dato de
+// pago fiable en la URL de vuelta, así que aquí NUNCA se confía en nada que
+// traiga el navegador salvo el ID de la compra pendiente. Con ese ID
+// buscamos, en nuestra base de datos, el pago que nosotros guardamos al
+// crearlo (dlocalgo-create-payment) y le preguntamos a dLocal Go, con
+// nuestras llaves, cuál es su estado real.
+//
+// Un pago rechazado NO marca la compra como 'rejected' (queda como intento
+// pendiente, invisible) — el comprador puede reintentar.
 //
 // Deploy: supabase functions deploy dlocalgo-verify-status --no-verify-jwt
 // Requiere: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
@@ -15,13 +17,16 @@
 //           DLOCALGO_API_URL (opcional, default sandbox)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { notifyCardPurchaseApproved } from '../_shared/notifyPurchase.ts';
+import {
+  classifyStatus,
+  fetchPaymentById,
+  fetchPaymentByOrderId,
+  amountMatches,
+  approveCardPurchase,
+} from '../_shared/dlocalgo.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const DLOCALGO_API_KEY = Deno.env.get('DLOCALGO_API_KEY')!;
-const DLOCALGO_API_SECRET = Deno.env.get('DLOCALGO_API_SECRET')!;
-const DLOCALGO_API_URL = Deno.env.get('DLOCALGO_API_URL') || 'https://api-sbx.dlocalgo.com';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -35,9 +40,6 @@ function json(body: unknown, status = 200) {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
 }
-
-const APPROVED_STATUSES = ['PAID', 'COMPLETED', 'APPROVED', 'SUCCEEDED'];
-const REJECTED_STATUSES = ['REJECTED', 'CANCELLED', 'DECLINED', 'EXPIRED'];
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -58,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: pending, error: pendingError } = await admin
       .from('purchased_tickets')
-      .select('id, status, dlocalgo_order_id, group_batch_id')
+      .select('id, status, dlocalgo_order_id, dlocalgo_payment_id, total_price, currency')
       .eq('id', pendingPurchaseId)
       .single();
 
@@ -66,72 +68,42 @@ Deno.serve(async (req: Request) => {
       return json({ error: 'No se encontró la compra pendiente asociada.' }, 404);
     }
 
-    if (pending.status === 'valid') {
+    if (pending.status === 'valid' || pending.status === 'used') {
       return json({ success: true, approved: true, alreadyConfirmed: true, purchaseId: pending.id });
     }
 
-    if (!pending.dlocalgo_order_id) {
+    if (!pending.dlocalgo_order_id && !pending.dlocalgo_payment_id) {
       return json({ error: 'Esta compra no tiene un pago de dLocal Go iniciado.' }, 409);
     }
 
-    const authorizationHeader = `Bearer ${DLOCALGO_API_KEY}:${DLOCALGO_API_SECRET}`;
+    // Primero por el ID del pago (endpoint documentado); si no, por order_id.
+    const payment =
+      (pending.dlocalgo_payment_id ? await fetchPaymentById(pending.dlocalgo_payment_id) : null) ??
+      (pending.dlocalgo_order_id ? await fetchPaymentByOrderId(pending.dlocalgo_order_id) : null);
 
-    const statusResp = await fetch(
-      `${DLOCALGO_API_URL}/v1/payments?order_id=${encodeURIComponent(pending.dlocalgo_order_id)}`,
-      { headers: { Authorization: authorizationHeader } }
-    );
-
-    const statusData = await statusResp.json().catch(() => null);
-    // La API puede devolver un solo objeto o una lista según el endpoint
-    // exacto — cubrimos ambos casos.
-    const payment = Array.isArray(statusData) ? statusData[0] : statusData;
-
-    if (!statusResp.ok || !payment) {
-      return json({ error: 'No se pudo consultar el estado del pago con dLocal Go.' }, 502);
+    if (!payment) {
+      // Todavía no se puede consultar (p. ej. dLocal Go aún procesando):
+      // se trata como pendiente, la página vuelve a preguntar.
+      return json({ success: false, approved: false, pending: true, reason: 'unavailable' });
     }
 
-    const status = String(payment.status ?? '').toUpperCase();
-    const approved = APPROVED_STATUSES.includes(status);
-    const rejected = REJECTED_STATUSES.includes(status);
+    const verdict = classifyStatus(payment.status);
 
-    if (approved) {
-      // neq('status','valid'): solo una de las funciones (esta o
-      // dlocalgo-confirm) hace la transición — y solo esa manda los avisos.
-      const { data: transitioned, error: updateError } = await admin
-        .from('purchased_tickets')
-        .update({ status: 'valid', dlocalgo_payment_id: payment.id ?? pending.id })
-        .eq('id', pendingPurchaseId)
-        .neq('status', 'valid')
-        .select('id');
-      if (updateError) return json({ error: updateError.message }, 500);
-      // Palco: esta fila es la "cabecera" que llevó el cobro — el resto de
-      // personas del grupo (mismo group_batch_id) se activan junto con ella.
-      if (pending.group_batch_id) {
-        await admin
-          .from('purchased_tickets')
-          .update({ status: 'valid' })
-          .eq('group_batch_id', pending.group_batch_id)
-          .neq('id', pendingPurchaseId);
+    if (verdict === 'approved') {
+      if (!amountMatches(payment, pending.total_price, pending.currency)) {
+        console.error('dLocal Go verify: el monto no coincide, no se aprueba', pendingPurchaseId, payment.id);
+        return json({ error: 'No pudimos validar el monto del pago. Escríbenos por WhatsApp.' }, 409);
       }
-      if (transitioned && transitioned.length > 0) {
-        await notifyCardPurchaseApproved(admin, pendingPurchaseId);
-      }
+      await approveCardPurchase(admin, pendingPurchaseId, payment.id ?? null);
       return json({ success: true, approved: true, purchaseId: pending.id });
     }
 
-    if (rejected) {
-      await admin.from('purchased_tickets').update({ status: 'rejected' }).eq('id', pendingPurchaseId);
-      if (pending.group_batch_id) {
-        await admin
-          .from('purchased_tickets')
-          .update({ status: 'rejected' })
-          .eq('group_batch_id', pending.group_batch_id)
-          .neq('id', pendingPurchaseId);
-      }
-      return json({ success: false, approved: false, reason: status || 'unknown' });
+    if (verdict === 'rejected') {
+      await admin.from('purchased_tickets').update({ dlocalgo_checkout_token: null }).eq('id', pendingPurchaseId);
+      return json({ success: false, approved: false, reason: String(payment.status ?? '') });
     }
 
-    return json({ success: false, approved: false, pending: true, reason: status });
+    return json({ success: false, approved: false, pending: true, reason: String(payment.status ?? '') });
   } catch (err) {
     return json({ error: (err as Error).message }, 500);
   }

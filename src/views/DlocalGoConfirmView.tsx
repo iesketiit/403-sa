@@ -32,21 +32,31 @@ export const DlocalGoConfirmView: React.FC<DlocalGoConfirmViewProps> = ({ onNavi
       return;
     }
 
-    verifyDlocalGoPayment(purchaseId).then(res => {
-      if (res.error) {
-        setState('error');
-      } else if (res.approved) {
+    // Después del 3D Secure, dLocal Go puede tardar unos segundos en marcar
+    // el pago: se vuelve a preguntar hasta ~30 s antes de rendirse. (Si se
+    // aprueba más tarde, el aviso automático de dLocal Go activa la entrada
+    // igual.)
+    let cancelledPoll = false;
+    const MAX_TRIES = 10;
+    const check = async (tryNo: number) => {
+      const res = await verifyDlocalGoPayment(purchaseId);
+      if (cancelledPoll) return;
+      if (res.approved) {
         sound.playSuccess();
         setState('approved');
-      } else if (res.pending) {
-        // Todavía sin resolver del lado de dLocal Go — no es un error
-        // nuestro, pero tampoco hay nada que confirmar aún.
+      } else if (res.pending && tryNo < MAX_TRIES) {
+        setTimeout(() => check(tryNo + 1), 3000);
+      } else if (res.pending || res.error) {
         setState('error');
       } else {
         sound.playGlitch();
         setState('rejected');
       }
-    });
+    };
+    check(1);
+    return () => {
+      cancelledPoll = true;
+    };
   }, []);
 
   return (
@@ -96,8 +106,8 @@ export const DlocalGoConfirmView: React.FC<DlocalGoConfirmViewProps> = ({ onNavi
             <XCircle className="w-12 h-12 text-amber-400 mx-auto mb-4" />
             <h2 className="font-marcellus text-lg text-slate-100 mb-2">No pudimos confirmar el pago</h2>
             <p className="text-sm text-slate-400 mb-6">
-              Si el cargo sí se hizo en tu tarjeta, escríbenos por WhatsApp con tu comprobante y lo
-              resolvemos manualmente.
+              Si el cargo sí se hizo en tu tarjeta, tu entrada se activará sola en unos minutos y te
+              llegará el aviso. Si no pasa, escríbenos por WhatsApp con tu comprobante.
             </p>
             <button
               onClick={() => onNavigate('guest-dashboard')}

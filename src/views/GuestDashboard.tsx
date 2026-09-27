@@ -379,8 +379,12 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // aparecer en la lista de pases — para quien lo ve, es como si nunca
   // hubiera pasado, y puede reintentar con normalidad sin ver un
   // registro confuso de un pago que jamás se cobró.
+  // Tampoco un intento de tarjeta rechazado (sin cuenta bancaria): no es
+  // una compra, solo una tarjeta que no pasó.
   const visibleTickets = userTickets.filter(
-    t => t.status !== 'pending_verification' || !!t.bankAccountId
+    t =>
+      (t.status !== 'pending_verification' || !!t.bankAccountId) &&
+      !(t.status === 'rejected' && !t.bankAccountId && !t.saldo403Applied)
   );
   const isBuyingCompanionTicket = totalTicketsBought >= 1 && totalTicketsBought < 3;
 
