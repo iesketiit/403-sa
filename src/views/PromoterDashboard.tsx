@@ -29,6 +29,7 @@ import {
 import confetti from 'canvas-confetti';
 import { Countdown } from '../components/Countdown';
 import { TicketGatewayModal } from '../components/TicketGatewayModal';
+import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { UserAccount, EventConfig, PurchasedTicket, PromoterCourtesy, ScreenView, BankAccount } from '../types';
@@ -1000,6 +1001,27 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           <p className="text-slate-300">
             Total: <strong className="text-white">{formatMoney(ticket.totalPrice, ticket.currency)}</strong>
           </p>
+          {ticket.paymentReference && (
+            <p className="text-slate-300">
+              Descripción: <strong className="text-[#d8c7a3] font-mono-code tracking-widest">{ticket.paymentReference}</strong>
+            </p>
+          )}
+          {ticket.bankAccountId && (
+            <TransferReceiptUploader
+              className="pt-2"
+              ticketId={ticket.id}
+              receiptPath={ticket.receiptPath}
+              onUploaded={(receiptPath, receiptUploadedAt) =>
+                setUserTickets(prev =>
+                  prev.map(t =>
+                    t.id === ticket.id || (ticket.groupBatchId && t.groupBatchId === ticket.groupBatchId)
+                      ? { ...t, receiptPath, receiptUploadedAt }
+                      : t
+                  )
+                )
+              }
+            />
+          )}
         </div>
         );
       })()}

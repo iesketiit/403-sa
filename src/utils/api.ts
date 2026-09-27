@@ -93,6 +93,10 @@ const mapTicket = (row: any): PurchasedTicket => ({
   status: row.status,
   transferBank: row.transfer_bank ?? undefined,
   bankAccountId: row.bank_account_id ?? undefined,
+  paymentReference: row.payment_reference ?? undefined,
+  receiptPath: row.receipt_path ?? undefined,
+  receiptUploadedAt: row.receipt_uploaded_at ?? undefined,
+  expiredAt: row.expired_at ?? undefined,
   groupBatchId: row.group_batch_id ?? undefined,
   groupHolderName: row.group_holder_name ?? undefined,
   isGroupPrimary: row.is_group_primary ?? undefined,
@@ -559,7 +563,15 @@ export const verifyDlocalGoPayment = async (
   return { approved: !!data?.approved, pending: !!data?.pending };
 };
 
+// Cupos ocupados de una localidad. Se calcula en el servidor
+// (tier_sold_quantity) porque el navegador solo puede leer SUS propias
+// compras — y ahí ya no cuentan intentos de tarjeta abandonados ni
+// transferencias vencidas. Si esa función aún no existe (SQL sin correr),
+// se usa el conteo anterior para no romper la compra.
 export const getTierSoldQuantity = async (eventId: string, tierId: string): Promise<number> => {
+  const rpc = await supabase.rpc('tier_sold_quantity', { p_event_id: eventId, p_tier: tierId });
+  if (!rpc.error && typeof rpc.data === 'number') return rpc.data;
+
   const { data, error } = await supabase
     .from('purchased_tickets')
     .select('quantity')
@@ -569,6 +581,59 @@ export const getTierSoldQuantity = async (eventId: string, tierId: string): Prom
   if (error || !data) return 0;
   return data.reduce((sum, r) => sum + (r.quantity || 0), 0);
 };
+
+// ---------------------------------------------------------------------------
+// Transferencias: referencia de pago y comprobante
+// ---------------------------------------------------------------------------
+
+// Referencia única del comprador (ej. 403-K7M2) para la descripción de la
+// transferencia. La crea el servidor la primera vez.
+export const getMyPaymentReference = async (): Promise<string | null> => {
+  const { data, error } = await supabase.rpc('my_payment_reference');
+  if (error || typeof data !== 'string') return null;
+  return data;
+};
+
+const RECEIPT_MAX_BYTES = 8 * 1024 * 1024;
+const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'];
+
+// Sube el comprobante al bucket privado "transfer-receipts" (carpeta del
+// propio usuario) y lo asocia a la compra pendiente desde el servidor.
+export const uploadTransferReceipt = async (
+  ticketId: string,
+  file: File
+): Promise<{ receiptPath?: string; receiptUploadedAt?: string; error?: string }> => {
+  if (file.size > RECEIPT_MAX_BYTES) return { error: 'El archivo pesa más de 8 MB. Sube una captura más liviana.' };
+  const type = (file.type || '').toLowerCase();
+  if (type && !RECEIPT_TYPES.includes(type)) return { error: 'Sube una imagen (JPG, PNG) o un PDF.' };
+
+  const { data: { session } } = await supabase.auth.getSession();
+  const uid = session?.user?.id;
+  if (!uid) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
+
+  const rawExt = (file.name.split('.').pop() || '').toLowerCase();
+  const ext = /^[a-z0-9]{2,5}$/.test(rawExt) ? rawExt : type === 'application/pdf' ? 'pdf' : 'jpg';
+  const path = `${uid}/${ticketId}-${Date.now()}.${ext}`;
+
+  const { error: upErr } = await supabase.storage
+    .from('transfer-receipts')
+    .upload(path, file, { upsert: false, contentType: type || undefined });
+  if (upErr) return { error: 'No se pudo subir el comprobante. Revisa tu conexión e intenta de nuevo.' };
+
+  const { data, error } = await supabase.rpc('attach_transfer_receipt', { p_ticket_id: ticketId, p_path: path });
+  if (error) return { error: error.message || 'No se pudo guardar el comprobante.' };
+  return { receiptPath: path, receiptUploadedAt: typeof data === 'string' ? data : new Date().toISOString() };
+};
+
+// Transferencia que ya pasó 48 h sin comprobante ni aprobación: el
+// servidor la vence (y libera el cupo). Aquí solo sirve para mostrarla
+// así mientras King la marca.
+export const TRANSFER_EXPIRY_HOURS = 48;
+export const isTransferStale = (t: PurchasedTicket): boolean =>
+  t.status === 'pending_verification' &&
+  !!t.bankAccountId &&
+  !t.receiptPath &&
+  Date.now() - new Date(t.purchaseDate).getTime() > TRANSFER_EXPIRY_HOURS * 3600 * 1000;
 
 const mapBankAccount = (row: any): BankAccount => ({
   id: row.id,

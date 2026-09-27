@@ -18,6 +18,7 @@ export const buildWhatsAppProofLink = (ticket: PurchasedTicket, bankName?: strin
   const message =
     `Hola! Les envío el comprobante de mi transferencia para el evento 403.\n` +
     `Nombre: ${ticket.buyerName}\n` +
+    (ticket.paymentReference ? `Referencia: ${ticket.paymentReference}\n` : '') +
     `Código de compra: ${ticket.id}\n` +
     `Pase: ${ticket.tierName} (${ticket.quantity} ${ticket.quantity === 1 ? 'entrada' : 'entradas'})\n` +
     `Monto: $${ticket.totalPrice.toFixed(0)} ${ticket.currency}\n` +

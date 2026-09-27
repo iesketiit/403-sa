@@ -134,6 +134,13 @@ export interface PurchasedTicket {
   status: 'pending_verification' | 'valid' | 'used' | 'rejected';
   transferBank?: 'pichincha' | 'otro';
   bankAccountId?: string;
+  // Referencia de pago del comprador (ej. 403-K7M2) — la pone el servidor.
+  paymentReference?: string;
+  // Comprobante de transferencia subido desde la web (bucket privado).
+  receiptPath?: string;
+  receiptUploadedAt?: string;
+  // Transferencia vencida (48 h sin pago ni comprobante) — status 'rejected'.
+  expiredAt?: string;
   // Palco (entrada tipo grupo): filas que comparten groupBatchId pertenecen
   // a la misma compra — cada una es la entrada individual (con su propio
   // QR) de una persona del grupo. groupHolderName es el nombre de ESA

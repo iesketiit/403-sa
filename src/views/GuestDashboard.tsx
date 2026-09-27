@@ -42,7 +42,8 @@ import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { buildGoogleMapsUrl, buildAppleMapsUrl } from '../utils/maps';
 import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CityBlogPost } from '../types';
-import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts } from '../utils/api';
+import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts, isTransferStale } from '../utils/api';
+import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
 import { formatMoney } from '../utils/money';
 import { sound } from '../utils/soundEngine';
 
@@ -239,6 +240,18 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     });
   };
 
+  // Comprobante subido: se refleja en la fila y, si es de varias personas,
+  // en todas las del grupo (el servidor hace lo mismo).
+  const handleReceiptUploaded = (ticket: PurchasedTicket, receiptPath: string, receiptUploadedAt: string) => {
+    setUserTickets(prev =>
+      prev.map(t =>
+        t.id === ticket.id || (ticket.groupBatchId && t.groupBatchId === ticket.groupBatchId)
+          ? { ...t, receiptPath, receiptUploadedAt }
+          : t
+      )
+    );
+  };
+
   const handleOpenPassModal = (ticket: PurchasedTicket) => {
     sound.playClick();
     setSelectedPassForModal({
@@ -354,7 +367,10 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // Una transferencia pendiente real (con cuenta bancaria elegida) SÍ
   // cuenta, porque ahí sí hay un compromiso de pago en revisión.
   const activeTickets = userTickets.filter(
-    t => t.status === 'valid' || t.status === 'used' || (t.status === 'pending_verification' && !!t.bankAccountId)
+    t =>
+      t.status === 'valid' ||
+      t.status === 'used' ||
+      (t.status === 'pending_verification' && !!t.bankAccountId && !isTransferStale(t))
   );
   const totalTicketsBought = activeTickets.reduce((acc, t) => acc + t.quantity, 0);
   const hasReachedTicketLimit = totalTicketsBought >= 3;
@@ -675,9 +691,9 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                             {tickets.length} {tickets.length === 1 ? 'persona' : 'personas'}
                           </span>
                         </div>
-                        {primary.status === 'rejected' ? (
+                        {primary.status === 'rejected' || isTransferStale(primary) ? (
                           <span className="px-2 py-0.5 rounded bg-red-950 border border-red-700/60 text-red-300 text-[10px] font-mono-code font-bold">
-                            ✕ RECHAZADO
+                            {primary.expiredAt || isTransferStale(primary) ? '✕ VENCIDA' : '✕ RECHAZADO'}
                           </span>
                         ) : primary.status === 'pending_verification' ? (
                           <span className="px-2 py-0.5 rounded bg-amber-950 border border-amber-700/60 text-amber-300 text-[10px] font-mono-code font-bold flex items-center gap-1.5">
@@ -703,6 +719,30 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                       <p className="text-[10px] font-mono-code text-slate-500 mb-4">
                         Comprado el: {new Date(primary.purchaseDate).toLocaleDateString()}
                       </p>
+
+                      {primary.bankAccountId && (primary.expiredAt || isTransferStale(primary)) && (
+                        <p className="mb-3 p-3 rounded-lg bg-red-950/30 border border-red-900/40 text-[11px] text-red-200">
+                          Esta reserva venció: pasaron 48 horas sin recibir el pago ni el comprobante. Si ya
+                          transferiste, escríbenos por WhatsApp con tu referencia
+                          {primary.paymentReference ? ` ${primary.paymentReference}` : ''}.
+                        </p>
+                      )}
+
+                      {primary.status === 'pending_verification' && primary.bankAccountId && !isTransferStale(primary) && (
+                        <div className="mb-3 space-y-2">
+                          {primary.paymentReference && (
+                            <p className="text-[11px] text-slate-400 font-mono-code">
+                              Referencia de tu transferencia:{' '}
+                              <strong className="text-[#d8c7a3] tracking-widest">{primary.paymentReference}</strong>
+                            </p>
+                          )}
+                          <TransferReceiptUploader
+                            ticketId={primary.id}
+                            receiptPath={primary.receiptPath}
+                            onUploaded={(path, at) => handleReceiptUploaded(primary, path, at)}
+                          />
+                        </div>
+                      )}
 
                       <button
                         type="button"
@@ -749,9 +789,9 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                             Pase ID: {ticket.id}
                           </span>
                         </div>
-                        {ticket.status === 'rejected' ? (
+                        {ticket.status === 'rejected' || isTransferStale(ticket) ? (
                           <span className="px-2 py-0.5 rounded bg-red-950 border border-red-700/60 text-red-300 text-[10px] font-mono-code font-bold">
-                            ✕ RECHAZADO
+                            {ticket.expiredAt || isTransferStale(ticket) ? '✕ VENCIDA' : '✕ RECHAZADO'}
                           </span>
                         ) : ticket.status === 'pending_verification' ? (
                           <span className="px-2 py-0.5 rounded bg-amber-950 border border-amber-700/60 text-amber-300 text-[10px] font-mono-code font-bold flex items-center gap-1.5">
@@ -795,7 +835,13 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         </div>
                       </div>
 
-                      {ticket.status === 'pending_verification' ? (
+                      {ticket.bankAccountId && (ticket.expiredAt || isTransferStale(ticket)) ? (
+                        <p className="p-3 rounded-lg bg-red-950/30 border border-red-900/40 text-[11px] text-red-200">
+                          Esta reserva venció: pasaron 48 horas sin recibir el pago ni el comprobante. Si ya
+                          transferiste, escríbenos por WhatsApp con tu referencia
+                          {ticket.paymentReference ? ` ${ticket.paymentReference}` : ''}.
+                        </p>
+                      ) : ticket.status === 'pending_verification' ? (
                         <>
                           {ticket.bankAccountId ? (
                             /* Compra por transferencia — muestra los datos de
@@ -827,6 +873,12 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                                   <p className="text-slate-300">
                                     Total: <strong className="text-white">{formatMoney(ticket.totalPrice, ticket.currency)}</strong>
                                   </p>
+                                  {ticket.paymentReference && (
+                                    <p className="text-slate-300">
+                                      Descripción:{' '}
+                                      <strong className="text-[#d8c7a3] font-mono-code tracking-widest">{ticket.paymentReference}</strong>
+                                    </p>
+                                  )}
                                   {acc.qrImageUrl && (
                                     <img
                                       src={acc.qrImageUrl}
@@ -856,19 +908,26 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                           {/* Mientras está pendiente, ofrecer enviar el comprobante para acelerar
                               la aprobación — solo aplica a compras por transferencia. */}
                           {ticket.bankAccountId && (
-                            <a
-                              href={buildWhatsAppProofLink(
-                                ticket,
-                                (bankAccounts.find(a => a.id === ticket.bankAccountId) ?? bankAccounts[0])?.bankName
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => sound.playClick()}
-                              className="w-full py-2.5 px-3 rounded-lg bg-green-700 hover:bg-green-600 text-white font-marcellus text-xs font-bold tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer"
-                            >
-                              <MessageCircle className="w-3.5 h-3.5" />
-                              <span>Enviar comprobante por WhatsApp</span>
-                            </a>
+                            <>
+                              <TransferReceiptUploader
+                                ticketId={ticket.id}
+                                receiptPath={ticket.receiptPath}
+                                onUploaded={(path, at) => handleReceiptUploaded(ticket, path, at)}
+                              />
+                              <a
+                                href={buildWhatsAppProofLink(
+                                  ticket,
+                                  (bankAccounts.find(a => a.id === ticket.bankAccountId) ?? bankAccounts[0])?.bankName
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => sound.playClick()}
+                                className="mt-2 w-full py-2 px-3 rounded-lg border border-green-700/50 text-green-300 hover:bg-green-950/40 font-marcellus text-[11px] font-bold tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                <span>O envíalo por WhatsApp</span>
+                              </a>
+                            </>
                           )}
                         </>
                       ) : (

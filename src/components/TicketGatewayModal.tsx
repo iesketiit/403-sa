@@ -16,11 +16,13 @@ import {
   AlertCircle,
   MessageCircle,
   ZoomIn,
-  Crown
+  Crown,
+  Hash
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount } from '../types';
-import { savePurchasedTicket, savePalcoPurchase, getTierSoldQuantity, getBankAccounts, validateAccessCode } from '../utils/api';
+import { savePurchasedTicket, savePalcoPurchase, getTierSoldQuantity, getBankAccounts, validateAccessCode, getMyPaymentReference } from '../utils/api';
+import { TransferReceiptUploader } from './TransferReceiptUploader';
 import { sound } from '../utils/soundEngine';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { formatMoney, formatPhaseDate } from '../utils/money';
@@ -161,6 +163,15 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>('');
   const [loadingAccounts, setLoadingAccounts] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Banco DESDE el que transfiere el comprador (Pichincha se acredita más
+  // rápido que un interbancario) — King lo muestra en cada compra.
+  const [transferBank, setTransferBank] = useState<'' | 'pichincha' | 'otro'>('');
+  // Referencia única del comprador para la descripción de la transferencia.
+  const [paymentReference, setPaymentReference] = useState<string | null>(null);
+  const [copiedField, setCopiedField] = useState<'ref' | 'amount' | null>(null);
+  // Filas de una compra por transferencia de varias personas (para
+  // reflejar el comprobante en todas al subirlo).
+  const [transferGroupTickets, setTransferGroupTickets] = useState<PurchasedTicket[] | undefined>(undefined);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [completedTicket, setCompletedTicket] = useState<PurchasedTicket | null>(null);
@@ -186,6 +197,37 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       setLoadingAccounts(false);
     });
   }, [isOpen, eventId]);
+
+  useEffect(() => {
+    if (!isOpen || paymentReference) return;
+    let cancelled = false;
+    getMyPaymentReference().then(ref => {
+      if (!cancelled && ref) setPaymentReference(ref);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, paymentReference]);
+
+  const copyText = (text: string, field: 'ref' | 'amount') => {
+    sound.playClick();
+    navigator.clipboard?.writeText(text).then(() => {
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    });
+  };
+
+  // Al subir el comprobante: se refleja en esta pantalla y en la lista de
+  // entradas del padre (todas las filas del grupo, si es de varias personas).
+  const handleReceiptUploaded = (receiptPath: string, receiptUploadedAt: string) => {
+    if (!completedTicket) return;
+    const patch = { receiptPath, receiptUploadedAt };
+    const updatedPrimary = { ...completedTicket, ...patch };
+    setCompletedTicket(updatedPrimary);
+    const updatedGroup = transferGroupTickets?.map(t => ({ ...t, ...patch }));
+    if (updatedGroup) setTransferGroupTickets(updatedGroup);
+    onGroupPurchased?.(updatedGroup && updatedGroup.length > 0 ? updatedGroup : [updatedPrimary]);
+  };
 
   // Si ya usó un código de Arconte o de Referido válido al REGISTRARSE, se
   // lo aplicamos solo aquí — no tiene que volver a escribirlo al comprar.
@@ -436,6 +478,12 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       return;
     }
 
+    if (!transferBank) {
+      setErrorMsg('Elige desde qué banco haces la transferencia (paso 4).');
+      sound.playGlitch();
+      return;
+    }
+
     const confirmed = window.confirm(
       `¿Seguro que ya hiciste la transferencia por ${formatMoney(amountDue, currency)}?\n\nSolo confirma esto si el dinero ya salió de tu cuenta — de lo contrario tu compra puede quedar rechazada al no encontrarse el pago.`
     );
@@ -464,6 +512,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       companion2: requiresCompanion2Data && !isPalco ? companion2 : undefined,
       status: 'pending_verification' as const,
       bankAccountId: selectedBankAccountId || undefined,
+      transferBank,
     };
 
     const { newTicket, groupTickets, error } = isPalco
@@ -488,7 +537,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     sound.playSuccess();
     onTicketPurchased(newTicket);
     if (groupTickets && onGroupPurchased) onGroupPurchased(groupTickets);
+    setTransferGroupTickets(groupTickets);
     setCompletedTicket(newTicket);
+    if (newTicket.paymentReference) setPaymentReference(newTicket.paymentReference);
 
     // Trigger celebration platinum-red confetti
     try {
@@ -1190,10 +1241,86 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     </div>
                   )}
 
+                  {selectedBankAccount && (
+                    <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="p-3 rounded-lg bg-black/50 border border-[#a08d6f]/40">
+                        <span className="flex items-center gap-1 text-[10px] font-mono-code text-slate-400 mb-1">
+                          <Hash className="w-3 h-3" />
+                          Escribe en la descripción
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-code font-bold text-[#d8c7a3] tracking-widest text-sm">
+                            {paymentReference ?? '...'}
+                          </span>
+                          {paymentReference && (
+                            <button
+                              type="button"
+                              onClick={() => copyText(paymentReference, 'ref')}
+                              className="p-1 rounded-md border border-slate-700 text-slate-300 hover:border-slate-400 transition-colors"
+                              title="Copiar referencia"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          )}
+                          {copiedField === 'ref' && <span className="text-[10px] text-green-400 font-mono-code">Copiado</span>}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-lg bg-black/50 border border-slate-800">
+                        <span className="block text-[10px] font-mono-code text-slate-400 mb-1">Monto exacto a transferir</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-code font-bold text-slate-100 text-sm">
+                            {formatMoney(amountDue, currency)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyText(amountDue.toFixed(2), 'amount')}
+                            className="p-1 rounded-md border border-slate-700 text-slate-300 hover:border-slate-400 transition-colors"
+                            title="Copiar monto"
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
+                          {copiedField === 'amount' && <span className="text-[10px] text-green-400 font-mono-code">Copiado</span>}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedBankAccount && (
+                    <div className="mt-3">
+                      <label className="block text-[11px] font-mono-code text-slate-400 mb-1.5">
+                        ¿Desde qué banco transfieres?
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {([
+                          ['pichincha', 'Banco Pichincha', 'Se acredita en ~24 h'],
+                          ['otro', 'Otro banco', 'Interbancaria · hasta 48 h'],
+                        ] as const).map(([value, label, hint]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => {
+                              sound.playClick();
+                              setTransferBank(value);
+                              setErrorMsg('');
+                            }}
+                            className={`py-2 px-3 rounded-lg border text-left transition-all ${
+                              transferBank === value
+                                ? 'border-slate-400 bg-red-950/60 text-slate-100'
+                                : 'border-slate-800 bg-black/40 text-slate-400'
+                            }`}
+                          >
+                            <span className="block text-xs font-mono-code font-bold">{label}</span>
+                            <span className="block text-[10px] font-mono-code opacity-70">{hint}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="mt-2.5 p-2.5 rounded-lg bg-black/40 border border-slate-800 flex items-start gap-2">
                     <Clock className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
                     <p className="text-[11px] text-slate-400 font-mono-code">
-                      El equipo de 403 revisa cada comprobante manualmente — normalmente en menos de 24-48 horas.
+                      Transfiere el monto exacto y escribe tu referencia en la descripción. Al confirmar podrás subir tu comprobante — sin comprobante, la reserva vence en 48 horas.
                     </p>
                   </div>
                 </div>
@@ -1353,6 +1480,25 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <p className="text-[11px] text-slate-400 font-mono-code pt-1">
                     Total a transferir: {formatMoney(completedTicket.totalPrice, completedTicket.currency)}
                   </p>
+                  {(completedTicket.paymentReference || paymentReference) && (
+                    <p className="text-[11px] text-slate-400 font-mono-code">
+                      Descripción de la transferencia:{' '}
+                      <strong className="text-[#d8c7a3] tracking-widest">
+                        {completedTicket.paymentReference || paymentReference}
+                      </strong>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Comprobante subido directo a la compra (lo ve King). */}
+              {!cardApproved && completedTicket.bankAccountId && (
+                <div className="max-w-md mx-auto">
+                  <TransferReceiptUploader
+                    ticketId={completedTicket.id}
+                    receiptPath={completedTicket.receiptPath}
+                    onUploaded={handleReceiptUploaded}
+                  />
                 </div>
               )}
 
@@ -1362,8 +1508,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
               {!cardApproved && (
                 <div className="max-w-md mx-auto p-4 rounded-xl bg-green-950/20 border border-green-700/30 text-left">
                   <p className="text-xs text-slate-300 mb-3">
-                    <strong className="text-green-300">¿Quieres que aprobemos más rápido?</strong>{' '}
-                    Envíanos la captura de tu comprobante de transferencia por WhatsApp.
+                    <strong className="text-green-300">¿Problemas para subirlo?</strong>{' '}
+                    También puedes enviarnos la captura de tu comprobante por WhatsApp.
                   </p>
                   <a
                     href={buildWhatsAppProofLink(completedTicket)}
