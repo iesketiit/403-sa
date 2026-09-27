@@ -176,6 +176,14 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [completedTicket, setCompletedTicket] = useState<PurchasedTicket | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'transfer' | 'card'>('transfer');
+  // Pago con tarjeta solo en compras de 2 o más entradas juntas (o Palco).
+  // Una sola entrada — incluida la del acompañante comprada aparte — va
+  // solo por transferencia. El servidor (dlocalgo-create-payment) aplica
+  // la misma regla.
+  const cardAllowed = isPalco ? groupSize >= 2 : !forceCompanionMode && quantity >= 2;
+  useEffect(() => {
+    if (!cardAllowed && paymentMethod === 'card') setPaymentMethod('transfer');
+  }, [cardAllowed, paymentMethod]);
   const [cardPendingTicket, setCardPendingTicket] = useState<PurchasedTicket | null>(null);
   // Cuando la compra con tarjeta es un Palco, aquí quedan las N filas
   // (titular + acompañantes) para avisarle al padre una vez que dLocal Go
@@ -427,6 +435,11 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     // El pago con tarjeta tiene su propio flujo (el widget de dLocal Go),
     // no pasa por el diálogo de "ya transferí" ni por bankAccountId.
     if (paymentMethod === 'card') {
+      if (!cardAllowed) {
+        setErrorMsg('El pago con tarjeta está disponible desde 2 entradas. Para 1 entrada usa transferencia.');
+        sound.playGlitch();
+        return;
+      }
       if (!cardDocNumber.trim()) {
         setErrorMsg('Ingresa tu número de documento para pagar con tarjeta.');
         sound.playGlitch();
@@ -984,16 +997,27 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => { sound.playClick(); setPaymentMethod('card'); }}
-                      className={`py-3 rounded-lg border text-xs font-marcellus tracking-wide transition-all ${
+                      disabled={!cardAllowed}
+                      onClick={() => { if (!cardAllowed) return; sound.playClick(); setPaymentMethod('card'); }}
+                      className={`py-3 rounded-lg border text-xs font-marcellus tracking-wide transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
                         paymentMethod === 'card'
                           ? 'bg-red-950/60 border-red-600/60 text-red-100'
                           : 'border-slate-800 text-slate-400 hover:border-slate-600'
                       }`}
                     >
                       Tarjeta de Crédito/Débito
+                      {!cardAllowed && (
+                        <span className="block text-[10px] font-mono-code normal-case tracking-normal mt-0.5">
+                          Desde 2 entradas
+                        </span>
+                      )}
                     </button>
                   </div>
+                  {!cardAllowed && (
+                    <p className="mt-2 text-[11px] text-slate-400 font-mono-code">
+                      El pago con tarjeta está disponible al comprar 2 o más entradas juntas.
+                    </p>
+                  )}
 
                   {/* Aviso de recargo por tarjeta — solo si este evento
                      tiene configurado un % mayor a 0. Nunca aplica a

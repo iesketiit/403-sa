@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: pending, error: pendingError } = await admin
       .from('purchased_tickets')
-      .select('id, status, total_price, currency, tier_name, buyer_email, event_id')
+      .select('id, status, total_price, currency, tier_name, buyer_email, event_id, quantity, group_batch_id')
       .eq('id', pendingPurchaseId)
       .single();
 
@@ -98,6 +98,20 @@ Deno.serve(async (req: Request) => {
 
     if (pending.status !== 'pending_verification') {
       return json({ error: 'Esta compra ya no admite pago con tarjeta.' }, 409);
+    }
+
+    // Tarjeta solo para compras de 2 o más entradas juntas (misma regla que
+    // la web): cantidad >= 2, o un grupo (Palco / tú + acompañantes) de 2+.
+    let seats = Number(pending.quantity) || 1;
+    if (pending.group_batch_id) {
+      const { count } = await admin
+        .from('purchased_tickets')
+        .select('id', { count: 'exact', head: true })
+        .eq('group_batch_id', pending.group_batch_id);
+      seats = Math.max(seats, count ?? 0);
+    }
+    if (seats < 2) {
+      return json({ error: 'El pago con tarjeta está disponible desde 2 entradas. Para 1 entrada usa transferencia.' }, 409);
     }
 
     let countryName: string | null = null;
