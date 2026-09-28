@@ -8,6 +8,7 @@ import { getPublicEvents } from '../utils/api';
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { sound } from '../utils/soundEngine';
 import { categoryLabel, categoryEffectClass } from '../utils/eventCategory';
+import { RowSkeleton } from '../components/Skeleton';
 
 interface SelectEventViewProps {
   onSelectEvent: (slug: string) => void;
@@ -57,7 +58,11 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
 
       <div className="w-full max-w-md flex flex-col gap-4">
         {loading && (
-          <p className="text-slate-600 text-xs font-marcellus tracking-widest">Cargando ciudades...</p>
+          <div className="flex flex-col gap-4" aria-label="Cargando ciudades">
+            <RowSkeleton />
+            <RowSkeleton />
+            <RowSkeleton />
+          </div>
         )}
 
         {!loading && events.length === 0 && (

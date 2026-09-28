@@ -52,7 +52,7 @@ const CircularRitualText: React.FC = () => (
     />
     <text
       className="font-marcellus uppercase"
-      style={{ fill: '#94a3b8', fontSize: '9.5px', letterSpacing: '0.35em', opacity: 0.75 }}
+      style={{ fill: '#ac9d84', fontSize: '9.5px', letterSpacing: '0.35em', opacity: 0.75 }}
     >
       <textPath href="#ritual-ring-path" startOffset="0%">
         SECRETA · SILENTIUM · SOLITUDO · EXCLUSIO ·
@@ -93,7 +93,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
         scalar: 0.7,
         ticks: 90,
         origin: { x: 0.5, y: 0.42 },
-        colors: ['#e2e8f0', '#a08d6f', '#cbd5e1', '#331413'],
+        colors: ['#f3e7cf', '#a08d6f', '#e8cf8f', '#331413'],
       });
     } catch {
       // Sin confeti no pasa nada — el resto del ritual sigue normal.
@@ -286,7 +286,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                 <button
                   onClick={handleExecuteRitual}
                   onMouseEnter={() => sound.playHover()}
-                  className="mt-4 text-[10px] sm:text-xs font-marcellus tracking-[0.45em] text-[#94a3b8] hover:text-[#f8fafc] transition-colors uppercase cursor-pointer"
+                  className="mt-4 text-[10px] sm:text-xs font-marcellus tracking-[0.45em] text-[#ac9d84] hover:text-[#f8fafc] transition-colors uppercase cursor-pointer"
                 >
                   <ScrambleText text="EFECTÚE EL RITUAL" duration={700} />
                 </button>

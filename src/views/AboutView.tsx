@@ -6,6 +6,7 @@ import { PublicEventSummary, ScreenView } from '../types';
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { sound } from '../utils/soundEngine';
 import { formatMoney } from '../utils/money';
+import { RowSkeleton } from '../components/Skeleton';
 
 interface AboutViewProps {
   onNavigate: (screen: ScreenView) => void;
@@ -74,7 +75,12 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate, onSelectEvent 
             </h2>
           </div>
 
-          {loading && <p className="text-slate-600 text-xs font-mono-code">Cargando...</p>}
+          {loading && (
+            <div className="flex flex-col gap-3" aria-label="Cargando ciudades">
+              <RowSkeleton />
+              <RowSkeleton />
+            </div>
+          )}
 
           {!loading && openEvents.length === 0 && (
             <p className="text-slate-600 text-xs font-mono-code">

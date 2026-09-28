@@ -215,13 +215,13 @@ export const TicketUpgradeModal: React.FC<TicketUpgradeModalProps> = ({
                         <p className="text-slate-300">Titular: <strong className="text-white">{selectedAccount.accountHolder}</strong></p>
                       )}
                       <p className="text-slate-300 flex items-center gap-1.5">
-                        Cuenta: <strong className="text-white font-mono-code">{selectedAccount.accountNumber}</strong>
+                        Cuenta: <strong className="text-white font-code">{selectedAccount.accountNumber}</strong>
                         <button type="button" onClick={() => copy(selectedAccount.accountNumber, 'acc')} className="p-1 rounded border border-slate-700 text-slate-300">
                           <Copy className="w-3 h-3" />
                         </button>
                         {copied === 'acc' && <span className="text-[10px] text-green-400">Copiado</span>}
                       </p>
-                      <p className="text-slate-300">Cédula: <strong className="text-white font-mono-code">{selectedAccount.documentId}</strong></p>
+                      <p className="text-slate-300">Cédula: <strong className="text-white font-code">{selectedAccount.documentId}</strong></p>
                     </>
                   )}
                   <p className="text-slate-300 flex items-center gap-1.5">
@@ -234,7 +234,7 @@ export const TicketUpgradeModal: React.FC<TicketUpgradeModalProps> = ({
                   {upgrade.paymentReference && (
                     <p className="text-slate-300 flex items-center gap-1.5">
                       <Hash className="w-3 h-3" />
-                      Descripción: <strong className="text-[#d8c7a3] font-mono-code tracking-widest">{upgrade.paymentReference}</strong>
+                      Descripción: <strong className="text-[#d8c7a3] font-code tracking-widest">{upgrade.paymentReference}</strong>
                     </p>
                   )}
                 </div>

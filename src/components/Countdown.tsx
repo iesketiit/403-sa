@@ -63,11 +63,11 @@ export function Countdown({ targetDateIso, className = '', compact = false }: Co
   if (compact) {
     return (
       <div className={`flex items-center justify-center gap-2 font-cormorant text-base sm:text-lg ${className}`}>
-        <span className="text-[#f1f5f9] font-medium tracking-wider">{String(timeLeft.days).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-400 ml-0.5">D</span></span>
+        <span className="text-[#fcf8f0] font-medium tracking-wider">{String(timeLeft.days).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-400 ml-0.5">D</span></span>
         <span className="text-red-800/80 font-mono">:</span>
-        <span className="text-[#f1f5f9] font-medium tracking-wider">{String(timeLeft.hours).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-400 ml-0.5">H</span></span>
+        <span className="text-[#fcf8f0] font-medium tracking-wider">{String(timeLeft.hours).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-400 ml-0.5">H</span></span>
         <span className="text-red-800/80 font-mono">:</span>
-        <span className="text-[#f1f5f9] font-medium tracking-wider">{String(timeLeft.minutes).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-400 ml-0.5">M</span></span>
+        <span className="text-[#fcf8f0] font-medium tracking-wider">{String(timeLeft.minutes).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-400 ml-0.5">M</span></span>
         <span className="text-red-800/80 font-mono">:</span>
         <span className="text-[#ff383f] font-semibold tracking-wider drop-shadow-[0_0_10px_rgba(255,56,63,0.8)]">{String(timeLeft.seconds).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-300 ml-0.5">S</span></span>
       </div>
@@ -103,7 +103,7 @@ export function Countdown({ targetDateIso, className = '', compact = false }: Co
              vuelve dorada y más intensa (en vez del carmesí de siempre). */}
           <FractureDigit
             value={String(unit.value).padStart(2, '0')}
-            textClassName={`font-cormorant text-6xl sm:text-8xl md:text-9xl lg:text-[10.5rem] font-light leading-none tracking-tight text-[#e2e8f0] group-hover:text-white transition-all duration-500 ${
+            textClassName={`font-cormorant text-6xl sm:text-8xl md:text-9xl lg:text-[10.5rem] font-light leading-none tracking-tight text-[#f3e7cf] group-hover:text-white transition-all duration-500 ${
               isUrgent
                 ? 'drop-shadow-[0_0_35px_rgba(209,197,175,0.85)]'
                 : 'drop-shadow-[0_0_25px_rgba(216,25,32,0.6)]'

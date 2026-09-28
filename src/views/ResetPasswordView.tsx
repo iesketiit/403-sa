@@ -131,7 +131,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({ onNavigate
                       onChange={e => setPassword(stripSpaces(e.target.value))}
                       onKeyDown={() => sound.playKeyType()}
                       placeholder="Mínimo 8 caracteres"
-                      className="w-full px-4 py-3 pr-11 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"
+                      className="w-full px-4 py-3 pr-11 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(232,207,143,0.15)]"
                     />
                     <button
                       type="button"
@@ -166,7 +166,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({ onNavigate
                     onChange={e => setConfirmPassword(stripSpaces(e.target.value))}
                     onKeyDown={() => sound.playKeyType()}
                     placeholder="Repite la contraseña"
-                    className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"
+                    className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(232,207,143,0.15)]"
                   />
                 </div>
 

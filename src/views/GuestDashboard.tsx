@@ -49,6 +49,7 @@ import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
 import { formatMoney } from '../utils/money';
 import { sound } from '../utils/soundEngine';
 import { SmartImage } from '../components/SmartImage';
+import { TicketCardSkeleton } from '../components/Skeleton';
 
 // Registro local (por navegador) de qué pases ya mostraron la animación de
 // "sello" al pasar a válidos, para no repetirla en cada recarga de página.
@@ -223,6 +224,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   const [selectedTier, setSelectedTier] = useState<string>(eventConfig.ticketTiers[0]?.id ?? 'VIP');
   const [selectedQty, setSelectedQty] = useState<1 | 2 | 3>(1);
   const [userTickets, setUserTickets] = useState<PurchasedTicket[]>([]);
+  // Mientras cargan, se muestran siluetas (no el aviso de "aún no compraste").
+  const [ticketsLoading, setTicketsLoading] = useState(true);
   const [selectedPassForModal, setSelectedPassForModal] = useState<PassData | null>(null);
   const [isPassModalOpen, setIsPassModalOpen] = useState(false);
   // Palco: al tocar "Ver mis entradas de Palco" se abre esta pantalla con
@@ -230,7 +233,11 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   const [palcoModalTickets, setPalcoModalTickets] = useState<PurchasedTicket[] | null>(null);
 
   useEffect(() => {
-    getPurchasedTickets(currentUser.id).then(setUserTickets);
+    setTicketsLoading(true);
+    getPurchasedTickets(currentUser.id).then(t => {
+      setUserTickets(t);
+      setTicketsLoading(false);
+    });
   }, [currentUser.id]);
 
   // Mejoras de entrada (pagar la diferencia a una localidad superior).
@@ -569,7 +576,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
           }}
           className={`p-4 rounded-xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
             activeTab === 'tickets'
-              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
+              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(232,207,143,0.15)]'
               : 'border-slate-800 bg-black/40 hover:border-slate-700'
           }`}
         >
@@ -597,7 +604,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
           }}
           className={`p-4 rounded-xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
             activeTab === 'data'
-              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
+              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(232,207,143,0.15)]'
               : 'border-slate-800 bg-black/40 hover:border-slate-700'
           }`}
         >
@@ -625,7 +632,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
           }}
           className={`p-4 rounded-xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
             activeTab === 'event'
-              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
+              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(232,207,143,0.15)]'
               : 'border-slate-800 bg-black/40 hover:border-slate-700'
           }`}
         >
@@ -785,7 +792,12 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                 Tus Pases Emitidos ({palcoCards.length + singleTickets.length})
               </h3>
 
-              {palcoCards.length === 0 && singleTickets.length === 0 ? (
+              {ticketsLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-label="Cargando tus pases">
+                  <TicketCardSkeleton />
+                  <TicketCardSkeleton />
+                </div>
+              ) : palcoCards.length === 0 && singleTickets.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-black/40 border border-slate-800 text-center">
                   <Ticket className="w-12 h-12 text-slate-600 mx-auto mb-3" />
                   <h4 className="font-marcellus text-base font-bold text-slate-300">Aún no has adquirido tu entrada</h4>
@@ -917,7 +929,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                           <span className="font-marcellus font-bold text-slate-100 text-sm block">
                             {ticket.tierName}
                           </span>
-                          <span className="text-[10px] font-mono-code text-slate-400">
+                          <span className="text-[10px] font-code text-slate-400">
                             Pase ID: {ticket.id}
                           </span>
                         </div>
@@ -997,10 +1009,10 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                                     </p>
                                   )}
                                   <p className="text-slate-300 flex items-center gap-1.5">
-                                    Cuenta: <strong className="text-white font-mono-code">{acc.accountNumber}</strong>
+                                    Cuenta: <strong className="text-white font-code">{acc.accountNumber}</strong>
                                   </p>
                                   <p className="text-slate-300">
-                                    Cédula: <strong className="text-white font-mono-code">{acc.documentId}</strong>
+                                    Cédula: <strong className="text-white font-code">{acc.documentId}</strong>
                                   </p>
                                   <p className="text-slate-300">
                                     Total: <strong className="text-white">{formatMoney(ticket.totalPrice, ticket.currency)}</strong>
@@ -1008,7 +1020,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                                   {ticket.paymentReference && (
                                     <p className="text-slate-300">
                                       Descripción:{' '}
-                                      <strong className="text-[#d8c7a3] font-mono-code tracking-widest">{ticket.paymentReference}</strong>
+                                      <strong className="text-[#d8c7a3] font-code tracking-widest">{ticket.paymentReference}</strong>
                                     </p>
                                   )}
                                   {acc.qrImageUrl && (
@@ -1068,7 +1080,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         <button
                           onClick={() => handleOpenPassModal(ticket)}
                           disabled={ticket.status === 'rejected'}
-                          className="w-full py-2.5 px-3 rounded-lg bg-black/60 hover:bg-red-950/80 border border-slate-700 hover:border-slate-300 text-slate-200 hover:text-white font-marcellus text-xs font-bold tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_15px_rgba(226,232,240,0.08)] disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="w-full py-2.5 px-3 rounded-lg bg-black/60 hover:bg-red-950/80 border border-slate-700 hover:border-slate-300 text-slate-200 hover:text-white font-marcellus text-xs font-bold tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_15px_rgba(232,207,143,0.08)] disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Stamp className="w-3.5 h-3.5 text-red-400" />
                           <span>Ver & Descargar Pase Digital HD</span>
@@ -1722,7 +1734,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                       <span className="text-[10px] font-mono-code text-amber-300/70 uppercase block mb-1">
                         Tu Código de Referido
                       </span>
-                      <span className="font-mono-code text-xl font-bold text-amber-200 tracking-wider">
+                      <span className="font-code text-xl font-bold text-amber-200 tracking-wider">
                         {currentUser.referralCode}
                       </span>
                     </div>

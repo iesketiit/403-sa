@@ -30,6 +30,7 @@ import confetti from 'canvas-confetti';
 import { Countdown } from '../components/Countdown';
 import { TicketGatewayModal } from '../components/TicketGatewayModal';
 import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
+import { TicketCardSkeleton } from '../components/Skeleton';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { UserAccount, EventConfig, PurchasedTicket, PromoterCourtesy, ScreenView, BankAccount } from '../types';
@@ -120,9 +121,14 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
 
   // Tickets
   const [userTickets, setUserTickets] = useState<PurchasedTicket[]>([]);
+  const [ticketsLoading, setTicketsLoading] = useState(true);
 
   useEffect(() => {
-    getPurchasedTickets(currentUser.id).then(setUserTickets);
+    setTicketsLoading(true);
+    getPurchasedTickets(currentUser.id).then(t => {
+      setUserTickets(t);
+      setTicketsLoading(false);
+    });
   }, [currentUser.id]);
 
   // Cortesías emitidas (fuente real: tabla promoter_courtesies)
@@ -313,7 +319,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           particleCount: 70,
           spread: 70,
           origin: { y: 0.6 },
-          colors: ['#e2e8f0', '#a08d6f', '#cbd5e1', '#331413'],
+          colors: ['#f3e7cf', '#a08d6f', '#e8cf8f', '#331413'],
         });
       } catch {
         // Fallback
@@ -365,7 +371,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           }}
           className={`p-3.5 sm:p-4 rounded-xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
             activeTab === 'arcontes'
-              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_25px_rgba(226,232,240,0.15)]'
+              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_25px_rgba(232,207,143,0.15)]'
               : 'border-slate-800 bg-black/40 hover:border-slate-700'
           }`}
         >
@@ -393,7 +399,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           }}
           className={`p-3.5 sm:p-4 rounded-xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
             activeTab === 'tickets'
-              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
+              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(232,207,143,0.15)]'
               : 'border-slate-800 bg-black/40 hover:border-slate-700'
           }`}
         >
@@ -421,7 +427,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           }}
           className={`p-3.5 sm:p-4 rounded-xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
             activeTab === 'data'
-              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
+              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(232,207,143,0.15)]'
               : 'border-slate-800 bg-black/40 hover:border-slate-700'
           }`}
         >
@@ -449,7 +455,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           }}
           className={`p-3.5 sm:p-4 rounded-xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
             activeTab === 'event'
-              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(226,232,240,0.15)]'
+              ? 'border-slate-400 bg-red-950/70 shadow-[0_0_20px_rgba(232,207,143,0.15)]'
               : 'border-slate-800 bg-black/40 hover:border-slate-700'
           }`}
         >
@@ -680,7 +686,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
                 <div className={`px-4 py-2.5 rounded-xl border font-mono-code text-xs font-bold text-center ${
                   isCourtesyLimitReached
                     ? 'border-red-600 bg-red-950/90 text-red-300'
-                    : 'border-slate-700 bg-slate-900 text-slate-200 shadow-[0_0_15px_rgba(226,232,240,0.1)]'
+                    : 'border-slate-700 bg-slate-900 text-slate-200 shadow-[0_0_15px_rgba(232,207,143,0.1)]'
                 }`}>
                   <span className="block text-[10px] uppercase text-slate-400">CUPO UTILIZADO</span>
                   <span className="text-sm sm:text-base">
@@ -951,7 +957,12 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-             {userTickets.length === 0 ? (
+             {ticketsLoading ? (
+  <>
+    <TicketCardSkeleton />
+    <TicketCardSkeleton />
+  </>
+) : userTickets.length === 0 ? (
   <p className="text-xs text-slate-500 italic py-2 col-span-2">
     Aún no has adquirido tu entrada personal.
   </p>
@@ -993,17 +1004,17 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
             </p>
           )}
           <p className="text-slate-300">
-            Cuenta: <strong className="text-white font-mono-code">{acc.accountNumber}</strong>
+            Cuenta: <strong className="text-white font-code">{acc.accountNumber}</strong>
           </p>
           <p className="text-slate-300">
-            Cédula: <strong className="text-white font-mono-code">{acc.documentId}</strong>
+            Cédula: <strong className="text-white font-code">{acc.documentId}</strong>
           </p>
           <p className="text-slate-300">
             Total: <strong className="text-white">{formatMoney(ticket.totalPrice, ticket.currency)}</strong>
           </p>
           {ticket.paymentReference && (
             <p className="text-slate-300">
-              Descripción: <strong className="text-[#d8c7a3] font-mono-code tracking-widest">{ticket.paymentReference}</strong>
+              Descripción: <strong className="text-[#d8c7a3] font-code tracking-widest">{ticket.paymentReference}</strong>
             </p>
           )}
           {ticket.bankAccountId && (

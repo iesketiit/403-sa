@@ -158,8 +158,8 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
             base: {
               fontSize: '15px',
               fontFamily: "'Poppins', sans-serif",
-              color: '#f1f5f9',
-              '::placeholder': { color: '#64748b' },
+              color: '#fcf8f0',
+              '::placeholder': { color: '#857763' },
             },
             invalid: { color: '#f87171' },
           },

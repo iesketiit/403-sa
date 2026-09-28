@@ -45,7 +45,7 @@ const CircularRitualText: React.FC = () => (
     />
     <text
       className="font-marcellus uppercase"
-      style={{ fill: '#94a3b8', fontSize: '9.5px', letterSpacing: '0.35em', opacity: 0.75 }}
+      style={{ fill: '#ac9d84', fontSize: '9.5px', letterSpacing: '0.35em', opacity: 0.75 }}
     >
       <textPath href="#ritual-ring-path" startOffset="0%">
         SECRETA · SILENTIUM · SOLITUDO · EXCLUSIO ·
@@ -163,7 +163,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                 <button
                   onClick={handleExecuteRitual}
                   onMouseEnter={() => sound.playHover()}
-                  className="mt-4 text-[10px] sm:text-xs font-marcellus tracking-[0.45em] text-[#94a3b8] hover:text-[#f8fafc] transition-colors uppercase cursor-pointer"
+                  className="mt-4 text-[10px] sm:text-xs font-marcellus tracking-[0.45em] text-[#ac9d84] hover:text-[#f8fafc] transition-colors uppercase cursor-pointer"
                 >
                   <ScrambleText text="EFECTÚE EL RITUAL" duration={700} />
                 </button>

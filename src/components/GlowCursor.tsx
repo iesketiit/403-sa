@@ -203,7 +203,7 @@ export function GlowCursor() {
           75
         );
         radGrd.addColorStop(0, 'rgba(255, 140, 60, 0.18)');
-        radGrd.addColorStop(0.4, 'rgba(226, 232, 240, 0.05)');
+        radGrd.addColorStop(0.4, 'rgba(232,207,143, 0.05)');
         radGrd.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = radGrd;
         ctx.beginPath();

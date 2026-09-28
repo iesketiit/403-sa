@@ -237,7 +237,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
         particleCount: 60,
         spread: 60,
         origin: { y: 0.7 },
-        colors: ['#e2e8f0', '#a08d6f', '#331413'],
+        colors: ['#f3e7cf', '#a08d6f', '#331413'],
       });
     } catch {
       // Fallback
@@ -517,7 +517,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                   onChange={e => setFormData({ ...formData, fullName: e.target.value })}
                   onKeyDown={() => sound.playKeyType()}
                   placeholder="Tu nombre y apellido oficial"
-                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"
+                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(232,207,143,0.15)]"
                 />
               </div>
 
@@ -536,7 +536,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                   onChange={e => setFormData({ ...formData, city: e.target.value })}
                   onKeyDown={() => sound.playKeyType()}
                   placeholder="El territorio desde donde llegas"
-                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"
+                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(232,207,143,0.15)]"
                 />
               </div>
 
@@ -555,7 +555,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                   onChange={e => setFormData({ ...formData, email: stripSpaces(e.target.value) })}
                   onKeyDown={() => sound.playKeyType()}
                   placeholder="correo@ejemplo.com"
-                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"
+                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(232,207,143,0.15)]"
                 />
               </div>
 
@@ -574,7 +574,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                   onChange={e => setFormData({ ...formData, phone: e.target.value })}
                   onKeyDown={() => sound.playKeyType()}
                   placeholder="123456789"
-                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"
+                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(232,207,143,0.15)]"
                 />
               </div>
 
@@ -593,7 +593,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                   onChange={e => setFormData({ ...formData, instagram: e.target.value })}
                   onKeyDown={() => sound.playKeyType()}
                   placeholder="@usuario"
-                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(226,232,240,0.15)]"
+                  className="w-full px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all focus:shadow-[0_0_15px_rgba(232,207,143,0.15)]"
                 />
               </div>
 

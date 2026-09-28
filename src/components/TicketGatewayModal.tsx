@@ -39,6 +39,7 @@ import { sound } from '../utils/soundEngine';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { formatMoney, formatPhaseDate } from '../utils/money';
 import { DlocalGoWidget, DocumentType } from './DlocalGoWidget';
+import { Skeleton } from './Skeleton';
 
 const DOCUMENT_TYPE_OPTIONS: { value: DocumentType; label: string }[] = [
   { value: 'CI', label: 'Cédula' },
@@ -222,6 +223,63 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   }, [isOpen, eventId, tier, tierHasCapacity]);
   const soldOutForMe =
     !!availability && availability.available !== null && availability.available < seatsRequestedNow;
+
+  // Compra en pasos: Entrada → Personas (si hay acompañantes o Palco) → Pago.
+  const needsPeopleStep = isPalco ? groupSize > 1 : requiresCompanionData;
+  const steps: { key: 'entrada' | 'personas' | 'pago'; label: string }[] = [
+    { key: 'entrada', label: 'Entrada' },
+    ...(needsPeopleStep ? [{ key: 'personas' as const, label: 'Personas' }] : []),
+    { key: 'pago', label: 'Pago' },
+  ];
+  const [stepIndex, setStepIndex] = useState(0);
+  const safeStepIndex = Math.min(stepIndex, steps.length - 1);
+  const currentStep = steps[safeStepIndex].key;
+  const isLastStep = safeStepIndex === steps.length - 1;
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen) setStepIndex(0);
+  }, [isOpen]);
+
+  const goToStep = (index: number) => {
+    setStepIndex(index);
+    setErrorMsg('');
+    scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Mismas reglas que al pagar, pero revisadas al pasar de paso.
+  const validatePeople = (): string | null => {
+    if (isPalco) {
+      const missingIdx = palcoNames.findIndex(n => !n.trim() || n.trim().split(/\s+/).length < 2);
+      if (missingIdx !== -1) return `Escribe el nombre completo de la persona ${missingIdx + 2} del Palco.`;
+      return null;
+    }
+    if (requiresCompanionData && (!companion.fullName || !companion.instagram)) {
+      return 'Por favor completa todos los datos obligatorios de tu acompañante.';
+    }
+    if (requiresCompanion2Data && (!companion2.fullName || !companion2.instagram)) {
+      return 'Por favor completa todos los datos obligatorios de tu segundo acompañante.';
+    }
+    return null;
+  };
+
+  const goNext = () => {
+    if (currentStep === 'entrada' && soldOutForMe) {
+      setErrorMsg('Esa localidad está agotada. Únete a la lista de espera o elige otra.');
+      sound.playGlitch();
+      return;
+    }
+    if (currentStep === 'personas') {
+      const err = validatePeople();
+      if (err) {
+        setErrorMsg(err);
+        sound.playGlitch();
+        return;
+      }
+    }
+    sound.playClick();
+    goToStep(safeStepIndex + 1);
+  };
 
   const handleJoinWaitlist = async () => {
     if (!eventId) return;
@@ -511,7 +569,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       setCompletedTicket(newTicket);
       setCardApproved(true); // reutiliza la pantalla "pago aprobado" — ya está activa
       try {
-        confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 }, colors: ['#e2e8f0', '#a08d6f', '#cbd5e1', '#331413'] });
+        confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 }, colors: ['#f3e7cf', '#a08d6f', '#e8cf8f', '#331413'] });
       } catch {
         // Fallback
       }
@@ -646,7 +704,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
         particleCount: 80,
         spread: 70,
         origin: { y: 0.6 },
-        colors: ['#e2e8f0', '#a08d6f', '#cbd5e1', '#331413'],
+        colors: ['#f3e7cf', '#a08d6f', '#e8cf8f', '#331413'],
       });
     } catch {
       // Fallback
@@ -688,7 +746,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
             <X className="w-5 h-5" />
           </button>
 
-          <div className="overflow-y-auto p-5 sm:p-8">
+          <div ref={scrollRef} className="overflow-y-auto p-5 sm:p-8">
           {!completedTicket ? (
             <div>
               {/* Header */}
@@ -714,13 +772,66 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                 </div>
               )}
 
-              <form onSubmit={handleProcessPayment} className="space-y-6">
+              {/* Avance de la compra */}
+              <ol className="mb-6 flex items-center gap-2" aria-label="Pasos de la compra">
+                {steps.map((st, i) => {
+                  const done = i < safeStepIndex;
+                  const active = i === safeStepIndex;
+                  return (
+                    <li key={st.key} className="flex items-center gap-2 flex-1 last:flex-none">
+                      <button
+                        type="button"
+                        disabled={!done || !!cardPendingTicket}
+                        onClick={() => goToStep(i)}
+                        aria-current={active ? 'step' : undefined}
+                        className="flex items-center gap-2 disabled:cursor-default"
+                      >
+                        <span
+                          className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold border transition-all ${
+                            active
+                              ? 'bg-wine border-gold text-cream shadow-[0_0_14px_rgba(212,175,55,0.35)]'
+                              : done
+                              ? 'bg-gold/15 border-gold/60 text-gold-soft'
+                              : 'bg-black/40 border-slate-700 text-slate-500'
+                          }`}
+                        >
+                          {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : i + 1}
+                        </span>
+                        <span
+                          className={`text-[11px] font-marcellus tracking-widest uppercase ${
+                            active ? 'text-cream' : done ? 'text-gold-soft/80' : 'text-slate-500'
+                          }`}
+                        >
+                          {st.label}
+                        </span>
+                      </button>
+                      {i < steps.length - 1 && (
+                        <span className={`h-px flex-1 ${done ? 'bg-gold/50' : 'bg-slate-700'}`} />
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+
+              <form
+                onSubmit={e => {
+                  if (!isLastStep) {
+                    e.preventDefault();
+                    goNext();
+                    return;
+                  }
+                  handleProcessPayment(e);
+                }}
+                className="space-y-6"
+              >
+                {currentStep === 'entrada' && (
+                <>
                 {/* Step 1: Select Tier — un selector simple; al elegir una
                    entrada se muestra abajo todo su detalle (precio,
                    beneficios, fase de venta). */}
                 <div>
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2.5">
-                    1. Selecciona tu Tipo de Entrada
+                    Selecciona tu tipo de entrada
                   </label>
                   <select
                     id="ticket-tier-select"
@@ -849,7 +960,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <label className="text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase">
-                        2. ¿Cuántas entradas?
+                        ¿Cuántas entradas?
                       </label>
                       <span className="text-[11px] font-mono-code text-slate-400">
                         Máximo 3 por persona
@@ -867,7 +978,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           }}
                           className={`w-16 py-3 font-marcellus font-black text-xl transition-all ${
                             quantity === 1
-                              ? 'bg-red-950 text-slate-100 shadow-[0_0_12px_rgba(226,232,240,0.15)]'
+                              ? 'bg-red-950 text-slate-100 shadow-[0_0_12px_rgba(232,207,143,0.15)]'
                               : 'bg-black/40 text-slate-500 hover:text-slate-300'
                           }`}
                         >
@@ -882,7 +993,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           }}
                           className={`w-16 py-3 font-marcellus font-black text-xl border-l border-slate-700 transition-all ${
                             quantity === 2
-                              ? 'bg-red-950 text-slate-100 shadow-[0_0_12px_rgba(226,232,240,0.15)]'
+                              ? 'bg-red-950 text-slate-100 shadow-[0_0_12px_rgba(232,207,143,0.15)]'
                               : 'bg-black/40 text-slate-500 hover:text-slate-300'
                           }`}
                         >
@@ -897,7 +1008,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           }}
                           className={`w-16 py-3 font-marcellus font-black text-xl border-l border-slate-700 transition-all ${
                             quantity === 3
-                              ? 'bg-red-950 text-slate-100 shadow-[0_0_12px_rgba(226,232,240,0.15)]'
+                              ? 'bg-red-950 text-slate-100 shadow-[0_0_12px_rgba(232,207,143,0.15)]'
                               : 'bg-black/40 text-slate-500 hover:text-slate-300'
                           }`}
                         >
@@ -913,6 +1024,11 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </div>
                 )}
 
+                </>
+                )}
+
+                {currentStep === 'personas' && (
+                <>
                 {/* Step 2.5 (Palco): un campo de nombre completo por cada
                    acompañante — nada de correo/teléfono/IG, solo el nombre
                    con el que se identifica su entrada individual. */}
@@ -1031,12 +1147,17 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </motion.div>
                 )}
 
+                </>
+                )}
+
+                {currentStep === 'pago' && (
+                <>
                 {/* Step 3: Código de Arconte o Referido — si ya se aplicó
                    solo (porque usó uno válido al registrarse), se muestra
                    el aviso en vez del formulario manual. */}
                 <div>
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-1.5">
-                    3. ¿Tienes un Código de Arconte o Referido?
+                    ¿Tienes un código de Arconte o Referido?
                   </label>
                   {autoAppliedCode && promoApplied ? (
                     <p className="text-[11px] text-green-400 font-mono-code p-3 rounded-lg bg-green-950/20 border border-green-700/30 flex items-center gap-2">
@@ -1118,7 +1239,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                 <>
                 <div>
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
-                    4. Método de Pago
+                    Método de pago
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -1178,7 +1299,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                 {paymentMethod === 'card' && (
                   <div>
                     <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
-                      5. Pago con Tarjeta
+                      Pago con tarjeta
                     </label>
                     {!cardPendingTicket ? (
                       <div className="space-y-3">
@@ -1266,7 +1387,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                                     particleCount: 80,
                                     spread: 70,
                                     origin: { y: 0.6 },
-                                    colors: ['#e2e8f0', '#a08d6f', '#cbd5e1', '#331413'],
+                                    colors: ['#f3e7cf', '#a08d6f', '#e8cf8f', '#331413'],
                                   });
                                 } catch {
                                   // Fallback
@@ -1296,11 +1417,14 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                 {paymentMethod === 'transfer' && (
                 <div>
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
-                    4. Pago por Transferencia Bancaria
+                    Pago por transferencia bancaria
                   </label>
 
                   {loadingAccounts && (
-                    <p className="text-xs text-slate-500 font-mono-code">Cargando cuentas disponibles...</p>
+                    <div className="space-y-2" aria-label="Cargando cuentas disponibles">
+                      <Skeleton className="h-9 w-full" />
+                      <Skeleton className="h-28 w-full rounded-xl" />
+                    </div>
                   )}
 
                   {!loadingAccounts && bankAccounts.length === 0 && (
@@ -1358,7 +1482,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           <div>
                             <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Número de cuenta</span>
                             <div className="flex items-center gap-2">
-                              <span className="font-mono-code font-bold text-slate-100 tracking-wider">{selectedBankAccount.accountNumber}</span>
+                              <span className="font-code font-bold text-slate-100 tracking-wider">{selectedBankAccount.accountNumber}</span>
                               <button
                                 type="button"
                                 onClick={handleCopyAccount}
@@ -1371,7 +1495,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           </div>
                           <div>
                             <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Cédula</span>
-                            <span className="font-mono-code font-bold text-slate-100">{selectedBankAccount.documentId}</span>
+                            <span className="font-code font-bold text-slate-100">{selectedBankAccount.documentId}</span>
                           </div>
                         </div>
                         {selectedBankAccount.qrImageUrl && (
@@ -1411,7 +1535,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           Escribe en la descripción
                         </span>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono-code font-bold text-[#d8c7a3] tracking-widest text-sm">
+                          <span className="font-code font-bold text-[#d8c7a3] tracking-widest text-sm">
                             {paymentReference ?? '...'}
                           </span>
                           {paymentReference && (
@@ -1495,7 +1619,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <div>
                     <span className="text-xs text-slate-400 font-mono-code">TOTAL A PAGAR</span>
                     <div className="flex items-baseline gap-2">
-                      <span className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100 drop-shadow-[0_0_10px_rgba(226,232,240,0.3)]">
+                      <span className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100 drop-shadow-[0_0_10px_rgba(232,207,143,0.3)]">
                         {formatMoney(amountDueWithCardFee, currency)}
                       </span>
                       {(promoApplied || saldoToApply > 0) && (
@@ -1546,6 +1670,50 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     )}
                   </button>
                 </div>
+                </>
+                )}
+
+                {/* Navegación entre pasos */}
+                {!isLastStep && (
+                  <div className="flex items-center justify-between gap-3 pt-2">
+                    {safeStepIndex > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sound.playClick();
+                          goToStep(safeStepIndex - 1);
+                        }}
+                        className="px-5 py-3 rounded-xl border border-slate-700 text-slate-300 hover:border-gold/60 hover:text-cream font-marcellus text-xs tracking-widest uppercase transition-all"
+                      >
+                        Atrás
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-slate-500 font-mono-code">
+                        {formatMoney(subtotal, currency)} · {isPalco ? `Palco · ${groupSize} personas` : `${quantity} ${quantity === 1 ? 'entrada' : 'entradas'}`}
+                      </span>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={currentStep === 'entrada' && soldOutForMe}
+                      className="flex items-center gap-2 px-7 py-3.5 bg-wine hover:bg-wine-bright border border-gold/40 hover:border-gold text-cream font-marcellus text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all disabled:opacity-40"
+                    >
+                      Continuar
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+                {isLastStep && safeStepIndex > 0 && !cardPendingTicket && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      goToStep(safeStepIndex - 1);
+                    }}
+                    className="text-[11px] text-slate-400 underline underline-offset-2 hover:text-cream"
+                  >
+                    ← Volver a {steps[safeStepIndex - 1].label.toLowerCase()}
+                  </button>
+                )}
               </form>
             </div>
           ) : (
@@ -1603,7 +1771,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     <div>
                       <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Número de cuenta</span>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono-code font-bold text-slate-100 tracking-wider">
+                        <span className="font-code font-bold text-slate-100 tracking-wider">
                           {selectedBankAccount.accountNumber}
                         </span>
                         <button
@@ -1618,7 +1786,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     </div>
                     <div>
                       <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Cédula</span>
-                      <span className="font-mono-code font-bold text-slate-100">{selectedBankAccount.documentId}</span>
+                      <span className="font-code font-bold text-slate-100">{selectedBankAccount.documentId}</span>
                     </div>
                   </div>
                   {selectedBankAccount.qrImageUrl && (
@@ -1733,14 +1901,14 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   )}
                   <div className="flex justify-between">
                     <span className="text-slate-400 font-mono-code">CÓDIGO PASE:</span>
-                    <span className="font-mono-code text-red-400">{completedTicket.id}</span>
+                    <span className="font-code text-red-400">{completedTicket.id}</span>
                   </div>
                 </div>
 
                 {/* Animated Hologram QR representation */}
                 <div className="my-5 p-4 rounded-xl bg-black border border-slate-800 flex flex-col items-center justify-center relative overflow-hidden">
                   <div className="absolute inset-0 bg-gradient-to-r from-red-600/10 via-slate-500/10 to-red-600/10 animate-pulse" />
-                  <QrCode className="w-28 h-28 text-slate-500 opacity-40 drop-shadow-[0_0_12px_rgba(226,232,240,0.3)]" />
+                  <QrCode className="w-28 h-28 text-slate-500 opacity-40 drop-shadow-[0_0_12px_rgba(232,207,143,0.3)]" />
                   <span className="mt-2 text-[9px] font-mono-code text-slate-400 tracking-widest uppercase">
                     {cardApproved ? 'ACTIVO' : 'SE ACTIVA AL APROBAR TU TRANSFERENCIA'}
                   </span>

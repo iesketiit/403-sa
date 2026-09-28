@@ -96,7 +96,7 @@ export const PalcoTicketsModal: React.FC<PalcoTicketsModalProps> = ({
                           {holderName}
                           {idx === 0 && <span className="ml-1.5 text-[10px] text-amber-300 font-mono-code">(Titular)</span>}
                         </p>
-                        <p className="text-[10px] font-mono-code text-slate-500">Pase ID: {ticket.id}</p>
+                        <p className="text-[10px] font-code text-slate-500">Pase ID: {ticket.id}</p>
                       </div>
                     </div>
                     {isPending ? (

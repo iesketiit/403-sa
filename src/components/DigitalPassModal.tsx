@@ -10,7 +10,8 @@ import {
   QrCode as QrIcon, 
   Check, 
   ExternalLink,
-  Lock
+  Lock,
+  Instagram
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { sound } from '../utils/soundEngine';
@@ -18,6 +19,7 @@ import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { MaskReassemble } from './MaskReassemble';
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { EventIcon } from '../types';
+import { renderPassStory } from '../utils/passStory';
 
 export interface PassData {
   id: string;
@@ -46,6 +48,7 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
   const [isGeneratingPng, setIsGeneratingPng] = useState(false);
+  const [isGeneratingStory, setIsGeneratingStory] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Intro: la máscara rota se reconstruye antes de revelar el pase — cada
@@ -147,6 +150,45 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
   const handleClose = () => {
     sound.playModalClose();
     onClose();
+  };
+
+  // Historia 1080×1920 para Instagram — SIN QR ni código: se puede
+  // publicar sin que nadie pueda usar la entrada. En celular abre el panel
+  // de compartir (directo a Instagram); en computadora se descarga.
+  const handleStory = async () => {
+    sound.playClick();
+    setIsGeneratingStory(true);
+    try {
+      const blob = await renderPassStory({
+        city: pass.city,
+        tierName: pass.tierName,
+        dateIso: pass.dateIso,
+        firstName: pass.holderName.trim().split(/\s+/)[0],
+      });
+      if (!blob) return;
+      const file = new File([blob], `403-${pass.city}-historia.png`, { type: 'image/png' });
+      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+      if (nav.share && nav.canShare?.({ files: [file] })) {
+        try {
+          await nav.share({ files: [file], text: 'NO TODOS ENTRAN. #Código403' });
+          return;
+        } catch {
+          // canceló el panel de compartir: se descarga igual abajo
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error generando la historia:', err);
+    } finally {
+      setIsGeneratingStory(false);
+    }
   };
 
   const handleDownloadPng = async () => {
@@ -331,7 +373,7 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
                 if (t) updateTiltFromPoint(t.clientX, t.clientY);
               }}
               onTouchEnd={resetTilt}
-              className="holographic-card p-5 pt-8 rounded-2xl bg-gradient-to-b from-[#1c0408] via-[#0c0204] to-black border border-slate-600/80 shadow-[0_0_30px_rgba(226,232,240,0.12)] relative overflow-hidden"
+              className="holographic-card p-5 pt-8 rounded-2xl bg-gradient-to-b from-[#1c0408] via-[#0c0204] to-black border border-slate-600/80 shadow-[0_0_30px_rgba(232,207,143,0.12)] relative overflow-hidden"
               style={{
                 transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
                 transformStyle: 'preserve-3d',
@@ -366,7 +408,7 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
             <div
               className="absolute inset-0 pointer-events-none mix-blend-screen"
               style={{
-                background: `linear-gradient(${105 + tilt.ry * 2}deg, transparent 30%, rgba(226,232,240,${0.05 + Math.abs(tilt.rx + tilt.ry) / 220}) 45%, rgba(160,141,111,${0.08 + Math.abs(tilt.rx) / 180}) 50%, rgba(226,232,240,${0.05 + Math.abs(tilt.rx + tilt.ry) / 220}) 55%, transparent 70%)`,
+                background: `linear-gradient(${105 + tilt.ry * 2}deg, transparent 30%, rgba(232,207,143,${0.05 + Math.abs(tilt.rx + tilt.ry) / 220}) 45%, rgba(160,141,111,${0.08 + Math.abs(tilt.rx) / 180}) 50%, rgba(232,207,143,${0.05 + Math.abs(tilt.rx + tilt.ry) / 220}) 55%, transparent 70%)`,
                 transition: tilt.rx === 0 && tilt.ry === 0 ? 'background 0.4s ease-out' : 'none',
               }}
             />
@@ -421,14 +463,15 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
                   <div className="w-6 h-6 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
                 </div>
               )}
-              <span className="text-[10px] font-mono-code text-green-400 font-bold mt-2.5 flex items-center gap-1.5 relative z-10">
+              <span className="text-[10px] font-mono-code text-[#e8cf8f] font-bold mt-2.5 flex items-center gap-1.5 relative z-10">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>CRIPTOGRAMA VÁLIDO • PROTOCOLO 403</span>
               </span>
             </div>
 
             <div className="text-center mt-3 relative">
-              <span className="text-[10px] font-mono-code text-slate-500">
+              <span className="block font-marcellus text-[11px] tracking-[0.45em] text-[#d4af37] mb-1">NO TODOS ENTRAN</span>
+              <span className="text-[10px] font-code text-slate-500">
                 Pase ID: {pass.id} • Prohibida su duplicación
               </span>
             </div>
@@ -439,7 +482,7 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
               className="absolute bottom-3 right-3 w-9 h-9 rounded-full border border-slate-500/50 flex items-center justify-center text-[7px] font-mono-code text-slate-300/70 pointer-events-none"
               style={{
                 background:
-                  'conic-gradient(from 45deg, rgba(226,232,240,0.15), rgba(160,141,111,0.2), rgba(226,232,240,0.15), rgba(148,163,184,0.15), rgba(226,232,240,0.15))',
+                  'conic-gradient(from 45deg, rgba(232,207,143,0.15), rgba(160,141,111,0.2), rgba(232,207,143,0.15), rgba(148,163,184,0.15), rgba(232,207,143,0.15))',
               }}
             >
               403
@@ -453,7 +496,7 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
             <button
               onClick={handleDownloadPng}
               disabled={isGeneratingPng || !qrDataUrl}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-red-950 via-[#26050c] to-black hover:from-red-900 hover:to-[#350711] border border-slate-600 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-bold tracking-widest uppercase flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_0_20px_rgba(226,232,240,0.1)]"
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-red-950 via-[#26050c] to-black hover:from-red-900 hover:to-[#350711] border border-slate-600 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-bold tracking-widest uppercase flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_0_20px_rgba(232,207,143,0.1)]"
             >
               {isGeneratingPng ? (
                 <>
@@ -464,6 +507,25 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
                 <>
                   <Download className="w-4 h-4 text-slate-200" />
                   <span>DESCARGAR PASE DIGITAL (PNG HD)</span>
+                </>
+              )}
+            </button>
+
+            {/* Historia para Instagram (sin QR) */}
+            <button
+              onClick={handleStory}
+              disabled={isGeneratingStory}
+              className="w-full py-3 px-4 rounded-xl border border-[#d4af37]/50 hover:border-[#d4af37] bg-black/60 text-[#e8cf8f] font-marcellus text-xs font-bold tracking-widest uppercase flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+            >
+              {isGeneratingStory ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-[#e8cf8f] border-t-transparent rounded-full animate-spin" />
+                  <span>Creando tu historia...</span>
+                </>
+              ) : (
+                <>
+                  <Instagram className="w-4 h-4" />
+                  <span>Historia para Instagram (sin QR)</span>
                 </>
               )}
             </button>

@@ -61,7 +61,7 @@ export function MysticBackground() {
     const particleDensity = (width * height) / 9000;
     const particleCount = Math.round(Math.min(220, Math.max(55, particleDensity)));
     const particles: MysticParticle[] = [];
-    const colors = ['#e61919', '#b31010', '#ff3333', '#f1f5f9', '#cbd5e1', '#800a0a'];
+    const colors = ['#e61919', '#b31010', '#ff3333', '#fcf8f0', '#e8cf8f', '#800a0a'];
     // En pantallas grandes también agrandamos un poco cada partícula y su
     // brillo para que sigan siendo visibles a distancia normal de un monitor.
     const sizeBoost = Math.min(1.6, Math.max(1, Math.sqrt((width * height) / (390 * 844))));
