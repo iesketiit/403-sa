@@ -10,6 +10,9 @@ import {
   PublicEventSummary,
   BankAccount,
   CityBlogPost,
+  TierAvailability,
+  WaitlistEntry,
+  TicketUpgrade,
 } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -97,6 +100,8 @@ const mapTicket = (row: any): PurchasedTicket => ({
   receiptPath: row.receipt_path ?? undefined,
   receiptUploadedAt: row.receipt_uploaded_at ?? undefined,
   expiredAt: row.expired_at ?? undefined,
+  holderNameChanges: row.holder_name_changes ?? 0,
+  checkedInAt: row.checked_in_at ?? undefined,
   groupBatchId: row.group_batch_id ?? undefined,
   groupHolderName: row.group_holder_name ?? undefined,
   isGroupPrimary: row.is_group_primary ?? undefined,
@@ -601,7 +606,8 @@ const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'i
 // propio usuario) y lo asocia a la compra pendiente desde el servidor.
 export const uploadTransferReceipt = async (
   ticketId: string,
-  file: File
+  file: File,
+  kind: 'ticket' | 'upgrade' = 'ticket'
 ): Promise<{ receiptPath?: string; receiptUploadedAt?: string; error?: string }> => {
   if (file.size > RECEIPT_MAX_BYTES) return { error: 'El archivo pesa más de 8 MB. Sube una captura más liviana.' };
   const type = (file.type || '').toLowerCase();
@@ -620,9 +626,150 @@ export const uploadTransferReceipt = async (
     .upload(path, file, { upsert: false, contentType: type || undefined });
   if (upErr) return { error: 'No se pudo subir el comprobante. Revisa tu conexión e intenta de nuevo.' };
 
-  const { data, error } = await supabase.rpc('attach_transfer_receipt', { p_ticket_id: ticketId, p_path: path });
+  const { data, error } =
+    kind === 'upgrade'
+      ? await supabase.rpc('attach_upgrade_receipt', { p_upgrade_id: ticketId, p_path: path })
+      : await supabase.rpc('attach_transfer_receipt', { p_ticket_id: ticketId, p_path: path });
   if (error) return { error: error.message || 'No se pudo guardar el comprobante.' };
   return { receiptPath: path, receiptUploadedAt: typeof data === 'string' ? data : new Date().toISOString() };
+};
+
+// ---------------------------------------------------------------------------
+// Lista de espera, mejoras de entrada y cambio de nombre del acompañante
+// ---------------------------------------------------------------------------
+
+const rpcError = (error: { message?: string } | null, fallback: string) => {
+  const msg = error?.message || '';
+  if (msg.includes('TIER_SOLD_OUT')) return 'Esa localidad está agotada en este momento.';
+  return msg || fallback;
+};
+
+const mapAvailability = (d: any): TierAvailability => ({
+  capacity: Number(d?.capacity ?? 0),
+  sold: Number(d?.sold ?? 0),
+  held: Number(d?.held ?? 0),
+  available: d?.available == null ? null : Number(d.available),
+  waitlistStatus: d?.waitlistStatus ?? null,
+  waitlistPosition: d?.waitlistPosition ?? null,
+  holdUntil: d?.holdUntil ?? null,
+  waitlistSeats: d?.waitlistSeats ?? null,
+});
+
+// Cupos disponibles para quien pregunta (descuenta lo reservado por la
+// lista de espera para otros). null si el SQL aún no se corrió.
+export const getTierAvailability = async (eventId: string, tierId: string): Promise<TierAvailability | null> => {
+  const { data, error } = await supabase.rpc('tier_availability', { p_event_id: eventId, p_tier: tierId });
+  if (error || !data) return null;
+  return mapAvailability(data);
+};
+
+export const joinWaitlist = async (
+  eventId: string,
+  tierId: string,
+  seats: number
+): Promise<{ data?: TierAvailability; error?: string }> => {
+  const { data, error } = await supabase.rpc('join_waitlist', { p_event_id: eventId, p_tier: tierId, p_seats: seats });
+  if (error || !data) return { error: rpcError(error, 'No se pudo unir a la lista de espera.') };
+  return { data: mapAvailability(data) };
+};
+
+export const leaveWaitlist = async (eventId: string, tierId: string): Promise<{ error?: string }> => {
+  const { error } = await supabase.rpc('leave_waitlist', { p_event_id: eventId, p_tier: tierId });
+  return error ? { error: rpcError(error, 'No se pudo salir de la lista.') } : {};
+};
+
+export const getMyWaitlist = async (eventId: string): Promise<WaitlistEntry[]> => {
+  const { data, error } = await supabase
+    .from('tier_waitlist')
+    .select('id, event_id, tier_id, seats, status, hold_until, created_at')
+    .eq('event_id', eventId)
+    .in('status', ['waiting', 'offered'])
+    .order('created_at', { ascending: true });
+  if (error || !data) return [];
+  return data
+    .map((r: any) => ({
+      id: r.id,
+      eventId: r.event_id,
+      tierId: r.tier_id,
+      seats: r.seats,
+      status: r.status,
+      holdUntil: r.hold_until ?? undefined,
+      createdAt: r.created_at,
+    }))
+    .filter((w: WaitlistEntry) => w.status === 'waiting' || !w.holdUntil || new Date(w.holdUntil) > new Date());
+};
+
+const mapUpgrade = (r: any): TicketUpgrade => ({
+  id: r.id,
+  ticketId: r.ticket_id,
+  eventId: r.event_id ?? undefined,
+  fromTier: r.from_tier,
+  fromTierName: r.from_tier_name ?? undefined,
+  toTier: r.to_tier,
+  toTierName: r.to_tier_name ?? undefined,
+  priceDifference: Number(r.price_difference),
+  cardFee: Number(r.card_fee ?? 0),
+  amount: Number(r.amount),
+  currency: r.currency ?? 'USD',
+  method: r.method,
+  status: r.status,
+  bankAccountId: r.bank_account_id ?? undefined,
+  transferBank: r.transfer_bank ?? undefined,
+  paymentReference: r.payment_reference ?? undefined,
+  receiptPath: r.receipt_path ?? undefined,
+  receiptUploadedAt: r.receipt_uploaded_at ?? undefined,
+  expiredAt: r.expired_at ?? undefined,
+  createdAt: r.created_at,
+});
+
+export const requestTicketUpgrade = async (input: {
+  ticketId: string;
+  toTier: string;
+  method: 'transfer' | 'card';
+  bankAccountId?: string;
+  transferBank?: 'pichincha' | 'otro';
+}): Promise<{ data?: TicketUpgrade; error?: string }> => {
+  const { data, error } = await supabase.rpc('request_ticket_upgrade', {
+    p_ticket_id: input.ticketId,
+    p_to_tier: input.toTier,
+    p_method: input.method,
+    p_bank_account_id: input.bankAccountId ?? null,
+    p_transfer_bank: input.transferBank ?? null,
+  });
+  if (error || !data) return { error: rpcError(error, 'No se pudo solicitar la mejora.') };
+  return { data: mapUpgrade(Array.isArray(data) ? data[0] : data) };
+};
+
+export const getMyUpgrades = async (): Promise<TicketUpgrade[]> => {
+  const { data, error } = await supabase
+    .from('ticket_upgrades')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error || !data) return [];
+  return data.map(mapUpgrade);
+};
+
+export const cancelTicketUpgrade = async (upgradeId: string): Promise<{ error?: string }> => {
+  const { error } = await supabase.rpc('cancel_ticket_upgrade', { p_upgrade_id: upgradeId });
+  return error ? { error: rpcError(error, 'No se pudo cancelar.') } : {};
+};
+
+export const verifyDlocalGoUpgrade = async (
+  upgradeId: string
+): Promise<{ approved?: boolean; pending?: boolean; error?: string }> => {
+  const { data, error } = await supabase.functions.invoke('dlocalgo-verify-status', { body: { upgradeId } });
+  if (error) return { error: error.message || 'No se pudo confirmar el pago.' };
+  if (data?.error) return { error: data.error };
+  return { approved: !!data?.approved, pending: !!data?.pending };
+};
+
+export const renameCompanionTicket = async (
+  ticketId: string,
+  newName: string
+): Promise<{ name?: string; error?: string }> => {
+  const { data, error } = await supabase.rpc('rename_companion_ticket', { p_ticket_id: ticketId, p_new_name: newName });
+  if (error || typeof data !== 'string') return { error: rpcError(error, 'No se pudo cambiar el nombre.') };
+  return { name: data };
 };
 
 // Transferencia que ya pasó 48 h sin comprobante ni aprobación: el
@@ -726,6 +873,9 @@ export const savePurchasedTicket = async (
     if (error?.message?.includes('INSUFFICIENT_SALDO_403')) {
       return { error: 'Tu Saldo 403 ya no alcanza para esto — actualiza la página e intenta de nuevo.' };
     }
+    if (error?.message?.includes('TIER_SOLD_OUT')) {
+      return { error: 'Esa localidad se acaba de agotar. Puedes unirte a la lista de espera y te avisamos si se libera un cupo.' };
+    }
     return { error: error?.message || 'No se pudo registrar la compra.' };
   }
   const mappedTicket = mapTicket(data);
@@ -817,6 +967,9 @@ export const savePalcoPurchase = async (
     }
     if (error?.message?.includes('INSUFFICIENT_SALDO_403')) {
       return { error: 'Tu Saldo 403 ya no alcanza para esto — actualiza la página e intenta de nuevo.' };
+    }
+    if (error?.message?.includes('TIER_SOLD_OUT')) {
+      return { error: 'Esa localidad se acaba de agotar. Puedes unirte a la lista de espera y te avisamos si se libera un cupo.' };
     }
     return { error: error?.message || 'No se pudo registrar la compra del Palco.' };
   }

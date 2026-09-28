@@ -63,7 +63,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // deno-lint-ignore no-explicit-any
 export async function findPurchaseIdForPayment(admin: any, payment: DlocalPayment): Promise<string | null> {
   const orderId = String(payment.order_id ?? '');
-  if (!orderId) return null;
+  if (!orderId || orderId.startsWith('U')) return null;
 
   const { data: byOrder } = await admin
     .from('purchased_tickets')
@@ -123,4 +123,40 @@ export async function approveCardPurchase(admin: any, purchaseId: string, paymen
     return true;
   }
   return false;
+}
+
+// ---------------------------------------------------------------------------
+// Mejoras de entrada (order_id "U<id de la mejora>-<sufijo>")
+// ---------------------------------------------------------------------------
+
+export const isUpgradeOrder = (orderId: unknown) => String(orderId ?? '').startsWith('U');
+
+// deno-lint-ignore no-explicit-any
+export async function findUpgradeIdForPayment(admin: any, payment: DlocalPayment): Promise<string | null> {
+  const orderId = String(payment.order_id ?? '');
+  if (!isUpgradeOrder(orderId)) return null;
+
+  const { data: byOrder } = await admin
+    .from('ticket_upgrades')
+    .select('id')
+    .eq('dlocalgo_order_id', orderId)
+    .maybeSingle();
+  if (byOrder?.id) return byOrder.id;
+
+  const candidate = orderId.slice(1, 37);
+  if (!UUID_RE.test(candidate)) return null;
+  const { data: byId } = await admin.from('ticket_upgrades').select('id').eq('id', candidate).maybeSingle();
+  return byId?.id ?? null;
+}
+
+// Cambia la localidad de la entrada (una sola vez; la función SQL es
+// idempotente). Devuelve true si la aplicó ahora.
+// deno-lint-ignore no-explicit-any
+export async function approveUpgrade(admin: any, upgradeId: string, paymentId: string | null): Promise<boolean> {
+  const { data, error } = await admin.rpc('apply_ticket_upgrade', {
+    p_upgrade_id: upgradeId,
+    p_payment_id: paymentId,
+  });
+  if (error) throw new Error(error.message);
+  return data === true;
 }

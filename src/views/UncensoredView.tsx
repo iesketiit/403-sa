@@ -4,6 +4,7 @@ import { ScreenView, EventConfig } from '../types';
 import { sound } from '../utils/soundEngine';
 import { ShatteringMask } from '../components/ShatteringMask';
 import { useUncensoredFont, FlickerWord, UncensoredStyles, ScrambleHeading } from '../utils/uncensoredEffects';
+import { SmartImage } from '../components/SmartImage';
 
 interface UncensoredViewProps {
   eventConfig: EventConfig;
@@ -193,7 +194,7 @@ export const UncensoredView: React.FC<UncensoredViewProps> = ({ eventConfig, onN
             {eventConfig.specialLogoUrl && (
               <>
                 <span className="text-[#DC3A16] text-sm">×</span>
-                <img src={eventConfig.specialLogoUrl} alt="" className="h-7 w-auto object-contain" />
+                <SmartImage src={eventConfig.specialLogoUrl} transform={{ height: 112, resize: 'contain', quality: 85 }} alt="" className="h-7 w-auto object-contain" />
               </>
             )}
           </button>

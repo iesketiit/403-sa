@@ -59,7 +59,10 @@ function loadDlocalGoScript(): Promise<void> {
 export type DocumentType = 'CI' | 'PASSPORT' | 'RUC' | 'OTRO';
 
 interface DlocalGoWidgetProps {
-  pendingPurchaseId: string;
+  /** Compra pendiente a cobrar… */
+  pendingPurchaseId?: string;
+  /** …o mejora de entrada a cobrar (una de las dos). */
+  upgradeId?: string;
   buyerEmail: string;
   buyerFirstName: string;
   buyerLastName: string;
@@ -80,6 +83,7 @@ interface DlocalGoWidgetProps {
 // dLocal Go desde nuestro servidor, nunca confiando en el navegador.
 export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
   pendingPurchaseId,
+  upgradeId,
   buyerEmail,
   buyerFirstName,
   buyerLastName,
@@ -100,12 +104,14 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
   // rechazada, se sube este contador y el formulario se vuelve a preparar
   // para probar con otra tarjeta sin salir de la compra.
   const [attempt, setAttempt] = useState(0);
+  const targetId = upgradeId ?? pendingPurchaseId ?? '';
+  const targetBody = upgradeId ? { upgradeId } : { pendingPurchaseId };
 
   useEffect(() => {
     let cancelled = false;
 
     async function init() {
-      const initKey = `${pendingPurchaseId}:${attempt}`;
+      const initKey = `${targetId}:${attempt}`;
       if (initedForRef.current === initKey) return;
       setStatus('loading');
       setInstallments([]);
@@ -121,14 +127,18 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
         await loadDlocalGoScript();
 
         const { data, error } = await supabase.functions.invoke('dlocalgo-create-payment', {
-          body: { pendingPurchaseId },
+          body: targetBody,
         });
 
         if (cancelled) return;
 
         if (error || !data?.merchantCheckoutToken) {
+          // El mensaje real del servidor viene en el cuerpo de la respuesta.
+          const ctxBody = error
+            ? await (error as { context?: Response }).context?.json?.().catch(() => null)
+            : null;
           setStatus('error');
-          onError((data as any)?.error || error?.message || 'No se pudo iniciar el pago.');
+          onError(ctxBody?.error || (data as any)?.error || error?.message || 'No se pudo iniciar el pago.');
           return;
         }
 
@@ -179,7 +189,7 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingPurchaseId, attempt]);
+  }, [targetId, attempt]);
 
   const handlePay = async () => {
     if (!window.dlocalGo || !cardFieldRef.current || submitting) return;
@@ -193,7 +203,7 @@ export const DlocalGoWidget: React.FC<DlocalGoWidgetProps> = ({
 
       const { data, error } = await supabase.functions.invoke('dlocalgo-confirm', {
         body: {
-          pendingPurchaseId,
+          ...targetBody,
           cardToken: tokenResp.token,
           clientFirstName: buyerFirstName,
           clientLastName: buyerLastName,

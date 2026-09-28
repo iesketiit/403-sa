@@ -35,17 +35,20 @@ import { Countdown } from '../components/Countdown';
 import { TicketGatewayModal } from '../components/TicketGatewayModal';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { PalcoTicketsModal } from '../components/PalcoTicketsModal';
+import { TicketUpgradeModal } from '../components/TicketUpgradeModal';
+import { CompanionRenameModal } from '../components/CompanionRenameModal';
 import { CityBlogPostModal } from '../components/CityBlogPostModal';
 import { PurchaseUrgencyBanner } from '../components/PurchaseUrgencyBanner';
 import { UncensoredStyles, useUncensoredFont } from '../utils/uncensoredEffects';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { buildGoogleMapsUrl, buildAppleMapsUrl } from '../utils/maps';
-import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CityBlogPost } from '../types';
-import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts, isTransferStale } from '../utils/api';
+import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CityBlogPost, TicketUpgrade, WaitlistEntry, TierAvailability } from '../types';
+import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts, isTransferStale, getMyUpgrades, getMyWaitlist, getTierAvailability, leaveWaitlist } from '../utils/api';
 import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
 import { formatMoney } from '../utils/money';
 import { sound } from '../utils/soundEngine';
+import { SmartImage } from '../components/SmartImage';
 
 // Registro local (por navegador) de qué pases ya mostraron la animación de
 // "sello" al pasar a válidos, para no repetirla en cada recarga de página.
@@ -229,6 +232,76 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   useEffect(() => {
     getPurchasedTickets(currentUser.id).then(setUserTickets);
   }, [currentUser.id]);
+
+  // Mejoras de entrada (pagar la diferencia a una localidad superior).
+  const [upgrades, setUpgrades] = useState<TicketUpgrade[]>([]);
+  const [upgradeTicket, setUpgradeTicket] = useState<PurchasedTicket | null>(null);
+  // Cambio de nombre del acompañante.
+  const [renameTicket, setRenameTicket] = useState<PurchasedTicket | null>(null);
+  // Lista de espera (localidades agotadas).
+  const [waitlist, setWaitlist] = useState<(WaitlistEntry & { availability?: TierAvailability | null })[]>([]);
+
+  useEffect(() => {
+    getMyUpgrades().then(setUpgrades);
+  }, [currentUser.id]);
+
+  const loadWaitlist = React.useCallback(async () => {
+    if (!eventConfig.id) return;
+    const entries = await getMyWaitlist(eventConfig.id);
+    const withAv = await Promise.all(
+      entries.map(async e => ({ ...e, availability: await getTierAvailability(eventConfig.id, e.tierId) }))
+    );
+    setWaitlist(withAv);
+  }, [eventConfig.id]);
+
+  useEffect(() => {
+    loadWaitlist();
+  }, [loadWaitlist, currentUser.id]);
+
+  const pendingUpgradeFor = (ticketId: string) =>
+    upgrades.find(u => u.ticketId === ticketId && u.status === 'pending' && u.method === 'transfer');
+
+  const eventDateMs = eventConfig.targetDate ? new Date(eventConfig.targetDate).getTime() : NaN;
+  const renameWindowOpen = Number.isNaN(eventDateMs) || Date.now() < eventDateMs - 48 * 3600 * 1000;
+
+  // Entrada de un acompañante (no la del titular), aún sin usar y sin su
+  // cambio de nombre gastado.
+  const canRename = (t: PurchasedTicket) =>
+    renameWindowOpen &&
+    !t.isGroupPrimary &&
+    !!t.groupHolderName &&
+    (t.status === 'valid' || t.status === 'pending_verification') &&
+    !t.checkedInAt &&
+    (t.holderNameChanges ?? 0) < 1;
+
+  // Entrada activa, sin usar, de una localidad normal con otra más cara
+  // disponible para subir.
+  const canUpgrade = (t: PurchasedTicket) => {
+    if (t.status !== 'valid' || t.checkedInAt) return false;
+    const from = eventConfig.ticketTiers.find(x => x.id === t.ticketTier);
+    if (!from || from.isGroupTier) return false;
+    return eventConfig.ticketTiers.some(x => !x.isGroupTier && x.price > from.price);
+  };
+
+  const handleUpgradeChanged = (upgrade: TicketUpgrade | null, ticketId: string) => {
+    setUpgrades(prev => {
+      const rest = prev.filter(u => !(u.ticketId === ticketId && u.status === 'pending'));
+      return upgrade ? [upgrade, ...rest] : rest;
+    });
+  };
+
+  const handleUpgraded = (ticketId: string, toTier: string, toTierName: string) => {
+    setUserTickets(prev => prev.map(t => (t.id === ticketId ? { ...t, ticketTier: toTier, tierName: toTierName } : t)));
+    getMyUpgrades().then(setUpgrades);
+  };
+
+  const handleRenamed = (ticketId: string, newName: string) => {
+    setUserTickets(prev =>
+      prev.map(t =>
+        t.id === ticketId ? { ...t, groupHolderName: newName, holderNameChanges: (t.holderNameChanges ?? 0) + 1 } : t
+      )
+    );
+  };
 
   // Se llama además de handleTicketPurchased cuando la compra es un Palco
   // (varias filas de una sola vez) — y de nuevo cuando dLocal Go aprueba el
@@ -650,6 +723,61 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
 
             </div>
 
+            {/* Lista de espera: localidades agotadas en las que está anotado */}
+            {waitlist.length > 0 && (
+              <div className="space-y-2">
+                {waitlist.map(w => {
+                  const tierName = eventConfig.ticketTiers.find(t => t.id === w.tierId)?.name ?? w.tierId;
+                  const offered =
+                    w.status === 'offered' && w.holdUntil && new Date(w.holdUntil).getTime() > Date.now();
+                  return offered ? (
+                    <div
+                      key={w.id}
+                      className="p-4 rounded-2xl bg-gradient-to-r from-green-950/40 to-black border border-green-600/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div>
+                        <p className="font-marcellus text-sm font-bold text-green-200">Se liberó un cupo en {tierName}</p>
+                        <p className="text-[11px] text-slate-300 font-mono-code">
+                          Reservado para ti hasta las{' '}
+                          {new Date(w.holdUntil!).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })}. Después pasa al siguiente.
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          sound.playClick();
+                          setSelectedTier(w.tierId);
+                          setIsGatewayOpen(true);
+                        }}
+                        className="shrink-0 px-5 py-2.5 rounded-lg bg-green-800 hover:bg-green-700 text-white font-marcellus text-xs font-bold tracking-widest uppercase transition-all"
+                      >
+                        Comprar ahora
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      key={w.id}
+                      className="p-3 rounded-xl bg-black/50 border border-[#a08d6f]/40 flex items-center justify-between gap-3"
+                    >
+                      <p className="text-[11px] text-[#d8c7a3] font-mono-code">
+                        Lista de espera · {tierName}
+                        {w.availability?.waitlistPosition ? ` · eres el #${w.availability.waitlistPosition}` : ''}. Te avisamos por WhatsApp si se libera un cupo.
+                      </p>
+                      <button
+                        onClick={async () => {
+                          sound.playClick();
+                          await leaveWaitlist(w.eventId, w.tierId);
+                          loadWaitlist();
+                        }}
+                        className="shrink-0 text-[10px] text-slate-400 underline underline-offset-2 hover:text-slate-200"
+                      >
+                        Salir
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {/* List of Purchased Tickets */}
             <div>
               <h3 className="font-marcellus text-lg font-bold text-slate-200 mb-4 flex items-center gap-2">
@@ -884,8 +1012,9 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                                     </p>
                                   )}
                                   {acc.qrImageUrl && (
-                                    <img
+                                    <SmartImage
                                       src={acc.qrImageUrl}
+                                      transform={{ width: 200, height: 200, resize: 'contain', quality: 90 }}
                                       alt={`QR de pago — ${acc.bankName}`}
                                       className="w-16 h-16 rounded-lg object-cover border border-slate-700 mt-1"
                                     />
@@ -944,6 +1073,49 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                           <Stamp className="w-3.5 h-3.5 text-red-400" />
                           <span>Ver & Descargar Pase Digital HD</span>
                         </button>
+                      )}
+
+                      {/* Mejorar localidad / cambiar nombre del acompañante */}
+                      {(canUpgrade(ticket) || canRename(ticket) || pendingUpgradeFor(ticket.id)) && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {pendingUpgradeFor(ticket.id) ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setUpgradeTicket(ticket);
+                              }}
+                              className="flex-1 py-2 px-3 rounded-lg border border-amber-600/50 bg-amber-950/30 text-amber-200 font-marcellus text-[11px] font-bold tracking-wider uppercase"
+                            >
+                              Mejora a {pendingUpgradeFor(ticket.id)!.toTierName} en revisión
+                            </button>
+                          ) : (
+                            canUpgrade(ticket) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sound.playClick();
+                                  setUpgradeTicket(ticket);
+                                }}
+                                className="flex-1 py-2 px-3 rounded-lg border border-[#a08d6f]/60 text-[#d8c7a3] hover:border-[#d8c7a3] font-marcellus text-[11px] font-bold tracking-wider uppercase transition-all"
+                              >
+                                Mejorar entrada
+                              </button>
+                            )
+                          )}
+                          {canRename(ticket) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setRenameTicket(ticket);
+                              }}
+                              className="flex-1 py-2 px-3 rounded-lg border border-slate-700 text-slate-300 hover:border-slate-400 font-marcellus text-[11px] font-bold tracking-wider uppercase transition-all"
+                            >
+                              Cambiar acompañante
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   ))}
@@ -1416,8 +1588,9 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         className="relative text-left h-44 rounded-xl border border-slate-800 hover:border-[#DC3A16]/60 transition-all overflow-hidden group"
                       >
                         {cover ? (
-                          <img
+                          <SmartImage
                             src={cover}
+                            transform={{ width: 800, height: 360 }}
                             alt={post.title}
                             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
@@ -1627,11 +1800,39 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
       <PalcoTicketsModal
         isOpen={!!palcoModalTickets}
         onClose={() => setPalcoModalTickets(null)}
-        tickets={palcoModalTickets ?? []}
+        tickets={
+          palcoModalTickets
+            ? palcoModalTickets.map(pt => userTickets.find(t => t.id === pt.id) ?? pt)
+            : []
+        }
         onOpenPass={ticket => {
           setPalcoModalTickets(null);
           handleOpenPassModal(ticket);
         }}
+        canRename={canRename}
+        canUpgrade={canUpgrade}
+        pendingUpgradeFor={id => pendingUpgradeFor(id)?.toTierName}
+        onRename={ticket => setRenameTicket(ticket)}
+        onUpgrade={ticket => setUpgradeTicket(ticket)}
+      />
+
+      <TicketUpgradeModal
+        isOpen={!!upgradeTicket}
+        onClose={() => setUpgradeTicket(null)}
+        ticket={upgradeTicket}
+        eventConfig={eventConfig}
+        bankAccounts={bankAccounts}
+        currentUser={currentUser}
+        pendingUpgrade={upgradeTicket ? pendingUpgradeFor(upgradeTicket.id) : undefined}
+        onUpgradeChanged={handleUpgradeChanged}
+        onUpgraded={handleUpgraded}
+      />
+
+      <CompanionRenameModal
+        isOpen={!!renameTicket}
+        onClose={() => setRenameTicket(null)}
+        ticket={renameTicket}
+        onRenamed={handleRenamed}
       />
 
       <CityBlogPostModal post={openBlogPost} onClose={() => setOpenBlogPost(null)} />

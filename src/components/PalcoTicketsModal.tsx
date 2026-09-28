@@ -9,6 +9,13 @@ interface PalcoTicketsModalProps {
   onClose: () => void;
   tickets: PurchasedTicket[];
   onOpenPass: (ticket: PurchasedTicket) => void;
+  /** Acciones por persona (opcionales): cambiar acompañante y mejorar localidad. */
+  canRename?: (ticket: PurchasedTicket) => boolean;
+  canUpgrade?: (ticket: PurchasedTicket) => boolean;
+  /** Nombre de la localidad de una mejora en revisión para esa entrada. */
+  pendingUpgradeFor?: (ticketId: string) => string | undefined;
+  onRename?: (ticket: PurchasedTicket) => void;
+  onUpgrade?: (ticket: PurchasedTicket) => void;
 }
 
 // Pantalla que se abre desde la tarjeta "Ver mis entradas de Palco" en el
@@ -20,6 +27,11 @@ export const PalcoTicketsModal: React.FC<PalcoTicketsModalProps> = ({
   onClose,
   tickets,
   onOpenPass,
+  canRename,
+  canUpgrade,
+  pendingUpgradeFor,
+  onRename,
+  onUpgrade,
 }) => {
   if (!isOpen || tickets.length === 0) return null;
 
@@ -62,15 +74,18 @@ export const PalcoTicketsModal: React.FC<PalcoTicketsModalProps> = ({
               {[primary, ...others].map((ticket, idx) => {
                 const holderName = ticket.groupHolderName || ticket.buyerName;
                 const isPending = ticket.status === 'pending_verification';
+                const showRename = !!onRename && !!canRename?.(ticket);
+                const pendingUpgradeName = pendingUpgradeFor?.(ticket.id);
+                const showUpgrade = !!onUpgrade && (!!pendingUpgradeName || !!canUpgrade?.(ticket));
                 return (
+                  <div key={ticket.id} className="rounded-xl bg-black/50 border border-slate-800 hover:border-slate-500 transition-all">
                   <button
-                    key={ticket.id}
                     type="button"
                     onClick={() => {
                       sound.playClick();
                       onOpenPass(ticket);
                     }}
-                    className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-black/50 border border-slate-800 hover:border-slate-500 transition-all text-left"
+                    className="w-full flex items-center justify-between gap-3 p-3.5 text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="p-2 rounded-lg bg-black border border-slate-700 shrink-0">
@@ -96,6 +111,39 @@ export const PalcoTicketsModal: React.FC<PalcoTicketsModalProps> = ({
                       </span>
                     )}
                   </button>
+                  {(showRename || showUpgrade) && (
+                    <div className="flex gap-2 px-3.5 pb-3">
+                      {showUpgrade && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            onUpgrade!(ticket);
+                          }}
+                          className={`flex-1 py-1.5 px-2 rounded-lg border text-[10px] font-marcellus font-bold tracking-wider uppercase transition-all ${
+                            pendingUpgradeName
+                              ? 'border-amber-600/50 bg-amber-950/30 text-amber-200'
+                              : 'border-[#a08d6f]/60 text-[#d8c7a3] hover:border-[#d8c7a3]'
+                          }`}
+                        >
+                          {pendingUpgradeName ? `Mejora a ${pendingUpgradeName} en revisión` : 'Mejorar entrada'}
+                        </button>
+                      )}
+                      {showRename && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            onRename!(ticket);
+                          }}
+                          className="flex-1 py-1.5 px-2 rounded-lg border border-slate-700 text-slate-300 hover:border-slate-400 text-[10px] font-marcellus font-bold tracking-wider uppercase transition-all"
+                        >
+                          Cambiar nombre
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  </div>
                 );
               })}
             </div>

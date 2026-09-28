@@ -4,20 +4,21 @@
 //
 // 1) Confirmar el cobro desde el navegador. El frontend ya tokenizó la
 //    tarjeta con SmartFields (el número de tarjeta NUNCA pasa por nuestro
-//    servidor) y nos manda ese `cardToken` con los datos del titular. Esta
-//    función NUNCA confía en un checkoutToken del navegador — usa el que
-//    guardamos en dlocalgo-create-payment.
+//    servidor) y nos manda ese `cardToken` con los datos del titular, junto
+//    con el ID de la compra (pendingPurchaseId) o de la mejora de entrada
+//    (upgradeId). Esta función NUNCA confía en un checkoutToken del
+//    navegador — usa el que guardamos en dlocalgo-create-payment.
 //
 // 2) Recibir el aviso automático (webhook) de dLocal Go. Es la
 //    `notification_url` de cada pago: dLocal Go manda solo el ID del pago
 //    ({ payment_id }). Con ese ID le preguntamos a dLocal Go, con nuestras
-//    llaves, el estado real — y si está pagado, aprobamos la compra. Así,
-//    si el comprador cierra la pestaña después del 3D Secure, igual recibe
-//    su entrada.
+//    llaves, el estado real — y si está pagado, aprobamos la compra (o la
+//    mejora). Así, si el comprador cierra la pestaña después del 3D Secure,
+//    igual recibe su entrada.
 //
-// Una tarjeta rechazada YA NO marca la compra como 'rejected': queda como
+// Una tarjeta rechazada NO marca la compra como 'rejected': queda como
 // intento pendiente (invisible para el comprador y para King) y el
-// comprador puede reintentar con otra tarjeta en la misma compra.
+// comprador puede reintentar con otra tarjeta.
 //
 // Deploy: supabase functions deploy dlocalgo-confirm --no-verify-jwt
 // Requiere: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
@@ -31,8 +32,11 @@ import {
   classifyStatus,
   fetchPaymentById,
   findPurchaseIdForPayment,
+  findUpgradeIdForPayment,
+  isUpgradeOrder,
   amountMatches,
   approveCardPurchase,
+  approveUpgrade,
 } from '../_shared/dlocalgo.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -56,14 +60,28 @@ async function handleWebhook(admin: any, paymentId: string) {
   const payment = await fetchPaymentById(paymentId);
   if (!payment) {
     console.warn('dLocal Go webhook: no se pudo consultar el pago', paymentId);
-    // 200 igual: dLocal Go reintenta avisos fallidos, pero si el pago no
-    // existe en nuestra cuenta no hay nada que reintentar.
     return json({ received: true });
   }
 
-  const verdict = classifyStatus(payment.status);
-  if (verdict !== 'approved') {
+  if (classifyStatus(payment.status) !== 'approved') {
     return json({ received: true, status: String(payment.status ?? '') });
+  }
+
+  const realPaymentId = String(payment.id ?? paymentId);
+
+  if (isUpgradeOrder(payment.order_id)) {
+    const upgradeId = await findUpgradeIdForPayment(admin, payment);
+    if (!upgradeId) {
+      console.error('dLocal Go webhook: mejora pagada sin registro asociado', paymentId, payment.order_id);
+      return json({ received: true, unmatched: true });
+    }
+    const { data: upg } = await admin.from('ticket_upgrades').select('amount, currency').eq('id', upgradeId).single();
+    if (!upg || !amountMatches(payment, upg.amount, upg.currency)) {
+      console.error('dLocal Go webhook: monto de mejora no coincide', upgradeId, paymentId);
+      return json({ received: true, amountMismatch: true });
+    }
+    await approveUpgrade(admin, upgradeId, realPaymentId);
+    return json({ received: true, approved: true });
   }
 
   const purchaseId = await findPurchaseIdForPayment(admin, payment);
@@ -82,7 +100,7 @@ async function handleWebhook(admin: any, paymentId: string) {
     return json({ received: true, amountMismatch: true });
   }
 
-  await approveCardPurchase(admin, purchaseId, String(payment.id ?? paymentId));
+  await approveCardPurchase(admin, purchaseId, realPaymentId);
   return json({ received: true, approved: true });
 }
 
@@ -106,6 +124,7 @@ Deno.serve(async (req: Request) => {
 
     const {
       pendingPurchaseId,
+      upgradeId,
       cardToken,
       clientFirstName,
       clientLastName,
@@ -115,29 +134,46 @@ Deno.serve(async (req: Request) => {
       installmentsId,
     } = body ?? {};
 
-    if (!pendingPurchaseId || !cardToken || !clientDocumentType || !clientDocument) {
+    if ((!pendingPurchaseId && !upgradeId) || !cardToken || !clientDocumentType || !clientDocument) {
       return json({ error: 'Faltan datos obligatorios para confirmar el pago.' }, 400);
     }
 
-    const { data: pending, error: pendingError } = await admin
-      .from('purchased_tickets')
-      .select('id, status, dlocalgo_checkout_token')
-      .eq('id', pendingPurchaseId)
-      .single();
+    // Qué se está pagando: una compra o una mejora de entrada.
+    const table = upgradeId ? 'ticket_upgrades' : 'purchased_tickets';
+    const rowId: string = upgradeId ?? pendingPurchaseId;
 
-    if (pendingError || !pending) {
-      return json({ error: 'No se encontró la compra pendiente asociada.' }, 404);
+    let checkoutToken: string | null = null;
+    if (upgradeId) {
+      const { data: upg } = await admin
+        .from('ticket_upgrades')
+        .select('id, status, method, dlocalgo_checkout_token')
+        .eq('id', upgradeId)
+        .single();
+      if (!upg) return json({ error: 'No se encontró la mejora pendiente.' }, 404);
+      if (upg.status === 'valid') return json({ success: true, approved: true, alreadyConfirmed: true });
+      if (upg.status !== 'pending' || upg.method !== 'card') {
+        return json({ error: 'Esta mejora ya no admite pago con tarjeta.' }, 409);
+      }
+      checkoutToken = upg.dlocalgo_checkout_token;
+    } else {
+      const { data: pending, error: pendingError } = await admin
+        .from('purchased_tickets')
+        .select('id, status, dlocalgo_checkout_token')
+        .eq('id', pendingPurchaseId)
+        .single();
+      if (pendingError || !pending) {
+        return json({ error: 'No se encontró la compra pendiente asociada.' }, 404);
+      }
+      if (pending.status === 'valid') {
+        return json({ success: true, approved: true, alreadyConfirmed: true, purchaseId: pending.id });
+      }
+      if (pending.status !== 'pending_verification') {
+        return json({ error: 'Esta compra ya no admite pago con tarjeta. Inicia una compra nueva.' }, 409);
+      }
+      checkoutToken = pending.dlocalgo_checkout_token;
     }
 
-    if (pending.status === 'valid') {
-      return json({ success: true, approved: true, alreadyConfirmed: true, purchaseId: pending.id });
-    }
-
-    if (pending.status !== 'pending_verification') {
-      return json({ error: 'Esta compra ya no admite pago con tarjeta. Inicia una compra nueva.' }, 409);
-    }
-
-    if (!pending.dlocalgo_checkout_token) {
+    if (!checkoutToken) {
       return json({ error: 'El pago expiró. Vuelve a intentarlo.', needsNewPayment: true }, 409);
     }
 
@@ -151,21 +187,17 @@ Deno.serve(async (req: Request) => {
     };
     if (installmentsId) confirmBody.installmentsId = installmentsId;
 
-    const confirmResp = await fetch(
-      `${DLOCALGO_API_URL}/v1/payments/confirm/${pending.dlocalgo_checkout_token}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
-        body: JSON.stringify(confirmBody),
-      }
-    );
+    const confirmResp = await fetch(`${DLOCALGO_API_URL}/v1/payments/confirm/${checkoutToken}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
+      body: JSON.stringify(confirmBody),
+    });
 
     const confirmData = await confirmResp.json().catch(() => null);
 
     // Cada checkout token sirve para UN intento: se borra para que un
     // reintento pida un pago nuevo (dlocalgo-create-payment).
-    const clearToken = () =>
-      admin.from('purchased_tickets').update({ dlocalgo_checkout_token: null }).eq('id', pendingPurchaseId);
+    const clearToken = () => admin.from(table).update({ dlocalgo_checkout_token: null }).eq('id', rowId);
 
     // Error del lado de dLocal Go (5xx o sin respuesta): el cobro podría
     // haberse procesado igual — NO se habilita un reintento inmediato (evita
@@ -176,7 +208,7 @@ Deno.serve(async (req: Request) => {
         success: false,
         approved: false,
         pending: true,
-        reason: 'No pudimos confirmar con dLocal Go. Si ves el cargo en tu tarjeta, tu entrada se activará sola en unos minutos.',
+        reason: 'No pudimos confirmar con dLocal Go. Si ves el cargo en tu tarjeta, se activará solo en unos minutos.',
       });
     }
 
@@ -193,7 +225,7 @@ Deno.serve(async (req: Request) => {
 
     // Autenticación 3DS: mandar al comprador a su banco. Al volver,
     // dlocalgo-verify-status consulta el estado real; y si no vuelve, el
-    // aviso automático (webhook) aprueba la compra igual.
+    // aviso automático (webhook) lo aprueba igual.
     if (confirmData.redirect_url) {
       return json({ redirectUrl: confirmData.redirect_url });
     }
@@ -208,8 +240,13 @@ Deno.serve(async (req: Request) => {
         : classifyStatus(confirmData.status);
 
     if (verdict === 'approved') {
-      await approveCardPurchase(admin, pendingPurchaseId, confirmData.payment_id ?? confirmData.id ?? null);
-      return json({ success: true, approved: true, purchaseId: pending.id });
+      const paymentId = confirmData.payment_id ?? confirmData.id ?? null;
+      if (upgradeId) {
+        await approveUpgrade(admin, upgradeId, paymentId);
+      } else {
+        await approveCardPurchase(admin, pendingPurchaseId, paymentId);
+      }
+      return json({ success: true, approved: true, purchaseId: pendingPurchaseId ?? null, upgradeId: upgradeId ?? null });
     }
 
     if (verdict === 'rejected') {

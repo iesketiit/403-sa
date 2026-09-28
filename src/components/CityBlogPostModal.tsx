@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import { CityBlogPost } from '../types';
 import { useUncensoredFont, UncensoredStyles } from '../utils/uncensoredEffects';
+import { SmartImage } from './SmartImage';
 
 interface CityBlogPostModalProps {
   post: CityBlogPost | null;
@@ -43,7 +44,7 @@ export const CityBlogPostModal: React.FC<CityBlogPostModalProps> = ({ post, onCl
 
             {cover ? (
               <div className="relative w-full h-56 sm:h-72">
-                <img src={cover} alt={post.title} className="w-full h-full object-cover" />
+                <SmartImage src={cover} transform={{ width: 1100, height: 600 }} alt={post.title} className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-black/10" />
                 <div className="absolute bottom-4 left-6 right-6">
                   {post.subtitle && (

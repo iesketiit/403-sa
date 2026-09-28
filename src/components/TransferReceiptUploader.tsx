@@ -8,6 +8,8 @@ interface TransferReceiptUploaderProps {
   receiptPath?: string;
   onUploaded: (receiptPath: string, receiptUploadedAt: string) => void;
   className?: string;
+  /** 'upgrade' = comprobante de una mejora de entrada (ticketId es el id de la mejora). */
+  kind?: 'ticket' | 'upgrade';
 }
 
 // Subir el comprobante de la transferencia directo a la compra — el equipo
@@ -19,6 +21,7 @@ export const TransferReceiptUploader: React.FC<TransferReceiptUploaderProps> = (
   receiptPath,
   onUploaded,
   className = '',
+  kind = 'ticket',
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -28,7 +31,7 @@ export const TransferReceiptUploader: React.FC<TransferReceiptUploaderProps> = (
     if (!file) return;
     setError('');
     setUploading(true);
-    const res = await uploadTransferReceipt(ticketId, file);
+    const res = await uploadTransferReceipt(ticketId, file, kind === 'upgrade' ? 'upgrade' : 'ticket');
     setUploading(false);
     if (inputRef.current) inputRef.current.value = '';
     if (res.error || !res.receiptPath) {
@@ -57,7 +60,9 @@ export const TransferReceiptUploader: React.FC<TransferReceiptUploaderProps> = (
             Comprobante recibido
           </p>
           <p className="text-[11px] text-slate-400 mt-1">
-            El equipo de 403 lo revisará y activará tu pase. Tu compra ya no vence mientras la revisamos.
+            {kind === 'upgrade'
+              ? 'El equipo de 403 lo revisará y cambiará tu localidad. Tu solicitud ya no vence mientras la revisamos.'
+              : 'El equipo de 403 lo revisará y activará tu pase. Tu compra ya no vence mientras la revisamos.'}
           </p>
           <button
             type="button"

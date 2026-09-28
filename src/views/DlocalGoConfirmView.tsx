@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import { ScreenView } from '../types';
-import { verifyDlocalGoPayment } from '../utils/api';
+import { verifyDlocalGoPayment, verifyDlocalGoUpgrade } from '../utils/api';
 import { sound } from '../utils/soundEngine';
 
 interface DlocalGoConfirmViewProps {
@@ -20,9 +20,10 @@ export const DlocalGoConfirmView: React.FC<DlocalGoConfirmViewProps> = ({ onNavi
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const purchaseId = params.get('purchaseId');
+    const upgradeId = params.get('upgradeId');
     const cancelado = params.get('cancelado');
 
-    if (!purchaseId) {
+    if (!purchaseId && !upgradeId) {
       setState('error');
       return;
     }
@@ -39,7 +40,7 @@ export const DlocalGoConfirmView: React.FC<DlocalGoConfirmViewProps> = ({ onNavi
     let cancelledPoll = false;
     const MAX_TRIES = 10;
     const check = async (tryNo: number) => {
-      const res = await verifyDlocalGoPayment(purchaseId);
+      const res = upgradeId ? await verifyDlocalGoUpgrade(upgradeId) : await verifyDlocalGoPayment(purchaseId!);
       if (cancelledPoll) return;
       if (res.approved) {
         sound.playSuccess();

@@ -141,6 +141,9 @@ export interface PurchasedTicket {
   receiptUploadedAt?: string;
   // Transferencia vencida (48 h sin pago ni comprobante) — status 'rejected'.
   expiredAt?: string;
+  // Cambio de nombre del acompañante (máximo 1, hasta 48 h antes).
+  holderNameChanges?: number;
+  checkedInAt?: string;
   // Palco (entrada tipo grupo): filas que comparten groupBatchId pertenecen
   // a la misma compra — cada una es la entrada individual (con su propio
   // QR) de una persona del grupo. groupHolderName es el nombre de ESA
@@ -149,6 +152,53 @@ export interface PurchasedTicket {
   groupBatchId?: string;
   groupHolderName?: string;
   isGroupPrimary?: boolean;
+}
+
+// Lista de espera de una localidad agotada.
+export interface TierAvailability {
+  capacity: number;
+  sold: number;
+  held: number;
+  /** null = localidad sin aforo limitado */
+  available: number | null;
+  waitlistStatus: 'waiting' | 'offered' | null;
+  waitlistPosition: number | null;
+  holdUntil: string | null;
+  waitlistSeats: number | null;
+}
+
+export interface WaitlistEntry {
+  id: string;
+  eventId: string;
+  tierId: string;
+  seats: number;
+  status: 'waiting' | 'offered' | 'purchased' | 'expired' | 'cancelled';
+  holdUntil?: string;
+  createdAt: string;
+}
+
+// Mejora de entrada (ej. General → VIP) pagando la diferencia.
+export interface TicketUpgrade {
+  id: string;
+  ticketId: string;
+  eventId?: string;
+  fromTier: string;
+  fromTierName?: string;
+  toTier: string;
+  toTierName?: string;
+  priceDifference: number;
+  cardFee: number;
+  amount: number;
+  currency: string;
+  method: 'transfer' | 'card';
+  status: 'pending' | 'valid' | 'rejected' | 'cancelled';
+  bankAccountId?: string;
+  transferBank?: 'pichincha' | 'otro';
+  paymentReference?: string;
+  receiptPath?: string;
+  receiptUploadedAt?: string;
+  expiredAt?: string;
+  createdAt: string;
 }
 
 export interface BankAccount {

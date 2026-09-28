@@ -17,12 +17,24 @@ import {
   MessageCircle,
   ZoomIn,
   Crown,
-  Hash
+  Hash,
+  Hourglass
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount } from '../types';
-import { savePurchasedTicket, savePalcoPurchase, getTierSoldQuantity, getBankAccounts, validateAccessCode, getMyPaymentReference } from '../utils/api';
+import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount, TierAvailability } from '../types';
+import {
+  savePurchasedTicket,
+  savePalcoPurchase,
+  getTierSoldQuantity,
+  getBankAccounts,
+  validateAccessCode,
+  getMyPaymentReference,
+  getTierAvailability,
+  joinWaitlist,
+  leaveWaitlist,
+} from '../utils/api';
 import { TransferReceiptUploader } from './TransferReceiptUploader';
+import { SmartImage } from './SmartImage';
 import { sound } from '../utils/soundEngine';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { formatMoney, formatPhaseDate } from '../utils/money';
@@ -181,6 +193,63 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   // solo por transferencia. El servidor (dlocalgo-create-payment) aplica
   // la misma regla.
   const cardAllowed = isPalco ? groupSize >= 2 : !forceCompanionMode && quantity >= 2;
+
+  // Si se abre desde "se liberó tu cupo" (lista de espera), arranca en esa
+  // localidad.
+  useEffect(() => {
+    if (isOpen && initialTier) setTier(initialTier);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialTier]);
+
+  // Cupos disponibles de la localidad elegida (solo si tiene aforo) y el
+  // estado de quien compra en su lista de espera.
+  const [availability, setAvailability] = useState<TierAvailability | null>(null);
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
+  const seatsRequestedNow = isPalco ? groupSize : quantity;
+  const tierHasCapacity = !!(selectedTierForPalco?.capacity && selectedTierForPalco.capacity > 0);
+  useEffect(() => {
+    if (!isOpen || !eventId || !tierHasCapacity) {
+      setAvailability(null);
+      return;
+    }
+    let cancelled = false;
+    getTierAvailability(eventId, tier).then(av => {
+      if (!cancelled) setAvailability(av);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, eventId, tier, tierHasCapacity]);
+  const soldOutForMe =
+    !!availability && availability.available !== null && availability.available < seatsRequestedNow;
+
+  const handleJoinWaitlist = async () => {
+    if (!eventId) return;
+    sound.playClick();
+    setWaitlistBusy(true);
+    const res = await joinWaitlist(eventId, tier, seatsRequestedNow);
+    setWaitlistBusy(false);
+    if (res.data) {
+      setAvailability(res.data);
+      setErrorMsg('');
+      sound.playSuccess();
+    } else {
+      setErrorMsg(res.error || 'No se pudo unir a la lista de espera.');
+      sound.playGlitch();
+      const av = await getTierAvailability(eventId, tier);
+      if (av) setAvailability(av);
+    }
+  };
+
+  const handleLeaveWaitlist = async () => {
+    if (!eventId) return;
+    sound.playClick();
+    setWaitlistBusy(true);
+    await leaveWaitlist(eventId, tier);
+    const av = await getTierAvailability(eventId, tier);
+    setWaitlistBusy(false);
+    setAvailability(av);
+  };
   useEffect(() => {
     if (!cardAllowed && paymentMethod === 'card') setPaymentMethod('transfer');
   }, [cardAllowed, paymentMethod]);
@@ -357,6 +426,23 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     // cuenta el grupo completo (groupSize personas), no solo 1 o 2.
     const seatsRequested = isPalco ? groupSize : quantity;
     if (eventId && selectedTierData.capacity && selectedTierData.capacity > 0) {
+      // Con el SQL nuevo: cupos reales para quien compra (descuenta los
+      // reservados por la lista de espera para otros).
+      const av = await getTierAvailability(eventId, tier);
+      if (av && av.available !== null) {
+        setAvailability(av);
+        if (av.available < seatsRequested) {
+          setErrorMsg(
+            av.available === 0
+              ? `La localidad "${currentTierInfo.name}" está agotada. Únete a la lista de espera y te avisamos por WhatsApp si se libera un cupo.`
+              : `Solo quedan ${av.available} entrada${av.available === 1 ? '' : 's'} de "${currentTierInfo.name}".`
+          );
+          sound.playGlitch();
+          return;
+        }
+      }
+    }
+    if (eventId && selectedTierData.capacity && selectedTierData.capacity > 0 && !availability) {
       const sold = await getTierSoldQuantity(eventId, tier);
       if (sold + seatsRequested > selectedTierData.capacity) {
         const remaining = Math.max(0, selectedTierData.capacity - sold);
@@ -694,6 +780,57 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                             </li>
                           ))}
                         </ul>
+                      )}
+                      {availability && availability.available !== null && (
+                        <div className="mt-2 pt-2 border-t border-slate-800/60">
+                          {availability.waitlistStatus === 'offered' && availability.holdUntil ? (
+                            <p className="flex items-start gap-1.5 text-[11px] text-green-300 font-mono-code">
+                              <Hourglass className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              <span>
+                                Se liberó un cupo para ti. Está reservado hasta las{' '}
+                                {new Date(availability.holdUntil).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })}.
+                              </span>
+                            </p>
+                          ) : soldOutForMe ? (
+                            <div className="space-y-2">
+                              <p className="text-[11px] font-mono-code font-bold tracking-widest text-red-300 uppercase">
+                                {availability.available === 0 ? 'Agotado · NO TODOS ENTRAN' : `Solo quedan ${availability.available}`}
+                              </p>
+                              {availability.waitlistStatus === 'waiting' ? (
+                                <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-black/50 border border-[#a08d6f]/40">
+                                  <span className="text-[11px] text-[#d8c7a3] font-mono-code">
+                                    Estás #{availability.waitlistPosition ?? '—'} en la lista de espera. Te avisamos por WhatsApp.
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={handleLeaveWaitlist}
+                                    disabled={waitlistBusy}
+                                    className="shrink-0 text-[10px] text-slate-400 underline underline-offset-2 hover:text-slate-200 disabled:opacity-50"
+                                  >
+                                    Salir
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={handleJoinWaitlist}
+                                  disabled={waitlistBusy}
+                                  className="w-full py-2.5 px-3 rounded-lg border border-[#a08d6f]/60 bg-black/60 text-[#d8c7a3] hover:border-[#d8c7a3] font-marcellus text-[11px] font-bold tracking-widest uppercase transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                                >
+                                  <Hourglass className="w-3.5 h-3.5" />
+                                  {waitlistBusy ? 'Un momento...' : 'Unirme a la lista de espera'}
+                                </button>
+                              )}
+                              <p className="text-[10px] text-slate-500 font-mono-code">
+                                Si se libera un cupo, te lo reservamos 6 horas y te llega un WhatsApp.
+                              </p>
+                            </div>
+                          ) : availability.available <= 10 ? (
+                            <p className="text-[11px] font-mono-code text-amber-300/90">
+                              Últimos {availability.available} cupos
+                            </p>
+                          ) : null}
+                        </div>
                       )}
                       {isPalco && (
                         <p className="mt-2 pt-2 border-t border-slate-800/60 text-[11px] text-amber-300/90 font-mono-code">
@@ -1246,8 +1383,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                             className="relative shrink-0 group"
                             title="Toca para ver el QR en tamaño completo"
                           >
-                            <img
+                            <SmartImage
                               src={selectedBankAccount.qrImageUrl}
+                              transform={{ width: 200, height: 200, resize: 'contain', quality: 90 }}
                               alt={`QR de pago — ${selectedBankAccount.bankName}`}
                               className="w-20 h-20 rounded-lg object-cover border border-slate-700 group-hover:border-slate-400 transition-colors"
                             />
@@ -1384,7 +1522,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <button
                     type="submit"
                     id="ticket-submit-payment-btn"
-                    disabled={isProcessing || (!fullyCoveredBySaldo && paymentMethod === 'transfer' && bankAccounts.length === 0) || !!cardPendingTicket}
+                    disabled={isProcessing || soldOutForMe || (!fullyCoveredBySaldo && paymentMethod === 'transfer' && bankAccounts.length === 0) || !!cardPendingTicket}
                     className={`w-full sm:w-auto px-8 py-3.5 bg-[#1f0509] hover:bg-[#320810] border border-red-900 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-extrabold uppercase tracking-widest rounded-xl flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 ${cardPendingTicket ? 'hidden' : ''}`}
                   >
                     {isProcessing ? (
@@ -1491,8 +1629,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       className="relative inline-block group"
                       title="Toca para ver el QR en tamaño completo"
                     >
-                      <img
+                      <SmartImage
                         src={selectedBankAccount.qrImageUrl}
+                        transform={{ width: 200, height: 200, resize: 'contain', quality: 90 }}
                         alt={`QR de pago — ${selectedBankAccount.bankName}`}
                         className="w-20 h-20 rounded-lg object-cover border border-slate-700 group-hover:border-slate-400 transition-colors"
                       />

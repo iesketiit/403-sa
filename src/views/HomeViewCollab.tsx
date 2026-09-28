@@ -8,6 +8,7 @@ import { ScrambleText } from '../components/ScrambleText';
 import { Magnetic } from '../components/Magnetic';
 import { ShatteringMask } from '../components/ShatteringMask';
 import { CityLanding, hasCityLanding } from '../components/cityLanding/CityLanding';
+import { SmartImage } from '../components/SmartImage';
 
 const SHATTER_DURATION = 1.1;
 
@@ -177,8 +178,9 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
               )}
             </div>
             {eventConfig.collabPartnerLogoUrl && (
-              <img
+              <SmartImage
                 src={eventConfig.collabPartnerLogoUrl}
+                transform={{ height: 128, resize: 'contain', quality: 85 }}
                 alt={eventConfig.collabPartnerName}
                 className="h-6 sm:h-8 w-auto object-contain opacity-90"
               />
