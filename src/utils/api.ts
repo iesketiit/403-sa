@@ -861,7 +861,7 @@ export const savePurchasedTicket = async (
     if (error?.message?.includes('PURCHASE_DEADLINE_PASSED')) {
       return {
         error:
-          'Tu plazo de compra ya venció (hasta las 23:59 del día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
+          'Tu plazo de compra ya venció (5 días desde tu aprobación, o el día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
       };
     }
     if (error?.message?.includes('DUPLICATE_PURCHASE_DETECTED')) {
@@ -875,6 +875,12 @@ export const savePurchasedTicket = async (
     }
     if (error?.message?.includes('TIER_SOLD_OUT')) {
       return { error: 'Esa localidad se acaba de agotar. Puedes unirte a la lista de espera y te avisamos si se libera un cupo.' };
+    }
+    if (error?.message?.includes('PRICE_MISMATCH') || error?.message?.includes('INVALID_TIER')) {
+      return { error: 'El precio de esta localidad cambió o el código ya no es válido. Actualiza la página e intenta de nuevo.' };
+    }
+    if (error?.message?.includes('INVALID_PURCHASE')) {
+      return { error: 'No pudimos registrar esta compra. Actualiza la página e intenta de nuevo.' };
     }
     return { error: error?.message || 'No se pudo registrar la compra.' };
   }
@@ -962,7 +968,7 @@ export const savePalcoPurchase = async (
     if (error?.message?.includes('PURCHASE_DEADLINE_PASSED')) {
       return {
         error:
-          'Tu plazo de compra ya venció (hasta las 23:59 del día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
+          'Tu plazo de compra ya venció (5 días desde tu aprobación, o el día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
       };
     }
     if (error?.message?.includes('INSUFFICIENT_SALDO_403')) {
@@ -970,6 +976,12 @@ export const savePalcoPurchase = async (
     }
     if (error?.message?.includes('TIER_SOLD_OUT')) {
       return { error: 'Esa localidad se acaba de agotar. Puedes unirte a la lista de espera y te avisamos si se libera un cupo.' };
+    }
+    if (error?.message?.includes('PRICE_MISMATCH') || error?.message?.includes('INVALID_TIER')) {
+      return { error: 'El precio de esta localidad cambió o el código ya no es válido. Actualiza la página e intenta de nuevo.' };
+    }
+    if (error?.message?.includes('INVALID_PURCHASE')) {
+      return { error: 'No pudimos registrar esta compra. Actualiza la página e intenta de nuevo.' };
     }
     return { error: error?.message || 'No se pudo registrar la compra del Palco.' };
   }
