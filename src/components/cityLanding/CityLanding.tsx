@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { EventConfig, ScreenView } from '../../types';
+import { SponsorsStrip } from '../SponsorsStrip';
 
 // Plantillas de la página pública (debajo del ritual) — se eligen solas
 // según la categoría del evento. Carga diferida: solo se descargan cuando
@@ -27,6 +28,7 @@ export const CityLanding: React.FC<{ eventConfig: EventConfig; onNavigate: (scre
           <SecretSessionLanding eventConfig={eventConfig} onNavigate={onNavigate} />
         )}
       </Suspense>
+      <SponsorsStrip citySlug={eventConfig.slug} />
     </div>
   );
 };

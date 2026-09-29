@@ -9,6 +9,7 @@ import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { sound } from '../utils/soundEngine';
 import { categoryLabel, categoryEffectClass } from '../utils/eventCategory';
 import { RowSkeleton } from '../components/Skeleton';
+import { SponsorsStrip } from '../components/SponsorsStrip';
 
 interface SelectEventViewProps {
   onSelectEvent: (slug: string) => void;
@@ -125,6 +126,9 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
           );
         })}
       </div>
+
+      {/* Patrocinadores (todos los que aplican a todas las ciudades) */}
+      {!loading && <SponsorsStrip variant="compact" />}
     </div>
   );
 };

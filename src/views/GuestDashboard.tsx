@@ -54,6 +54,7 @@ import { DressCodeSection } from '../components/DressCodeSection';
 import { SecretMapLevels } from '../components/SecretMapLevels';
 import { ContestVoting } from '../components/ContestVoting';
 import { MemoryCard } from '../components/MemoryCard';
+import { SponsorsStrip } from '../components/SponsorsStrip';
 
 // Registro local (por navegador) de qué pases ya mostraron la animación de
 // "sello" al pasar a válidos, para no repetirla en cada recarga de página.
@@ -1699,6 +1700,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                 </div>
               </div>
             )}
+            {/* Patrocinadores */}
+            <SponsorsStrip citySlug={eventConfig.slug} variant="panel" />
           </motion.div>
         )}
 

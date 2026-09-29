@@ -365,6 +365,9 @@ create policy "experience_media_write_team" on storage.objects
     and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('admin', 'local_admin'))
   );
 
+-- Para que la web y King vean las tablas nuevas de inmediato.
+notify pgrst, 'reload schema';
+
 -- =========================================================================
 -- ROLLBACK
 --
