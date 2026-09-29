@@ -55,6 +55,7 @@ import { SecretMapLevels } from '../components/SecretMapLevels';
 import { ContestVoting } from '../components/ContestVoting';
 import { MemoryCard } from '../components/MemoryCard';
 import { SponsorsStrip } from '../components/SponsorsStrip';
+import { PrizeCodeBox } from '../components/PrizeCodeBox';
 
 // Registro local (por navegador) de qué pases ya mostraron la animación de
 // "sello" al pasar a válidos, para no repetirla en cada recarga de página.
@@ -226,6 +227,13 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     }
   };
   const [isGatewayOpen, setIsGatewayOpen] = useState(false);
+  // Código de premio escrito en la cuenta -> se aplica solo al abrir la compra.
+  const [gatewayPromoCode, setGatewayPromoCode] = useState<string | undefined>(undefined);
+  const refreshAccount = () => {
+    refreshUser(currentUser.id).then(u => {
+      if (u) onUserUpdated(u);
+    });
+  };
   const [selectedTier, setSelectedTier] = useState<string>(eventConfig.ticketTiers[0]?.id ?? 'VIP');
   const [selectedQty, setSelectedQty] = useState<1 | 2 | 3>(1);
   const [userTickets, setUserTickets] = useState<PurchasedTicket[]>([]);
@@ -577,7 +585,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         <div className="flex items-center gap-3">
           {/* Saldo 403 — siempre visible mientras el usuario tenga su
              código de Referido generado (aunque el saldo sea $0). */}
-          {currentUser.referralCode && (
+          {(currentUser.referralCode || (currentUser.referralData?.saldo403 ?? 0) > 0) && (
             <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-800/40 font-mono-code text-right">
               <span className="text-[10px] text-amber-300/80 uppercase block flex items-center justify-end gap-1">
                 <Coins className="w-3 h-3" /> SALDO 403
@@ -745,6 +753,19 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                 characterName={myCharacter?.name}
                 city={eventConfig.city}
                 dateIso={eventConfig.targetDate}
+              />
+            )}
+
+            {/* Códigos de premio: 2×1, descuentos, Saldo 403 */}
+            {eventConfig.id && !hasReachedTicketLimit && (
+              <PrizeCodeBox
+                eventId={eventConfig.id}
+                currency={eventConfig.currency}
+                onSaldoRedeemed={refreshAccount}
+                onUseInPurchase={code => {
+                  setGatewayPromoCode(code);
+                  setIsGatewayOpen(true);
+                }}
               />
             )}
 
@@ -1858,8 +1879,13 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
       {/* Ticket Payment Gateway Modal */}
       <TicketGatewayModal
         isOpen={isGatewayOpen}
-        onClose={() => setIsGatewayOpen(false)}
+        onClose={() => {
+          setIsGatewayOpen(false);
+          setGatewayPromoCode(undefined);
+        }}
         currentUser={currentUser}
+        initialPromoCode={gatewayPromoCode}
+        onSaldoRedeemed={refreshAccount}
         onTicketPurchased={handleTicketPurchased}
         onGroupPurchased={handleGroupPurchased}
         initialTier={selectedTier}

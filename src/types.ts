@@ -127,6 +127,9 @@ export interface PurchasedTicket {
   // checkout) y cuánto Saldo 403 se aplicó como crédito a este total.
   referralCodeUsed?: string;
   saldo403Applied?: number;
+  /** Código de premio (2×1, descuento $ o %) usado en esta compra. */
+  promoCodeUsed?: string;
+  promoDiscount?: number;
   purchaseDate: string;
   qrPayload: string;
   companion?: CompanionData;

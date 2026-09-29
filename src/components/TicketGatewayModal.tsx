@@ -18,7 +18,9 @@ import {
   ZoomIn,
   Crown,
   Hash,
-  Hourglass
+  Hourglass,
+  Gift,
+  Coins
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount, TierAvailability } from '../types';
@@ -32,6 +34,9 @@ import {
   getTierAvailability,
   joinWaitlist,
   leaveWaitlist,
+  checkPromoCode,
+  redeemPromoSaldo,
+  PromoCheck,
 } from '../utils/api';
 import { TransferReceiptUploader } from './TransferReceiptUploader';
 import { SmartImage } from './SmartImage';
@@ -78,6 +83,10 @@ interface TicketGatewayModalProps {
   /** % de recargo que se suma SOLO al pagar con tarjeta (configurado por
    * evento desde King). 0/undefined = sin recargo. */
   cardFeePercent?: number;
+  /** Código de premio que ya escribió en su cuenta — se aplica solo. */
+  initialPromoCode?: string;
+  /** Se llama al canjear un código de Saldo 403 (para refrescar la cuenta). */
+  onSaldoRedeemed?: () => void;
 }
 
 export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
@@ -93,6 +102,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   eventId,
   forceCompanionMode = false,
   cardFeePercent = 0,
+  initialPromoCode,
+  onSaldoRedeemed,
 }) => {
   const [tier, setTier] = useState<string>(initialTier ?? ticketTiers[0]?.id ?? 'VIP');
   const [quantity, setQuantity] = useState<1 | 2 | 3>(forceCompanionMode ? 1 : (initialQuantity as 1 | 2 | 3));
@@ -106,7 +117,18 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   // Saldo 403 — crédito interno del Programa de Referidos. Puede cubrir
   // parte o todo el total, y se puede combinar con un código de Arconte o
   // Referido de OTRA persona en la misma compra.
-  const availableSaldo403 = currentUser.referralData?.saldo403 ?? 0;
+  // Código de premio (2×1, descuento $ o %, Saldo 403) — no se combina
+  // con el de Arconte / Referido.
+  const [prize, setPrize] = useState<PromoCheck | null>(null);
+  const [redeemingSaldo, setRedeemingSaldo] = useState(false);
+  const [redeemMsg, setRedeemMsg] = useState('');
+  // Saldo recién canjeado aquí mismo (hasta que la cuenta se refresque).
+  const accountSaldo = currentUser.referralData?.saldo403 ?? 0;
+  const [extraSaldo, setExtraSaldo] = useState(0);
+  useEffect(() => {
+    setExtraSaldo(0);
+  }, [accountSaldo]);
+  const availableSaldo403 = accountSaldo + extraSaldo;
   const [useSaldo403, setUseSaldo403] = useState(false);
 
   // Cuando se fuerza el modo acompañante, siempre se piden sus datos (no
@@ -371,7 +393,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   const [autoAppliedCode, setAutoAppliedCode] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || promoApplied) return;
+    if (!isOpen || promoApplied || initialPromoCode) return;
     const code = (currentUser.referredByPromoterCode || currentUser.referredByReferralCode)?.trim();
     if (!code) return;
 
@@ -413,7 +435,24 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   // El precio de un Palco ya es el del paquete completo — no se multiplica
   // por cantidad de personas.
   const subtotal = currentTierInfo.price * (isPalco ? 1 : quantity);
-  const discountAmount = promoApplied ? subtotal * promoDiscountRate : 0;
+  // Código de premio: ¿aplica a esta localidad / cantidad?
+  const prizeKindOk = !!prize && prize.kind !== 'saldo';
+  const prizeTierOk =
+    prizeKindOk &&
+    (!prize!.tierIds?.length || prize!.tierIds.includes(tier)) &&
+    !(prize!.kind === 'two_for_one' && (isPalco || forceCompanionMode));
+  const prizeNeedsSecond = prizeTierOk && prize!.kind === 'two_for_one' && quantity < 2;
+  const prizeDiscount =
+    !prizeTierOk || prizeNeedsSecond
+      ? 0
+      : Math.round(
+          (prize!.kind === 'two_for_one'
+            ? currentTierInfo.price
+            : prize!.kind === 'fixed'
+              ? Math.min(prize!.value ?? 0, subtotal * 0.9)
+              : (subtotal * Math.min(prize!.value ?? 0, 90)) / 100) * 100
+        ) / 100;
+  const discountAmount = promoApplied ? subtotal * promoDiscountRate : prizeDiscount;
   const totalAfterDiscount = subtotal - discountAmount;
   // Saldo 403 aplicado — nunca más de lo que queda por pagar.
   const saldoToApply = useSaldo403 ? Math.min(availableSaldo403, totalAfterDiscount) : 0;
@@ -432,23 +471,69 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
   const [checkingPromo, setCheckingPromo] = useState(false);
 
-  const handleApplyPromo = async () => {
-    sound.playClick();
-    if (!promoCode.trim()) return;
+  const applyCode = async (raw: string) => {
+    const code = raw.trim();
+    if (!code) return;
     setCheckingPromo(true);
-    const result = await validateAccessCode(promoCode);
-    setCheckingPromo(false);
+    setRedeemMsg('');
+    const result = await validateAccessCode(code);
     if (result.valid) {
+      setCheckingPromo(false);
+      setPrize(null);
       setPromoApplied(true);
       setPromoCodeType(result.type);
       sound.playSuccess();
       setErrorMsg('');
+      return;
+    }
+    // No es de Arconte / Referido: ¿es un código de premio?
+    const p = await checkPromoCode(code, eventId);
+    setCheckingPromo(false);
+    setPromoApplied(false);
+    setPromoCodeType(null);
+    if (p.valid) {
+      setPrize(p);
+      sound.playSuccess();
+      setErrorMsg('');
     } else {
-      setPromoApplied(false);
-      setPromoCodeType(null);
-      setErrorMsg('Código no reconocido o expirado');
+      setPrize(null);
+      setErrorMsg(p.message || 'Código no reconocido o expirado');
       sound.playGlitch();
     }
+  };
+
+  const handleApplyPromo = async () => {
+    sound.playClick();
+    await applyCode(promoCode);
+  };
+
+  // Código traído desde la cuenta ("¿Tienes un código de premio?").
+  useEffect(() => {
+    if (!isOpen || !initialPromoCode) return;
+    setAutoAppliedCode(false);
+    setPromoCode(initialPromoCode);
+    applyCode(initialPromoCode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialPromoCode]);
+
+  const handleRedeemSaldo = async () => {
+    if (!prize?.code) return;
+    sound.playClick();
+    setRedeemingSaldo(true);
+    const res = await redeemPromoSaldo(prize.code);
+    setRedeemingSaldo(false);
+    if (res.error) {
+      setErrorMsg(res.error);
+      sound.playGlitch();
+      return;
+    }
+    sound.playSuccess();
+    setExtraSaldo(prev => prev + (res.added ?? 0));
+    setUseSaldo403(true);
+    setRedeemMsg(`Listo: se sumaron ${formatMoney(res.added ?? 0, currency)} a tu Saldo 403 y ya se aplican a esta compra.`);
+    setPrize(null);
+    setPromoCode('');
+    onSaldoRedeemed?.();
   };
 
   const handleProcessPayment = async (e: React.FormEvent) => {
@@ -517,6 +602,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     const codeUsedFields = {
       promoterCodeUsed: promoApplied && promoCodeType === 'promoter' ? promoCode.trim().toUpperCase() : undefined,
       referralCodeUsed: promoApplied && promoCodeType === 'referral' ? promoCode.trim().toUpperCase() : undefined,
+      promoCodeUsed: !promoApplied && prizeDiscount > 0 && prize?.code ? prize.code : undefined,
       saldo403Applied: saldoToApply > 0 ? saldoToApply : undefined,
     };
 
@@ -1157,15 +1243,30 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                    el aviso en vez del formulario manual. */}
                 <div>
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-1.5">
-                    ¿Tienes un código de Arconte o Referido?
+                    ¿Tienes un código?
                   </label>
                   {autoAppliedCode && promoApplied ? (
-                    <p className="text-[11px] text-green-400 font-mono-code p-3 rounded-lg bg-green-950/20 border border-green-700/30 flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      Descuento aplicado por código de {promoCodeType === 'promoter' ? 'Arconte' : 'Referido'}{' '}
-                      <strong className="text-green-300">{promoCode}</strong> (el que usaste al
-                      registrarte) — {promoCodeType === 'promoter' ? '10%' : '5%'} de descuento otorgado.
-                    </p>
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] text-green-400 font-mono-code p-3 rounded-lg bg-green-950/20 border border-green-700/30 flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        Descuento aplicado por código de {promoCodeType === 'promoter' ? 'Arconte' : 'Referido'}{' '}
+                        <strong className="text-green-300">{promoCode}</strong> (el que usaste al
+                        registrarte) — {promoCodeType === 'promoter' ? '10%' : '5%'} de descuento otorgado.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sound.playClick();
+                          setAutoAppliedCode(false);
+                          setPromoApplied(false);
+                          setPromoCodeType(null);
+                          setPromoCode('');
+                        }}
+                        className="text-[11px] text-gold-soft underline underline-offset-4"
+                      >
+                        ¿Tienes un código de premio? Usar otro código
+                      </button>
+                    </div>
                   ) : (
                     <>
                       <div className="flex gap-2 max-w-md">
@@ -1176,8 +1277,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                             setPromoCode(e.target.value);
                             setPromoApplied(false);
                             setPromoCodeType(null);
+                            setPrize(null);
                           }}
-                          placeholder="Código de Arconte o de Referido"
+                          placeholder="Arconte, Referido o premio"
                           className="flex-1 px-3 py-2 bg-black/60 border border-slate-800 focus:border-slate-400 rounded-lg text-xs font-mono-code uppercase text-slate-100 outline-none"
                         />
                         <button
@@ -1195,6 +1297,65 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           Código de {promoCodeType === 'promoter' ? 'Arconte' : 'Referido'} aplicado con éxito:{' '}
                           {promoCodeType === 'promoter' ? '10%' : '5%'} de descuento otorgado.
+                        </p>
+                      )}
+                      {prize && prize.kind === 'saldo' && (
+                        <div className="mt-2 max-w-md p-3 rounded-lg border border-gold/40 bg-gold/5 flex flex-col sm:flex-row sm:items-center gap-2">
+                          <p className="flex-1 text-[11px] text-gold-soft flex items-center gap-1.5">
+                            <Coins className="w-4 h-4 shrink-0" />
+                            Este código suma {formatMoney(prize.value ?? 0, currency)} a tu Saldo 403.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={handleRedeemSaldo}
+                            disabled={redeemingSaldo}
+                            className="px-4 py-2 rounded-lg bg-wine hover:bg-wine-bright border border-gold/40 text-cream text-[11px] font-marcellus tracking-widest uppercase disabled:opacity-60"
+                          >
+                            {redeemingSaldo ? 'Canjeando...' : 'Canjear'}
+                          </button>
+                        </div>
+                      )}
+                      {prize && prize.kind !== 'saldo' && (
+                        <div className="mt-1.5 max-w-md">
+                          {!prizeTierOk ? (
+                            <p className="text-[11px] text-amber-300 font-mono-code flex items-start gap-1.5">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              {prize.kind === 'two_for_one' && (isPalco || forceCompanionMode)
+                                ? 'El 2×1 no aplica a Palco ni a entradas compradas aparte.'
+                                : 'Este código no aplica a la localidad elegida. Cambia de localidad en el paso "Entrada".'}
+                            </p>
+                          ) : prizeNeedsSecond ? (
+                            <div className="p-3 rounded-lg border border-gold/40 bg-gold/5">
+                              <p className="text-[11px] text-gold-soft flex items-center gap-1.5">
+                                <Gift className="w-4 h-4 shrink-0" />
+                                ¡2×1! Tu segunda entrada es gratis. Agrega a tu acompañante: pagas solo 1.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sound.playClick();
+                                  setQuantity(2);
+                                  goToStep(1);
+                                }}
+                                className="mt-2 px-4 py-2 rounded-lg bg-wine hover:bg-wine-bright border border-gold/40 text-cream text-[11px] font-marcellus tracking-widest uppercase"
+                              >
+                                Agregar mi entrada gratis
+                              </button>
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-green-400 font-mono-code flex items-center gap-1">
+                              <Gift className="w-3.5 h-3.5" />
+                              {prize.kind === 'two_for_one'
+                                ? `2×1 aplicado: una entrada ${currentTierInfo.name} gratis (−${formatMoney(prizeDiscount, currency)}).`
+                                : `Código de premio aplicado: −${formatMoney(prizeDiscount, currency)}.`}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {redeemMsg && (
+                        <p className="text-[11px] text-green-400 font-mono-code mt-1.5 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {redeemMsg}
                         </p>
                       )}
                     </>
@@ -1622,7 +1783,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       <span className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100 drop-shadow-[0_0_10px_rgba(232,207,143,0.3)]">
                         {formatMoney(amountDueWithCardFee, currency)}
                       </span>
-                      {(promoApplied || saldoToApply > 0) && (
+                      {(discountAmount > 0 || saldoToApply > 0) && (
                         <span className="text-xs line-through text-slate-500 font-mono-code">
                           {formatMoney(subtotal, currency)}
                         </span>

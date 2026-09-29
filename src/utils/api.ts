@@ -92,6 +92,8 @@ const mapTicket = (row: any): PurchasedTicket => ({
   promoterCodeUsed: row.promoter_code_used ?? undefined,
   referralCodeUsed: row.referral_code_used ?? undefined,
   saldo403Applied: row.saldo_403_applied != null ? Number(row.saldo_403_applied) : undefined,
+  promoCodeUsed: row.promo_code_used ?? undefined,
+  promoDiscount: row.promo_discount != null ? Number(row.promo_discount) : undefined,
   purchaseDate: row.purchase_date,
   qrPayload: row.qr_payload,
   companion: row.companion ?? undefined,
@@ -809,6 +811,63 @@ export const getBankAccounts = async (eventId: string): Promise<BankAccount[]> =
   return data.map(mapBankAccount);
 };
 
+// Mensajes de los códigos de premio (2×1, descuento, Saldo 403).
+const PROMO_MESSAGES: Record<string, string> = {
+  PROMO_NOT_FOUND: 'Ese código no existe. Revisa que esté bien escrito.',
+  PROMO_INACTIVE: 'Ese código está pausado por ahora.',
+  PROMO_NOT_STARTED: 'Ese código todavía no está activo.',
+  PROMO_EXPIRED: 'Ese código ya venció.',
+  PROMO_WRONG_CITY: 'Ese código no es válido para esta ciudad.',
+  PROMO_WRONG_TIER: 'Ese código no aplica a esta localidad.',
+  PROMO_SOLD_OUT: 'Ese código ya se agotó.',
+  PROMO_ALREADY_USED: 'Ya usaste este código.',
+  PROMO_NOT_COMBINABLE: 'El código de premio no se combina con el de Arconte o Referido. Usa solo uno.',
+  PROMO_NEEDS_TWO: 'El 2×1 necesita 2 entradas: agrega a tu acompañante (pagas solo 1).',
+  PROMO_NOT_SALDO: 'Ese código se usa al comprar tu entrada, no como saldo.',
+};
+
+export const promoErrorMessage = (msg?: string): string | null => {
+  if (!msg) return null;
+  const key = Object.keys(PROMO_MESSAGES).find(k => msg.includes(k));
+  return key ? PROMO_MESSAGES[key] : null;
+};
+
+export interface PromoCheck {
+  valid: boolean;
+  message?: string;
+  code?: string;
+  kind?: 'two_for_one' | 'fixed' | 'percent' | 'saldo';
+  value?: number;
+  tierIds?: string[];
+}
+
+// ¿Sirve este código de premio en esta ciudad? (la localidad se revisa en
+// la compra: si no aplica, se avisa sin quitar el código).
+export const checkPromoCode = async (code: string, eventId?: string): Promise<PromoCheck> => {
+  const { data, error } = await supabase.rpc('check_promo_code', {
+    p_code: code.trim(),
+    p_event_id: eventId ?? null,
+    p_tier: null,
+  });
+  if (error || !data) return { valid: false, message: 'Código no reconocido o expirado' };
+  const d = data as any;
+  return {
+    valid: !!d.valid,
+    message: d.valid ? undefined : promoErrorMessage(d.reason) ?? 'Código no reconocido o expirado',
+    code: d.code,
+    kind: d.kind,
+    value: Number(d.value ?? 0),
+    tierIds: Array.isArray(d.tierIds) ? d.tierIds : [],
+  };
+};
+
+// Canjea un código de Saldo 403: lo suma a la cuenta.
+export const redeemPromoSaldo = async (code: string): Promise<{ added?: number; saldo?: number; error?: string }> => {
+  const { data, error } = await supabase.rpc('redeem_promo_saldo', { p_code: code.trim() });
+  if (error || !data) return { error: promoErrorMessage(error?.message) ?? 'No se pudo canjear el código.' };
+  return { added: Number((data as any).added ?? 0), saldo: Number((data as any).saldo ?? 0) };
+};
+
 export const savePurchasedTicket = async (
   ticket: Omit<PurchasedTicket, 'id' | 'purchaseDate'>,
   eventId?: string
@@ -844,6 +903,7 @@ export const savePurchasedTicket = async (
       currency: ticket.currency,
       promoter_code_used: ticket.promoterCodeUsed ?? null,
       referral_code_used: ticket.referralCodeUsed ?? null,
+      promo_code_used: ticket.promoCodeUsed ?? null,
       saldo_403_applied: ticket.saldo403Applied ?? 0,
       qr_payload: ticket.qrPayload,
       companion: ticket.companion ?? null,
@@ -880,6 +940,8 @@ export const savePurchasedTicket = async (
     if (error?.message?.includes('TIER_SOLD_OUT')) {
       return { error: 'Esa localidad se acaba de agotar. Puedes unirte a la lista de espera y te avisamos si se libera un cupo.' };
     }
+    const promoErr = promoErrorMessage(error?.message);
+    if (promoErr) return { error: promoErr };
     if (error?.message?.includes('PRICE_MISMATCH') || error?.message?.includes('INVALID_TIER')) {
       return { error: 'El precio de esta localidad cambió o el código ya no es válido. Actualiza la página e intenta de nuevo.' };
     }
@@ -928,6 +990,7 @@ export const savePalcoPurchase = async (
     currency: primary.currency,
     promoter_code_used: primary.promoterCodeUsed ?? null,
     referral_code_used: primary.referralCodeUsed ?? null,
+    promo_code_used: primary.promoCodeUsed ?? null,
     qr_payload: 'PENDING_SERVER_QR',
     companion: null,
     status: primary.status,
@@ -956,6 +1019,7 @@ export const savePalcoPurchase = async (
       // un "uso" más del código al aprobarse el pago (tope de 5 usos).
       promoter_code_used: null,
       referral_code_used: null,
+      promo_code_used: null,
       quantity: 1,
       unit_price: 0,
       discount_applied: 0,
@@ -981,6 +1045,8 @@ export const savePalcoPurchase = async (
     if (error?.message?.includes('TIER_SOLD_OUT')) {
       return { error: 'Esa localidad se acaba de agotar. Puedes unirte a la lista de espera y te avisamos si se libera un cupo.' };
     }
+    const promoErr = promoErrorMessage(error?.message);
+    if (promoErr) return { error: promoErr };
     if (error?.message?.includes('PRICE_MISMATCH') || error?.message?.includes('INVALID_TIER')) {
       return { error: 'El precio de esta localidad cambió o el código ya no es válido. Actualiza la página e intenta de nuevo.' };
     }
