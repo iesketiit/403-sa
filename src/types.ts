@@ -111,6 +111,7 @@ export interface CompanionData {
 export interface PurchasedTicket {
   id: string;
   userId: string;
+  eventId?: string;
   buyerName: string;
   buyerEmail: string;
   ticketTier: string;
@@ -349,4 +350,55 @@ export interface PublicEventSummary {
   targetDate?: string;
   currency?: string;
   tiers?: { id: string; name: string; price: number; perks?: string[] }[];
+}
+
+// -------------------------------------------------------------------------
+// Experiencia 403 (migration-experiencia-403.sql)
+// -------------------------------------------------------------------------
+export interface EventCharacter {
+  id: string;
+  eventId: string;
+  name: string;
+  tagline: string;
+  description: string;
+  palette: string[];
+  tips: string[];
+  imageUrls: string[];
+}
+
+export interface MapLevel {
+  level: number;
+  title: string;
+  teaser: string;
+  unlockAt: string;
+  unlocked: boolean;
+  /** Solo llega si el nivel está abierto y la persona tiene entrada. */
+  body?: string;
+  placeLabel?: string;
+  lat?: number | null;
+  lng?: number | null;
+}
+
+export interface MapLevelsState {
+  hasAccess: boolean;
+  serverNow: string;
+  levels: MapLevel[];
+}
+
+export interface ContestFinalist {
+  id: string;
+  name: string;
+  characterName?: string;
+  photoUrl?: string;
+  votes?: number;
+}
+
+export interface ContestState {
+  status: 'closed' | 'open' | 'finished';
+  title?: string;
+  prize?: string;
+  winnerId?: string | null;
+  canVote?: boolean;
+  myVote?: string | null;
+  finalists?: ContestFinalist[];
 }

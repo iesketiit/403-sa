@@ -43,13 +43,17 @@ import { UncensoredStyles, useUncensoredFont } from '../utils/uncensoredEffects'
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { buildGoogleMapsUrl, buildAppleMapsUrl } from '../utils/maps';
-import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CityBlogPost, TicketUpgrade, WaitlistEntry, TierAvailability } from '../types';
-import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts, isTransferStale, getMyUpgrades, getMyWaitlist, getTierAvailability, leaveWaitlist } from '../utils/api';
+import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CityBlogPost, TicketUpgrade, WaitlistEntry, TierAvailability, EventCharacter } from '../types';
+import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts, isTransferStale, getMyUpgrades, getMyWaitlist, getTierAvailability, leaveWaitlist, getEventCharacters, getMyCharacterId } from '../utils/api';
 import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
 import { formatMoney } from '../utils/money';
 import { sound } from '../utils/soundEngine';
 import { SmartImage } from '../components/SmartImage';
 import { TicketCardSkeleton } from '../components/Skeleton';
+import { DressCodeSection } from '../components/DressCodeSection';
+import { SecretMapLevels } from '../components/SecretMapLevels';
+import { ContestVoting } from '../components/ContestVoting';
+import { MemoryCard } from '../components/MemoryCard';
 
 // Registro local (por navegador) de qué pases ya mostraron la animación de
 // "sello" al pasar a válidos, para no repetirla en cada recarga de página.
@@ -269,6 +273,43 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     upgrades.find(u => u.ticketId === ticketId && u.status === 'pending' && u.method === 'transfer');
 
   const eventDateMs = eventConfig.targetDate ? new Date(eventConfig.targetDate).getTime() : NaN;
+
+  // Experiencia 403: entradas de ESTE evento (aprobadas / ya usadas en la puerta).
+  const [myCharacter, setMyCharacter] = useState<EventCharacter | null>(null);
+  const eventTickets = userTickets.filter(t => !t.eventId || t.eventId === eventConfig.id);
+  const hasEventTicket = eventTickets.some(t => t.status === 'valid' || t.status === 'used');
+  const attendedTickets = eventTickets.filter(t => t.status === 'used' || !!t.checkedInAt);
+  // El recuerdo aparece desde la mañana siguiente (8 h después del inicio).
+  const showMemory =
+    attendedTickets.length > 0 && !Number.isNaN(eventDateMs) && Date.now() >= eventDateMs + 8 * 3600 * 1000;
+  // El personaje también se necesita en "Tus entradas" (recuerdo), aunque
+  // no se haya abierto la pestaña del evento.
+  useEffect(() => {
+    if (!showMemory || myCharacter || !eventConfig.id) return;
+    let alive = true;
+    Promise.all([getEventCharacters(eventConfig.id), getMyCharacterId(eventConfig.id, currentUser.id)]).then(
+      ([list, mine]) => {
+        if (alive && mine) setMyCharacter(list.find(c => c.id === mine) ?? null);
+      }
+    );
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showMemory, eventConfig.id, currentUser.id]);
+  const memoryNames = Array.from(
+    new Set(
+      [
+        currentUser.fullName,
+        ...attendedTickets.flatMap(t => [
+          t.groupHolderName || t.buyerName,
+          ...(!t.groupBatchId ? [t.companion?.fullName, t.companion2?.fullName] : []),
+        ]),
+      ]
+        .map(n => (n ?? '').trim())
+        .filter(Boolean)
+    )
+  );
   const renameWindowOpen = Number.isNaN(eventDateMs) || Date.now() < eventDateMs - 48 * 3600 * 1000;
 
   // Entrada de un acompañante (no la del titular), aún sin usar y sin su
@@ -694,6 +735,18 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             transition={{ duration: 0.4 }}
             className="space-y-8"
           >
+            {/* Experiencia 403: votación en vivo y recuerdo de la noche */}
+            {eventConfig.id && <ContestVoting eventId={eventConfig.id} />}
+            {showMemory && (
+              <MemoryCard
+                names={memoryNames}
+                ownerName={currentUser.fullName.trim()}
+                characterName={myCharacter?.name}
+                city={eventConfig.city}
+                dateIso={eventConfig.targetDate}
+              />
+            )}
+
             {/* Purchase CTA Card */}
             <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#140407] via-[#090103] to-[#040102] border border-slate-800 shadow-[0_0_50px_rgba(160,141,111,0.2)]">
               <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-6 border-b border-slate-800">
@@ -1371,7 +1424,11 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
               </div>
             </div>
 
-            {/* 2. Lugar / Ubicación (Oculto hasta que el admin lo apruebe) */}
+            {/* 2. Lugar / Ubicación: mapa secreto por niveles si la ciudad lo
+                tiene configurado en King; si no, la tarjeta de siempre. */}
+            <SecretMapLevels
+              eventId={eventConfig.id}
+              fallback={
             <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-800 shadow-[0_0_30px_rgba(0,0,0,0.8)] relative overflow-hidden">
               <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
                 <div className="flex items-center gap-2">
@@ -1477,6 +1534,16 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                 </div>
               )}
             </div>
+              }
+            />
+
+            {/* Dress code personal (personajes creados en King) */}
+            <DressCodeSection
+              eventId={eventConfig.id}
+              userId={currentUser.id}
+              hasTicket={hasEventTicket}
+              onChosenChange={setMyCharacter}
+            />
 
             {/* 3. Qué Podrá Encontrar en el Evento */}
             <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-800 shadow-[0_0_30px_rgba(0,0,0,0.8)]">

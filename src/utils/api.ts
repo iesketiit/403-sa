@@ -13,6 +13,9 @@ import {
   TierAvailability,
   WaitlistEntry,
   TicketUpgrade,
+  EventCharacter,
+  MapLevelsState,
+  ContestState,
 } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -102,6 +105,7 @@ const mapTicket = (row: any): PurchasedTicket => ({
   expiredAt: row.expired_at ?? undefined,
   holderNameChanges: row.holder_name_changes ?? 0,
   checkedInAt: row.checked_in_at ?? undefined,
+  eventId: row.event_id ?? undefined,
   groupBatchId: row.group_batch_id ?? undefined,
   groupHolderName: row.group_holder_name ?? undefined,
   isGroupPrimary: row.is_group_primary ?? undefined,
@@ -1158,4 +1162,109 @@ export const getCityBlogPost = async (eventId: string, slug: string): Promise<Ci
 
   if (error || !data) return null;
   return mapCityBlogPost(data);
+};
+
+// =========================================================================
+// Experiencia 403 — dress code, mapa secreto por niveles y concurso
+// =========================================================================
+const EXPERIENCE_ERRORS: Record<string, string> = {
+  NEEDS_TICKET: 'Necesitas una entrada aprobada para elegir tu personaje.',
+  INVALID_CHARACTER: 'Ese personaje ya no está disponible.',
+  VOTING_CLOSED: 'La votación ya cerró.',
+  NEEDS_CHECKIN: 'Solo pueden votar quienes ya entraron al evento.',
+  ALREADY_VOTED: 'Ya votaste. Solo hay un voto por persona.',
+  INVALID_FINALIST: 'Ese finalista ya no está.',
+  NOT_AUTHENTICATED: 'Inicia sesión para continuar.',
+};
+
+const experienceError = (error: { message?: string } | null, fallback: string) => {
+  const msg = error?.message || '';
+  const key = Object.keys(EXPERIENCE_ERRORS).find(k => msg.includes(k));
+  return key ? EXPERIENCE_ERRORS[key] : fallback;
+};
+
+const toStrArr = (v: unknown): string[] => (Array.isArray(v) ? v.map(x => String(x)) : []);
+
+export const getEventCharacters = async (eventId: string): Promise<EventCharacter[]> => {
+  const { data, error } = await supabase
+    .from('event_characters')
+    .select('id, event_id, name, tagline, description, palette, tips, image_urls, sort_order, created_at')
+    .eq('event_id', eventId)
+    .eq('active', true)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (error || !data) return [];
+  return (data as any[]).map(r => ({
+    id: r.id,
+    eventId: r.event_id,
+    name: r.name ?? '',
+    tagline: r.tagline ?? '',
+    description: r.description ?? '',
+    palette: toStrArr(r.palette).filter(c => /^#[0-9a-f]{6}$/i.test(c)),
+    tips: toStrArr(r.tips),
+    imageUrls: toStrArr(r.image_urls),
+  }));
+};
+
+export const getMyCharacterId = async (eventId: string, userId: string): Promise<string | null> => {
+  const { data, error } = await supabase
+    .from('guest_characters')
+    .select('character_id')
+    .eq('event_id', eventId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return (data as any).character_id ?? null;
+};
+
+export const chooseCharacter = async (characterId: string): Promise<{ error?: string }> => {
+  const { error } = await supabase.rpc('choose_character', { p_character_id: characterId });
+  return error ? { error: experienceError(error, 'No se pudo guardar tu personaje.') } : {};
+};
+
+export const getMapLevels = async (eventId: string): Promise<MapLevelsState | null> => {
+  const { data, error } = await supabase.rpc('get_map_levels', { p_event_id: eventId });
+  if (error || !data) return null;
+  const d = data as any;
+  return {
+    hasAccess: !!d.hasAccess,
+    serverNow: d.serverNow,
+    levels: (Array.isArray(d.levels) ? d.levels : []).map((l: any) => ({
+      level: Number(l.level),
+      title: l.title ?? '',
+      teaser: l.teaser ?? '',
+      unlockAt: l.unlockAt,
+      unlocked: !!l.unlocked,
+      body: l.body ?? undefined,
+      placeLabel: l.placeLabel ?? undefined,
+      lat: l.lat == null ? null : Number(l.lat),
+      lng: l.lng == null ? null : Number(l.lng),
+    })),
+  };
+};
+
+export const getContest = async (eventId: string): Promise<ContestState | null> => {
+  const { data, error } = await supabase.rpc('get_contest', { p_event_id: eventId });
+  if (error || !data) return null;
+  const d = data as any;
+  return {
+    status: d.status ?? 'closed',
+    title: d.title ?? undefined,
+    prize: d.prize ?? undefined,
+    winnerId: d.winnerId ?? null,
+    canVote: !!d.canVote,
+    myVote: d.myVote ?? null,
+    finalists: (Array.isArray(d.finalists) ? d.finalists : []).map((f: any) => ({
+      id: f.id,
+      name: f.name ?? '',
+      characterName: f.characterName ?? undefined,
+      photoUrl: f.photoUrl ?? undefined,
+      votes: f.votes == null ? undefined : Number(f.votes),
+    })),
+  };
+};
+
+export const castContestVote = async (finalistId: string): Promise<{ error?: string }> => {
+  const { error } = await supabase.rpc('cast_contest_vote', { p_finalist_id: finalistId });
+  return error ? { error: experienceError(error, 'No se pudo registrar tu voto.') } : {};
 };
