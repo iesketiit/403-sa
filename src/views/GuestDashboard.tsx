@@ -56,6 +56,7 @@ import { ContestVoting } from '../components/ContestVoting';
 import { MemoryCard } from '../components/MemoryCard';
 import { SponsorsStrip } from '../components/SponsorsStrip';
 import { PrizeCodeBox } from '../components/PrizeCodeBox';
+import { AutoPromoBanner } from '../components/AutoPromoBanner';
 
 // Registro local (por navegador) de qué pases ya mostraron la animación de
 // "sello" al pasar a válidos, para no repetirla en cada recarga de página.
@@ -753,6 +754,18 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                 characterName={myCharacter?.name}
                 city={eventConfig.city}
                 dateIso={eventConfig.targetDate}
+              />
+            )}
+
+            {/* Promociones automáticas activadas en King (ej. 2×1 en Nobleza) */}
+            {eventConfig.id && totalTicketsBought === 0 && (
+              <AutoPromoBanner
+                eventConfig={eventConfig}
+                onBuy={(tierId, qty) => {
+                  setSelectedTier(tierId);
+                  setSelectedQty(qty);
+                  setIsGatewayOpen(true);
+                }}
               />
             )}
 

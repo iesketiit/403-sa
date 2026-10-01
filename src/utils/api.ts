@@ -861,6 +861,31 @@ export const checkPromoCode = async (code: string, eventId?: string): Promise<Pr
   };
 };
 
+export interface AutoPromo {
+  code: string;
+  kind: 'two_for_one' | 'fixed' | 'percent';
+  value: number;
+  tierIds: string[];
+  expiresAt: string | null;
+  /** false = esta persona ya la usó. */
+  availableForMe: boolean;
+}
+
+// Promociones automáticas (sin código) vigentes en una ciudad — se activan
+// desde King -> Códigos. [] si no hay o si el SQL aún no se ejecutó.
+export const getAutoPromos = async (eventId: string): Promise<AutoPromo[]> => {
+  const { data, error } = await supabase.rpc('get_auto_promos', { p_event_id: eventId });
+  if (error || !Array.isArray(data)) return [];
+  return (data as any[]).map(d => ({
+    code: d.code,
+    kind: d.kind,
+    value: Number(d.value ?? 0),
+    tierIds: Array.isArray(d.tierIds) ? d.tierIds : [],
+    expiresAt: d.expiresAt ?? null,
+    availableForMe: d.availableForMe !== false,
+  }));
+};
+
 // Canjea un código de Saldo 403: lo suma a la cuenta.
 export const redeemPromoSaldo = async (code: string): Promise<{ added?: number; saldo?: number; error?: string }> => {
   const { data, error } = await supabase.rpc('redeem_promo_saldo', { p_code: code.trim() });
