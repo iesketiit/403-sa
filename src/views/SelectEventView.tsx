@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Lock } from 'lucide-react';
 import { ScrambleText } from '../components/ScrambleText';
@@ -10,6 +10,8 @@ import { sound } from '../utils/soundEngine';
 import { categoryLabel, categoryEffectClass } from '../utils/eventCategory';
 import { RowSkeleton } from '../components/Skeleton';
 import { SponsorsStrip } from '../components/SponsorsStrip';
+import { SecretKnockTarget, SecretDoorReveal } from '../components/SecretDoor';
+import { FlashlightReveal } from '../components/FlashlightReveal';
 
 interface SelectEventViewProps {
   onSelectEvent: (slug: string) => void;
@@ -19,6 +21,22 @@ interface SelectEventViewProps {
 export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent, notice }) => {
   const [events, setEvents] = useState<PublicEventSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  // Toque secreto 4-0-3 sobre el "403" (o el enlace /?puerta=403).
+  const [secretOpen, setSecretOpen] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('puerta') === '403'
+  );
+  // Ciudad cerrada que se está "iluminando" con la linterna.
+  const [flashlightCity, setFlashlightCity] = useState<string | null>(null);
+
+  const closeSecret = useCallback(() => {
+    setSecretOpen(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('puerta')) {
+      url.searchParams.delete('puerta');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    }
+  }, []);
+  const closeFlashlight = useCallback(() => setFlashlightCity(null), []);
 
   useEffect(() => {
     getPublicEvents().then(list => {
@@ -36,7 +54,9 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
         className="w-full max-w-md flex flex-col items-center space-y-3 mb-12"
       >
         <h1 className="font-marcellus text-3xl sm:text-4xl font-black tracking-[0.25em] text-slate-100">
-          403
+          <SecretKnockTarget onOpen={() => setSecretOpen(true)} className="cursor-default px-3 -mx-3 py-2 -my-2">
+            403
+          </SecretKnockTarget>
         </h1>
         <p className="text-[11px] sm:text-xs font-marcellus tracking-[0.3em] text-slate-500 uppercase">
           Elige tu ciudad
@@ -88,10 +108,19 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
                     un enlace interno de verdad, no solo una acción de JS. */}
                 <a
                   href={isOpen ? `/${ev.slug}` : undefined}
-                  aria-disabled={!isOpen}
+                  role={isOpen ? undefined : 'button'}
+                  aria-label={isOpen ? undefined : `${ev.city}: abre pronto`}
+                  tabIndex={isOpen ? undefined : 0}
+                  onKeyDown={e => {
+                    if (!isOpen && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      setFlashlightCity(ev.city);
+                    }
+                  }}
                   onClick={e => {
                     if (!isOpen) {
                       e.preventDefault();
+                      setFlashlightCity(ev.city);
                       return;
                     }
                     e.preventDefault();
@@ -104,7 +133,7 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
                   } ${
                     isOpen
                       ? 'bg-[#160609] border-red-900/60 hover:border-slate-300 text-slate-100 hover:text-white hover:bg-[#25080e] hover:shadow-[0_0_25px_rgba(225,29,72,0.35)] cursor-pointer'
-                      : 'bg-black/30 border-slate-800 text-slate-600 cursor-not-allowed pointer-events-none'
+                      : 'bg-black/30 border-slate-800 text-slate-600 hover:text-slate-400 hover:border-slate-700 cursor-pointer'
                   }`}
                 >
                   <IconComp className="w-4 h-4 shrink-0" />
@@ -129,6 +158,9 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
 
       {/* Patrocinadores (todos los que aplican a todas las ciudades) */}
       {!loading && <SponsorsStrip variant="compact" />}
+
+      <SecretDoorReveal open={secretOpen} onClose={closeSecret} />
+      <FlashlightReveal city={flashlightCity} onClose={closeFlashlight} />
     </div>
   );
 };

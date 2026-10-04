@@ -29,9 +29,14 @@ export const SponsorsStrip: React.FC<SponsorsStripProps> = ({ citySlug, variant 
       <div className="max-w-5xl mx-auto text-center">
         <p className="text-[10px] sm:text-xs tracking-[0.4em] uppercase text-gold/80 mb-2">Aliados de la corte</p>
         <div className={`w-16 h-px bg-gold/40 mx-auto ${variant === 'compact' ? 'mb-7' : 'mb-10'}`} />
+        {/* Logos en línea con text-wrap: balance: cuando no caben en una
+            sola fila, el navegador reparte las filas parejas (4+4, 2+3+3…)
+            en vez de dejar uno solo abajo. El margen negativo del ul
+            compensa el medio espacio de los bordes, arriba, abajo y a los
+            lados, para que el espaciado sea el mismo de antes. */}
         <ul
-          className={`flex flex-wrap items-center justify-center ${
-            variant === 'compact' ? 'gap-x-8 gap-y-6 sm:gap-x-10' : 'gap-x-10 gap-y-8 sm:gap-x-14'
+          className={`text-center text-balance leading-none ${
+            variant === 'compact' ? '-mx-3.5 -my-3 sm:-mx-4' : variant === 'landing' ? '-mx-5 -my-4' : '-mx-5 -my-4 sm:-mx-6'
           }`}
         >
           {list.map(s => {
@@ -44,11 +49,20 @@ export const SponsorsStrip: React.FC<SponsorsStripProps> = ({ citySlug, variant 
                 loading="lazy"
                 decoding="async"
                 style={{ height: h, width: Math.round(h * s.aspect) }}
-                className="opacity-70 hover:opacity-100 transition-opacity duration-300"
+                className="block opacity-70 hover:opacity-100 transition-opacity duration-300"
               />
             );
             return (
-              <li key={s.name}>
+              <li
+                key={s.name}
+                className={`inline-block align-middle ${
+                  variant === 'compact'
+                    ? 'mx-3.5 my-3 sm:mx-4'
+                    : variant === 'landing'
+                      ? 'mx-5 my-4 sm:mx-[22px]'
+                      : 'mx-5 my-4 sm:mx-6'
+                }`}
+              >
                 {s.url ? (
                   <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={s.name}>
                     {img}
