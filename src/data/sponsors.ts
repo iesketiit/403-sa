@@ -18,6 +18,7 @@ export const SPONSORS: Sponsor[] = [
   { name: 'deuna!', logo: '/patrocinadores/deuna.webp', aspect: 904 / 240 },
   { name: 'MIRR', logo: '/patrocinadores/mirr.webp', aspect: 637 / 240 },
   { name: 'be beauty', logo: '/patrocinadores/be-beauty.webp', aspect: 385 / 240 },
+  { name: "D'VORA Burger", logo: '/patrocinadores/dvora-burger.webp', aspect: 296 / 240 },
 ];
 
 export const sponsorsFor = (citySlug?: string): Sponsor[] =>
