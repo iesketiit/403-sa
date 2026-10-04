@@ -1058,6 +1058,149 @@ class SoundEngine {
    * GLITCH / ERROR:
    * Subterranean fracture note.
    */
+  // Ruido blanco corto, base de los golpes, el crujido de la puerta y el
+  // lacre (sonidos de materia real, no tonos).
+  private noiseBuffer(seconds: number): AudioBuffer | null {
+    if (!this.ctx) return null;
+    const length = Math.max(1, Math.floor(this.ctx.sampleRate * seconds));
+    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
+  }
+
+  // Un golpe de nudillo sobre madera gruesa (el toque secreto 4-0-3).
+  public playKnock() {
+    if (this.isMuted) return;
+    try {
+      this.initContext();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const dest = this.getDestination();
+
+      const body = this.ctx.createOscillator();
+      const bodyGain = this.ctx.createGain();
+      body.type = 'sine';
+      body.frequency.setValueAtTime(190, now);
+      body.frequency.exponentialRampToValueAtTime(70, now + 0.09);
+      bodyGain.gain.setValueAtTime(0.38, now);
+      bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      body.connect(bodyGain);
+      bodyGain.connect(dest);
+      body.start(now);
+      body.stop(now + 0.13);
+
+      const buf = this.noiseBuffer(0.05);
+      if (buf) {
+        const src = this.ctx.createBufferSource();
+        const band = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        src.buffer = buf;
+        band.type = 'bandpass';
+        band.frequency.setValueAtTime(1100, now);
+        band.Q.setValueAtTime(1.4, now);
+        g.gain.setValueAtTime(0.32, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        src.connect(band);
+        band.connect(g);
+        g.connect(dest);
+        src.start(now);
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  // La puerta pesada que cede: crujido grave y un golpe sordo al final.
+  public playDoorOpen() {
+    if (this.isMuted) return;
+    try {
+      this.initContext();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const dest = this.getDestination();
+
+      const creak = this.ctx.createOscillator();
+      const creakFilter = this.ctx.createBiquadFilter();
+      const creakGain = this.ctx.createGain();
+      creak.type = 'sawtooth';
+      creak.frequency.setValueAtTime(62, now);
+      for (let i = 1; i <= 12; i++) {
+        creak.frequency.linearRampToValueAtTime(58 + Math.random() * 22, now + i * 0.11);
+      }
+      creakFilter.type = 'bandpass';
+      creakFilter.frequency.setValueAtTime(420, now);
+      creakFilter.frequency.linearRampToValueAtTime(900, now + 1.3);
+      creakFilter.Q.setValueAtTime(6, now);
+      creakGain.gain.setValueAtTime(0.0001, now);
+      creakGain.gain.exponentialRampToValueAtTime(0.16, now + 0.15);
+      creakGain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+      creak.connect(creakFilter);
+      creakFilter.connect(creakGain);
+      creakGain.connect(dest);
+      creak.start(now);
+      creak.stop(now + 1.45);
+
+      const boom = this.ctx.createOscillator();
+      const boomGain = this.ctx.createGain();
+      boom.type = 'sine';
+      boom.frequency.setValueAtTime(55, now + 1.25);
+      boom.frequency.exponentialRampToValueAtTime(32, now + 2.1);
+      boomGain.gain.setValueAtTime(0.0001, now + 1.25);
+      boomGain.gain.exponentialRampToValueAtTime(0.32, now + 1.3);
+      boomGain.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+      boom.connect(boomGain);
+      boomGain.connect(dest);
+      boom.start(now + 1.25);
+      boom.stop(now + 2.25);
+    } catch {
+      // Ignore
+    }
+  }
+
+  // El lacre que se agrieta y se parte: chasquidos secos y un "crack" final.
+  public playWaxCrack() {
+    if (this.isMuted) return;
+    try {
+      this.initContext();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const dest = this.getDestination();
+      const snaps = [0, 0.07, 0.11, 0.19, 0.24, 0.33];
+      snaps.forEach((t, i) => {
+        const buf = this.noiseBuffer(0.03);
+        if (!buf || !this.ctx) return;
+        const src = this.ctx.createBufferSource();
+        const hp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        src.buffer = buf;
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(1800 + Math.random() * 1600, now + t);
+        const peak = i === snaps.length - 1 ? 0.42 : 0.12 + Math.random() * 0.1;
+        g.gain.setValueAtTime(peak, now + t);
+        g.gain.exponentialRampToValueAtTime(0.001, now + t + 0.03);
+        src.connect(hp);
+        hp.connect(g);
+        g.connect(dest);
+        src.start(now + t);
+      });
+
+      const thump = this.ctx.createOscillator();
+      const thumpGain = this.ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(140, now + 0.33);
+      thump.frequency.exponentialRampToValueAtTime(60, now + 0.45);
+      thumpGain.gain.setValueAtTime(0.22, now + 0.33);
+      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      thump.connect(thumpGain);
+      thumpGain.connect(dest);
+      thump.start(now + 0.33);
+      thump.stop(now + 0.52);
+    } catch {
+      // Ignore
+    }
+  }
+
   public playGlitch() {
     if (this.isMuted) return;
     try {
