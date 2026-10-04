@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Play, Crown, Flame, ChevronDown } from 'lucide-react';
-import confetti from 'canvas-confetti';
+// El confeti se descarga aparte (no pesa en la carga inicial de la ciudad).
+const loadConfetti = () => import('canvas-confetti').then(m => m.default);
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { Countdown } from '../components/Countdown';
 import { ShatteringMask } from '../components/ShatteringMask';
@@ -83,9 +84,18 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
   // — mismos colores de marca que ya se usan en la confirmación de compra
   // (plata, dorado, vino), pero pocas y discretas: es un detalle ceremonial,
   // no un festejo de confeti.
+  // Se precarga unos segundos después de abrir la página, para que esté
+  // lista en el momento de la revelación.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      loadConfetti().catch(() => {});
+    }, 2500);
+    return () => window.clearTimeout(t);
+  }, []);
+
   const sparkReveal = () => {
-    try {
-      confetti({
+    loadConfetti()
+      .then(confetti => confetti({
         particleCount: 22,
         spread: 65,
         startVelocity: 28,
@@ -94,10 +104,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
         ticks: 90,
         origin: { x: 0.5, y: 0.42 },
         colors: ['#f3e7cf', '#a08d6f', '#e8cf8f', '#331413'],
+      }))
+      .catch(() => {
+        // Sin confeti no pasa nada — el resto del ritual sigue normal.
       });
-    } catch {
-      // Sin confeti no pasa nada — el resto del ritual sigue normal.
-    }
   };
 
   const handleExecuteRitual = () => {

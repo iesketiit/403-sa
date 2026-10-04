@@ -13,7 +13,8 @@ import { Header } from './components/Header';
 import { WhatsAppButton } from './components/WhatsAppButton';
 import { SelectEventView } from './views/SelectEventView';
 import { HomeView } from './views/HomeView';
-import { UncensoredView } from './views/UncensoredView';
+// Solo para el evento UNCENSORED: se carga aparte para no pesar en las demás ciudades.
+const UncensoredView = lazy(() => import('./views/UncensoredView').then(m => ({ default: m.UncensoredView })));
 // Estas 2 solo hacen falta después de un click (nadie las ve en la
 // primera pantalla) — se difieren igual que los dashboards y el blog,
 // para que el paquete que sí hay que descargar de entrada sea más chico.

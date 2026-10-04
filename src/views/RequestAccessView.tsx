@@ -26,6 +26,7 @@ import confetti from 'canvas-confetti';
 import { ScreenView, AccessRequest } from '../types';
 import { saveAccessRequest, lookupAccessRequest, validateAccessCode } from '../utils/api';
 import { sound } from '../utils/soundEngine';
+import { WhatsAppOptIn } from '../components/WhatsAppOptIn';
 
 interface RequestAccessViewProps {
   onNavigate: (screen: ScreenView) => void;
@@ -897,6 +898,9 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                 <span className="text-slate-300 font-bold">EN REVISIÓN // PENDIENTE</span>
               </div>
             </div>
+
+            {/* Que escriba primero al número de avisos (protege el número). */}
+            <WhatsAppOptIn variant="inline" firstName={(submittedRequest.fullName || '').trim().split(/\s+/)[0]} />
 
             {/* Instant Demo Shortcut to proceed */}
             <div className="pt-2 space-y-3">

@@ -42,6 +42,7 @@ import {
   getBankAccounts,
 } from '../utils/api';
 import { sound } from '../utils/soundEngine';
+import { useEventLocation } from '../utils/useEventLocation';
 import { computeCourtesyTierCaps } from '../utils/courtesyTiers';
 import { buildGoogleMapsUrl, buildAppleMapsUrl } from '../utils/maps';
 import { formatMoney } from '../utils/money';
@@ -83,10 +84,12 @@ function getPromoterTierInfo(salesCount: number): PromoterTierInfo {
 
 export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
   currentUser,
-  eventConfig,
+  eventConfig: rawEventConfig,
   onNavigate,
   onUserUpdated,
 }) => {
+  // Ubicación secreta: solo llega si ya se reveló y tiene entrada.
+  const eventConfig = useEventLocation(rawEventConfig, currentUser.id);
   // Cuentas bancarias de este evento — igual que en GuestDashboard.
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
 

@@ -13,6 +13,7 @@ import {
 import { ScreenView, UserAccount } from '../types';
 import { signIn } from '../utils/api';
 import { sound } from '../utils/soundEngine';
+import { StatusLookupBox } from '../components/StatusLookupBox';
 
 interface LoginViewProps {
   onNavigate: (screen: ScreenView) => void;
@@ -235,6 +236,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
             <p className="text-[11px] text-slate-500 mt-2">
               Si tu solicitud fue aprobada o recibiste una cortesía, revisa tu correo — ya tienes usuario y contraseña listos para entrar aquí.
             </p>
+            <StatusLookupBox />
           </div>
         </div>
       </motion.div>

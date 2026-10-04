@@ -48,6 +48,7 @@ import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, ge
 import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
 import { formatMoney } from '../utils/money';
 import { sound } from '../utils/soundEngine';
+import { useEventLocation } from '../utils/useEventLocation';
 import { SmartImage } from '../components/SmartImage';
 import { TicketCardSkeleton } from '../components/Skeleton';
 import { DressCodeSection } from '../components/DressCodeSection';
@@ -57,6 +58,8 @@ import { MemoryCard } from '../components/MemoryCard';
 import { SponsorsStrip } from '../components/SponsorsStrip';
 import { PrizeCodeBox } from '../components/PrizeCodeBox';
 import { AutoPromoBanner } from '../components/AutoPromoBanner';
+import { WhatsAppOptIn } from '../components/WhatsAppOptIn';
+import { PushOptIn } from '../components/PushOptIn';
 
 // Registro local (por navegador) de qué pases ya mostraron la animación de
 // "sello" al pasar a válidos, para no repetirla en cada recarga de página.
@@ -90,11 +93,13 @@ interface GuestDashboardProps {
 
 export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   currentUser,
-  eventConfig,
+  eventConfig: rawEventConfig,
   onNavigate,
   onUserUpdated,
   onSwitchEvent,
 }) => {
+  // Ubicación secreta: solo llega si ya se reveló y tiene entrada.
+  const eventConfig = useEventLocation(rawEventConfig, currentUser.id);
   // Cuentas bancarias de este evento — se cargan una vez y se usan para
   // mostrar los datos correctos de transferencia mientras una compra sigue
   // "en verificación" (antes era una sola cuenta fija para todos los
@@ -745,6 +750,12 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             transition={{ duration: 0.4 }}
             className="space-y-8"
           >
+            {/* Avisos por WhatsApp: que escriba primero al número de avisos */}
+            <WhatsAppOptIn firstName={(currentUser.fullName || '').trim().split(/\s+/)[0]} />
+
+            {/* Notificaciones al celular (pago aprobado, plazo, mapa, campañas) */}
+            <PushOptIn eventId={eventConfig.id} />
+
             {/* Experiencia 403: votación en vivo y recuerdo de la noche */}
             {eventConfig.id && <ContestVoting eventId={eventConfig.id} />}
             {showMemory && (
