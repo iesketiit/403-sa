@@ -34,7 +34,6 @@ import {
 import { Countdown } from '../components/Countdown';
 import { TicketGatewayModal } from '../components/TicketGatewayModal';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
-import { WaxSealInvitation, hasOpenedWaxSeal } from '../components/WaxSealInvitation';
 import { PalcoTicketsModal } from '../components/PalcoTicketsModal';
 import { TicketUpgradeModal } from '../components/TicketUpgradeModal';
 import { CompanionRenameModal } from '../components/CompanionRenameModal';
@@ -110,11 +109,6 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // Pases que ya mostraron su animación de "sello de aprobado" — se
   // guardan por navegador para que solo se vea una vez por pase.
   const [stampedTicketIds, setStampedTicketIds] = useState<Set<string>>(() => loadStampedTicketIds());
-  // Sobre con lacre: la primera vez que esta cuenta entra a su panel (solo
-  // en la ciudad para la que fue aprobada).
-  const [showWaxSeal, setShowWaxSeal] = useState(
-    () => (!currentUser.eventId || currentUser.eventId === rawEventConfig.id) && !hasOpenedWaxSeal(currentUser.id)
-  );
   const markTicketStamped = (id: string) => {
     setStampedTicketIds((prev: Set<string>) => {
       if (prev.has(id)) return prev;
@@ -1974,17 +1968,6 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
       />
 
       <CityBlogPostModal post={openBlogPost} onClose={() => setOpenBlogPost(null)} />
-
-      <AnimatePresence>
-        {showWaxSeal && (
-          <WaxSealInvitation
-            userId={currentUser.id}
-            fullName={currentUser.fullName}
-            city={eventConfig.city}
-            onDone={() => setShowWaxSeal(false)}
-          />
-        )}
-      </AnimatePresence>
     </div>
   );
 };

@@ -1058,8 +1058,8 @@ class SoundEngine {
    * GLITCH / ERROR:
    * Subterranean fracture note.
    */
-  // Ruido blanco corto, base de los golpes, el crujido de la puerta y el
-  // lacre (sonidos de materia real, no tonos).
+  // Ruido blanco corto, base de los golpes en la puerta (sonido de materia
+  // real, no un tono).
   private noiseBuffer(seconds: number): AudioBuffer | null {
     if (!this.ctx) return null;
     const length = Math.max(1, Math.floor(this.ctx.sampleRate * seconds));
@@ -1153,49 +1153,6 @@ class SoundEngine {
       boomGain.connect(dest);
       boom.start(now + 1.25);
       boom.stop(now + 2.25);
-    } catch {
-      // Ignore
-    }
-  }
-
-  // El lacre que se agrieta y se parte: chasquidos secos y un "crack" final.
-  public playWaxCrack() {
-    if (this.isMuted) return;
-    try {
-      this.initContext();
-      if (!this.ctx) return;
-      const now = this.ctx.currentTime;
-      const dest = this.getDestination();
-      const snaps = [0, 0.07, 0.11, 0.19, 0.24, 0.33];
-      snaps.forEach((t, i) => {
-        const buf = this.noiseBuffer(0.03);
-        if (!buf || !this.ctx) return;
-        const src = this.ctx.createBufferSource();
-        const hp = this.ctx.createBiquadFilter();
-        const g = this.ctx.createGain();
-        src.buffer = buf;
-        hp.type = 'highpass';
-        hp.frequency.setValueAtTime(1800 + Math.random() * 1600, now + t);
-        const peak = i === snaps.length - 1 ? 0.42 : 0.12 + Math.random() * 0.1;
-        g.gain.setValueAtTime(peak, now + t);
-        g.gain.exponentialRampToValueAtTime(0.001, now + t + 0.03);
-        src.connect(hp);
-        hp.connect(g);
-        g.connect(dest);
-        src.start(now + t);
-      });
-
-      const thump = this.ctx.createOscillator();
-      const thumpGain = this.ctx.createGain();
-      thump.type = 'sine';
-      thump.frequency.setValueAtTime(140, now + 0.33);
-      thump.frequency.exponentialRampToValueAtTime(60, now + 0.45);
-      thumpGain.gain.setValueAtTime(0.22, now + 0.33);
-      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-      thump.connect(thumpGain);
-      thumpGain.connect(dest);
-      thump.start(now + 0.33);
-      thump.stop(now + 0.52);
     } catch {
       // Ignore
     }
