@@ -31,25 +31,18 @@ values ('EL-UUID-QUE-COPIASTE', 'Tu Nombre', 'tu-correo@ejemplo.com', 'admin', '
 Con esta cuenta ya puedes entrar a **king403** y desde ahí crear el resto de
 administradores y promotores (sin volver a tocar SQL).
 
-## 3. Desplegar la Edge Function (para que king403 pueda crear usuarios)
+## 3. Edge Function para crear usuarios (vive en king)
 
-Necesitas tener instalado el [Supabase CLI](https://supabase.com/docs/guides/cli).
+La función `admin-create-user` (la que usa **king403** para crear
+administradores y promotores) se mantiene **solo en el repositorio de king**.
+Este repo y king comparten el mismo proyecto de Supabase, así que desplegarla
+desde aquí sobrescribiría la versión corregida de king. Despliégala siempre
+desde king:
 
 ```bash
-supabase login
-supabase link --project-ref zhklyoykeiizsxuvrnzq
+# dentro del repositorio de king
 supabase functions deploy admin-create-user
 ```
-
-Luego define el secreto de la función (**nunca** lo pongas en el código ni
-lo subas a git):
-
-```bash
-supabase secrets set SUPABASE_SERVICE_ROLE_KEY=tu_clave_secreta_aqui
-```
-
-`SUPABASE_URL` y `SUPABASE_ANON_KEY` ya están disponibles automáticamente
-dentro de toda Edge Function de tu proyecto, no hace falta configurarlos.
 
 ## 4. Variables de entorno del sitio (frontend)
 
