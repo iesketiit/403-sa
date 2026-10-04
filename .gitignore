@@ -6,3 +6,9 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Paquetes exportados (pueden contener .env)
+*.zip
+
+# Estado local del Supabase CLI
+supabase/.temp/
