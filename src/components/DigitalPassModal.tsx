@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { 
   X, 
   Download, 
@@ -79,7 +79,63 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
     });
   };
 
-  const resetTilt = () => setTilt({ rx: 0, ry: 0 });
+  const resetTilt = () => {
+    touchingRef.current = false;
+    setTilt({ rx: 0, ry: 0 });
+  };
+
+  // Giroscopio: en celular la carta brilla al mover el teléfono, sin tocar
+  // la pantalla, como una invitación con lámina metálica bajo la luz. En
+  // iPhone el navegador pide permiso la primera vez que se toca la carta.
+  const reduceMotion = useReducedMotion();
+  const touchingRef = useRef(false);
+  const [gyroAllowed, setGyroAllowed] = useState(false);
+
+  const askGyroPermission = () => {
+    const DOE = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } })
+      .DeviceOrientationEvent;
+    if (gyroAllowed || !DOE?.requestPermission) return;
+    DOE.requestPermission()
+      .then(res => setGyroAllowed(res === 'granted'))
+      .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    if (!isOpen || reduceMotion || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
+    const DOE = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } })
+      .DeviceOrientationEvent;
+    // iOS: hasta que no haya permiso, no se escucha nada.
+    if (DOE?.requestPermission && !gyroAllowed) return;
+
+    const MAX_TILT = 9;
+    const clamp = (v: number) => Math.max(-MAX_TILT, Math.min(MAX_TILT, v));
+    let base: { beta: number; gamma: number } | null = null;
+    let frame = 0;
+    let pending: { rx: number; ry: number } | null = null;
+    let last = { rx: 0, ry: 0 };
+
+    const onOrient = (e: DeviceOrientationEvent) => {
+      if (touchingRef.current || e.beta == null || e.gamma == null) return;
+      if (!base) base = { beta: e.beta, gamma: e.gamma };
+      pending = { rx: clamp((base.beta - e.beta) * 0.5), ry: clamp((e.gamma - base.gamma) * 0.5) };
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          // Solo se vuelve a pintar si la carta se movió de verdad (ahorra
+          // batería en celulares de gama baja).
+          if (pending && !touchingRef.current && (Math.abs(pending.rx - last.rx) > 0.25 || Math.abs(pending.ry - last.ry) > 0.25)) {
+            last = pending;
+            setTilt(pending);
+          }
+        });
+      }
+    };
+    window.addEventListener('deviceorientation', onOrient);
+    return () => {
+      window.removeEventListener('deviceorientation', onOrient);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [isOpen, gyroAllowed, reduceMotion]);
 
   useEffect(() => {
     if (isOpen) {
@@ -368,6 +424,10 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
               ref={cardRef}
               onMouseMove={e => updateTiltFromPoint(e.clientX, e.clientY)}
               onMouseLeave={resetTilt}
+              onTouchStart={() => {
+                touchingRef.current = true;
+                askGyroPermission();
+              }}
               onTouchMove={e => {
                 const t = e.touches[0];
                 if (t) updateTiltFromPoint(t.clientX, t.clientY);
@@ -413,6 +473,19 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
               }}
             />
 
+            {/* Lámina dorada: reflejo en los colores de la marca (oro, vinotinto,
+                crema) que gira con la inclinación — se nota más cuanto más se
+                inclina la carta. */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `conic-gradient(from ${200 + tilt.ry * 8 + tilt.rx * 4}deg at ${50 + tilt.ry * 3}% ${50 - tilt.rx * 3}%, rgba(232,207,143,0) 0deg, rgba(232,207,143,0.22) 60deg, rgba(114,47,55,0.18) 120deg, rgba(252,248,240,0.16) 200deg, rgba(232,207,143,0.2) 280deg, rgba(232,207,143,0) 360deg)`,
+                mixBlendMode: 'color-dodge',
+                opacity: Math.min(0.85, 0.12 + (Math.abs(tilt.rx) + Math.abs(tilt.ry)) / 14),
+                transition: tilt.rx === 0 && tilt.ry === 0 ? 'opacity 0.4s ease-out' : 'none',
+              }}
+            />
+
             {/* Top Accent */}
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4 relative">
               <div className="flex items-center gap-2">
@@ -453,10 +526,16 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
             <div className="relative flex flex-col items-center justify-center p-4 rounded-xl bg-black/80 border border-slate-800 my-2 overflow-hidden">
               <div className="scanner-beam" />
               {qrDataUrl ? (
-                <img
+                // El QR "se revela" como una foto al abrir el pase. Siempre queda
+                // completo y escaneable: la animación dura poco más de un segundo.
+                <motion.img
+                  key={showIntro ? 'qr-hidden' : 'qr-shown'}
                   src={qrDataUrl}
                   alt="QR Pase 403"
                   className="w-44 h-44 rounded-lg p-1 bg-[#090204] border border-slate-700/80 relative z-10"
+                  initial={reduceMotion ? false : { opacity: 0.15, filter: 'blur(10px) brightness(1.8)' }}
+                  animate={{ opacity: 1, filter: 'blur(0px) brightness(1)' }}
+                  transition={{ duration: 1.2, ease: 'easeOut', delay: 0.15 }}
                 />
               ) : (
                 <div className="w-44 h-44 flex items-center justify-center bg-black">
