@@ -29,7 +29,8 @@ import {
   Copy,
   Download,
   Coins,
-  Music
+  Music,
+  AlertCircle
 } from 'lucide-react';
 import { Countdown } from '../components/Countdown';
 import { TicketGatewayModal } from '../components/TicketGatewayModal';
@@ -524,6 +525,17 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   );
   const isBuyingCompanionTicket = totalTicketsBought >= 1 && totalTicketsBought < 3;
 
+  // Transferencia registrada sin comprobante: se muestra arriba de todo,
+  // bien visible, para que lo suba en un toque.
+  const missingReceiptTicket = visibleTickets.find(
+    t =>
+      t.status === 'pending_verification' &&
+      !!t.bankAccountId &&
+      !t.receiptPath &&
+      !isTransferStale(t) &&
+      (!t.groupBatchId || t.isGroupPrimary)
+  );
+
   // Palco: varias filas comparten groupBatchId (una por persona). Se
   // agrupan para mostrar UNA sola tarjeta por Palco en vez de N tarjetas
   // sueltas — el resto de entradas (normales) se muestran como siempre.
@@ -750,6 +762,24 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             transition={{ duration: 0.4 }}
             className="space-y-8"
           >
+            {missingReceiptTicket && (
+              <div className="p-4 sm:p-5 rounded-2xl border border-gold/50 bg-gradient-to-r from-red-950 via-[#0a0606] to-black shadow-[0_0_25px_rgba(114,47,55,0.35)]">
+                <p className="flex items-center gap-2 font-marcellus text-sm text-cream">
+                  <AlertCircle className="w-4 h-4 text-gold" /> Te falta subir tu comprobante
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1 mb-3 leading-relaxed">
+                  Sin comprobante no podemos activar tu entrada {missingReceiptTicket.tierName} (
+                  {formatMoney(missingReceiptTicket.totalPrice, missingReceiptTicket.currency)}). Toca el botón y elige la
+                  captura de tu transferencia.
+                </p>
+                <TransferReceiptUploader
+                  ticketId={missingReceiptTicket.id}
+                  receiptPath={missingReceiptTicket.receiptPath}
+                  onUploaded={(path, at) => handleReceiptUploaded(missingReceiptTicket, path, at)}
+                />
+              </div>
+            )}
+
             {/* Avisos por WhatsApp: que escriba primero al número de avisos */}
             <WhatsAppOptIn firstName={(currentUser.fullName || '').trim().split(/\s+/)[0]} />
 
