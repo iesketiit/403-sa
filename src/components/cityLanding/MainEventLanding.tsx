@@ -72,7 +72,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
     { q: '¿Qué debo presentar al ingresar?', a: 'Tu QR personal y un documento de identidad válido.' },
     {
       q: '¿Hasta cuándo puedo comprar?',
-      a: `Hasta el ${d.purchaseDeadline}, sujeto a disponibilidad y al plazo indicado en tu aprobación.`,
+      a: 'Si eres aceptado, tienes 5 días desde tu aprobación para comprar tu entrada. Si no compras a tiempo, tu cupo pasa a otra persona.',
     },
   ];
 
@@ -314,7 +314,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
                 'Completa tu solicitud de acceso.',
                 'Nuestro equipo revisará tu perfil.',
                 'Si eres aceptado, recibirás las instrucciones de compra.',
-                'Completa el pago dentro del plazo indicado.',
+                'Compra tu entrada en máximo 5 días.',
                 'Recibe tu QR personal.',
                 'Presenta tu QR y documento de identidad al ingresar.',
               ].map((step, i) => (
@@ -327,7 +327,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
             <div className="landing-body text-xs text-[#FCF8F0]/45 text-center mt-10 space-y-1.5 max-w-lg mx-auto">
               <p>Enviar una solicitud no garantiza la aprobación ni reserva una entrada.</p>
               <p>
-                La compra estará disponible hasta el {d.purchaseDeadline}, siempre que todavía exista disponibilidad en la
+                Si eres aceptado, tienes 5 días para comprar tu entrada, siempre que todavía exista disponibilidad en la
                 localidad seleccionada.
               </p>
             </div>
