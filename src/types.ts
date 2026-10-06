@@ -240,6 +240,8 @@ export interface TicketTier {
   // personas juntas — cada una recibe su propia entrada/QR al comprar.
   isGroupTier?: boolean;
   groupSize?: number;
+  // Marcada como agotada a mano desde King: no se puede comprar.
+  soldOut?: boolean;
 }
 
 export const EVENT_ICONS = [

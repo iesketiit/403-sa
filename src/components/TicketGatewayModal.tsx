@@ -274,8 +274,19 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       cancelled = true;
     };
   }, [isOpen, eventId, tier, tierHasCapacity]);
+  // Agotada a mano desde King (sin lista de espera).
+  const manualSoldOut = !!activeTiersForPalco.find(t => t.id === tier)?.soldOut;
   const soldOutForMe =
-    !!availability && availability.available !== null && availability.available < seatsRequestedNow;
+    manualSoldOut ||
+    (!!availability && availability.available !== null && availability.available < seatsRequestedNow);
+
+  // Si la localidad elegida está agotada, arranca en la primera disponible.
+  useEffect(() => {
+    if (!isOpen || !manualSoldOut) return;
+    const firstOpen = activeTiersForPalco.find(t => !t.soldOut);
+    if (firstOpen) setTier(firstOpen.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   // Compra en pasos: Entrada → Personas (si hay acompañantes o Palco) → Pago.
   const needsPeopleStep = isPalco ? groupSize > 1 : requiresCompanionData;
@@ -318,7 +329,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
   const goNext = () => {
     if (currentStep === 'entrada' && soldOutForMe) {
-      setErrorMsg('Esa localidad está agotada. Únete a la lista de espera o elige otra.');
+      setErrorMsg(manualSoldOut ? 'Esa localidad está agotada. Elige otra.' : 'Esa localidad está agotada. Únete a la lista de espera o elige otra.');
       sound.playGlitch();
       return;
     }
@@ -962,8 +973,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       const promo = autoPromos.find(p => autoPromoApplies(p, t.id));
                       return (
                         <option key={t.id} value={t.id}>
-                          {t.name} — {formatMoney(t.price, currency)}
-                          {promo ? ` · ${autoPromoLabel(promo)}` : ''}
+                          {t.name} — {t.soldOut ? 'AGOTADO' : formatMoney(t.price, currency)}
+                          {promo && !t.soldOut ? ` · ${autoPromoLabel(promo)}` : ''}
                         </option>
                       );
                     })}
@@ -1043,7 +1054,15 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                           ))}
                         </ul>
                       )}
-                      {availability && availability.available !== null && (
+                      {manualSoldOut && (
+                        <div className="mt-2 pt-2 border-t border-slate-800/60">
+                          <p className="text-[11px] font-mono-code font-bold tracking-widest text-red-300 uppercase">
+                            Agotado · NO TODOS ENTRAN
+                          </p>
+                          <p className="text-[10px] text-slate-500 font-mono-code mt-1">Elige otra localidad.</p>
+                        </div>
+                      )}
+                      {!manualSoldOut && availability && availability.available !== null && (
                         <div className="mt-2 pt-2 border-t border-slate-800/60">
                           {availability.waitlistStatus === 'offered' && availability.holdUntil ? (
                             <p className="flex items-start gap-1.5 text-[11px] text-green-300 font-mono-code">

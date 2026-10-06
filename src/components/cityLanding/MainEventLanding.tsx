@@ -349,6 +349,11 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
                     className="p-5 sm:p-6 border border-[#722F37]/50 bg-black/60 hover:border-[#EDC677]/50 transition-colors"
                   >
                     <p className="uncensored-headline text-2xl sm:text-3xl text-[#EDC677]">{tier.name.toUpperCase()}</p>
+                    {tier.soldOut && (
+                      <p className="landing-body text-[10px] font-bold tracking-[0.3em] text-[#FCF8F0] bg-[#722F37] inline-block px-2 py-1 mt-2 uppercase">
+                        Agotado
+                      </p>
+                    )}
                     {tier.isGroupTier && tier.groupSize ? (
                       <p className="landing-body text-[10px] tracking-[0.25em] text-[#FCF8F0]/50 mt-1 uppercase">
                         Para {tier.groupSize} personas

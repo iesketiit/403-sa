@@ -387,6 +387,11 @@ export const SecretSessionLanding: React.FC<Props> = ({ eventConfig, onNavigate 
                 {tiers.map((tier, i) => (
                   <motion.div key={tier.id} {...fadeUp(i * 0.1)} className="p-5 border border-white/10 bg-black">
                     <p className="uncensored-headline text-2xl sm:text-3xl text-[#FCF8F0]">{tier.name.toUpperCase()}</p>
+                    {tier.soldOut && (
+                      <p className="landing-body text-[10px] font-bold tracking-[0.3em] text-[#FCF8F0] bg-[#722F37] inline-block px-2 py-1 mt-2 uppercase">
+                        Agotado
+                      </p>
+                    )}
                     {tier.isGroupTier && tier.groupSize ? (
                       <p className="font-mono-code text-[10px] tracking-[0.25em] text-[#FCF8F0]/50 mt-1">
                         PARA {tier.groupSize} PERSONAS

@@ -1148,6 +1148,7 @@ const mapEvent = (data: any): EventConfig => ({
     capacity: t.capacity ?? undefined,
     perks: Array.isArray(t.perks) ? t.perks : [],
     isGroupTier: t.isGroupTier ?? false,
+    soldOut: t.soldOut === true,
     groupSize: t.groupSize ?? undefined,
   })),
   soldOutPercent: data.sold_out_percent ?? undefined,
@@ -1184,6 +1185,7 @@ export const getPublicEvents = async (): Promise<PublicEventSummary[]> => {
           name: t.name,
           price: t.price ?? t.priceUsd ?? 0,
           perks: Array.isArray(t.perks) ? t.perks : [],
+          soldOut: t.soldOut === true,
         }))
       : undefined,
   }));
