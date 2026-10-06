@@ -12,7 +12,6 @@ import { BootLoader } from './components/BootLoader';
 import { Header } from './components/Header';
 import { WhatsAppButton } from './components/WhatsAppButton';
 import { SelectEventView } from './views/SelectEventView';
-import { SoulsAtTheDoor } from './components/SoulsAtTheDoor';
 import { HomeView } from './views/HomeView';
 // Solo para el evento UNCENSORED: se carga aparte para no pesar en las demás ciudades.
 const UncensoredView = lazy(() => import('./views/UncensoredView').then(m => ({ default: m.UncensoredView })));
@@ -117,10 +116,7 @@ export default function App() {
     if (!slug) {
       setEventConfig(null);
       setCurrentScreen('select-event');
-      // Se conserva solo el enlace de la puerta secreta (/?puerta=403); la
-      // portada lo lee al montarse y luego lo quita de la URL.
-      const keepSecret = new URLSearchParams(window.location.search).get('puerta') === '403';
-      window.history.replaceState({ screen: 'select-event' }, '', keepSecret ? '/?puerta=403' : '/');
+      window.history.replaceState({ screen: 'select-event' }, '', '/');
       applyHomeSeo();
       return null;
     }
@@ -403,7 +399,6 @@ export default function App() {
                     onNavigate={handleNavigate}
                   />
                 )}
-                <SoulsAtTheDoor eventId={eventConfig.id} targetDate={eventConfig.targetDate} />
               </motion.div>
             )}
 
