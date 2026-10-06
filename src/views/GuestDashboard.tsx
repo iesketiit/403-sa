@@ -765,18 +765,23 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             {missingReceiptTicket && (
               <div className="p-4 sm:p-5 rounded-2xl border border-gold/50 bg-gradient-to-r from-red-950 via-[#0a0606] to-black shadow-[0_0_25px_rgba(114,47,55,0.35)]">
                 <p className="flex items-center gap-2 font-marcellus text-sm text-cream">
-                  <AlertCircle className="w-4 h-4 text-gold" /> Te falta subir tu comprobante
+                  <AlertCircle className="w-4 h-4 text-gold" /> Tu compra está en verificación
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1 mb-3 leading-relaxed">
-                  Sin comprobante no podemos activar tu entrada {missingReceiptTicket.tierName} (
-                  {formatMoney(missingReceiptTicket.totalPrice, missingReceiptTicket.currency)}). Toca el botón y elige la
-                  captura de tu transferencia.
+                  ¿Aún no nos envías la captura de tu transferencia ({missingReceiptTicket.tierName} ·{' '}
+                  {formatMoney(missingReceiptTicket.totalPrice, missingReceiptTicket.currency)})? Envíala por WhatsApp y
+                  activamos tu entrada.
                 </p>
-                <TransferReceiptUploader
-                  ticketId={missingReceiptTicket.id}
-                  receiptPath={missingReceiptTicket.receiptPath}
-                  onUploaded={(path, at) => handleReceiptUploaded(missingReceiptTicket, path, at)}
-                />
+                <a
+                  href={buildWhatsAppProofLink(missingReceiptTicket)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => sound.playClick()}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#128C4A] hover:bg-[#16a557] border border-[#25D366]/60 text-white font-marcellus text-xs font-extrabold tracking-widest uppercase transition-all"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Enviar comprobante por WhatsApp
+                </a>
               </div>
             )}
 

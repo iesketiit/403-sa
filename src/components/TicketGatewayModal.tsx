@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, 
   ShieldCheck, 
-  Landmark, 
   Lock, 
   Sparkles, 
   QrCode, 
@@ -17,12 +16,10 @@ import {
   MessageCircle,
   ZoomIn,
   Crown,
-  Hash,
   Hourglass,
   Gift,
   Coins,
-  Zap,
-  Upload
+  Zap
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount, TierAvailability } from '../types';
@@ -41,9 +38,7 @@ import {
   PromoCheck,
   getAutoPromos,
   AutoPromo,
-  uploadTransferReceipt,
 } from '../utils/api';
-import { TransferReceiptUploader } from './TransferReceiptUploader';
 import { SmartImage } from './SmartImage';
 import { sound } from '../utils/soundEngine';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
@@ -230,18 +225,11 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   const [copied, setCopied] = useState(false);
   // Banco DESDE el que transfiere el comprador (Pichincha se acredita más
   // rápido que un interbancario) — King lo muestra en cada compra.
-  const [transferBank, setTransferBank] = useState<'' | 'pichincha' | 'otro'>('');
   // Referencia única del comprador para la descripción de la transferencia.
   const [paymentReference, setPaymentReference] = useState<string | null>(null);
-  // Transferencia en 1 paso: la persona elige la captura del comprobante y
-  // con eso mismo se registra la compra (ya no hay "Ya transferí" aparte).
-  const receiptInputRef = useRef<HTMLInputElement>(null);
-  const receiptFileRef = useRef<File | null>(null);
-  const [receiptUploadError, setReceiptUploadError] = useState('');
   const [copiedField, setCopiedField] = useState<'ref' | 'amount' | null>(null);
   // Filas de una compra por transferencia de varias personas (para
   // reflejar el comprobante en todas al subirlo).
-  const [transferGroupTickets, setTransferGroupTickets] = useState<PurchasedTicket[] | undefined>(undefined);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [completedTicket, setCompletedTicket] = useState<PurchasedTicket | null>(null);
@@ -417,18 +405,6 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     });
   };
 
-  // Al subir el comprobante: se refleja en esta pantalla y en la lista de
-  // entradas del padre (todas las filas del grupo, si es de varias personas).
-  const handleReceiptUploaded = (receiptPath: string, receiptUploadedAt: string) => {
-    if (!completedTicket) return;
-    const patch = { receiptPath, receiptUploadedAt };
-    const updatedPrimary = { ...completedTicket, ...patch };
-    setCompletedTicket(updatedPrimary);
-    const updatedGroup = transferGroupTickets?.map(t => ({ ...t, ...patch }));
-    if (updatedGroup) setTransferGroupTickets(updatedGroup);
-    onGroupPurchased?.(updatedGroup && updatedGroup.length > 0 ? updatedGroup : [updatedPrimary]);
-  };
-
   // Si ya usó un código de Arconte o de Referido válido al REGISTRARSE, se
   // lo aplicamos solo aquí — no tiene que volver a escribirlo al comprar.
   // Igual se revalida contra la base (pudo haber sido dado de baja o
@@ -593,7 +569,10 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     onSaldoRedeemed?.();
   };
 
-  const handleProcessPayment = async (e: React.FormEvent) => {
+  // waWindow: pestaña abierta en el mismo toque del botón (si se abre
+  // después de esperar al servidor, el navegador la bloquea). Al registrar
+  // la compra se manda ahí a WhatsApp con los datos ya escritos.
+  const handleProcessPayment = async (e: React.FormEvent, waWindow?: Window | null) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -778,28 +757,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       return;
     }
 
-    // Primero la captura del comprobante: sin ella no se registra nada.
-    const receiptFile = receiptFileRef.current;
-    if (!receiptFile) {
-      receiptInputRef.current?.click();
-      return;
-    }
-    receiptFileRef.current = null;
-    const receiptType = (receiptFile.type || '').toLowerCase();
-    if (receiptFile.size > 8 * 1024 * 1024) {
-      setErrorMsg('La captura pesa más de 8 MB. Sube una más liviana (una captura de pantalla normal sirve).');
-      sound.playGlitch();
-      return;
-    }
-    if (receiptType && !receiptType.startsWith('image/') && receiptType !== 'application/pdf') {
-      setErrorMsg('Sube una foto o captura del comprobante (o un PDF).');
-      sound.playGlitch();
-      return;
-    }
-
     sound.playClick();
     setIsProcessing(true);
-    setReceiptUploadError('');
 
     const transferFields = {
       userId: currentUser.id,
@@ -821,7 +780,6 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       companion2: requiresCompanion2Data && !isPalco ? companion2 : undefined,
       status: 'pending_verification' as const,
       bankAccountId: selectedBankAccountId || undefined,
-      transferBank: transferBank || undefined,
     };
 
     const { newTicket, groupTickets, error } = isPalco
@@ -835,31 +793,25 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
           return { newTicket: res.data, groupTickets: res.groupTickets, error: res.error };
         })();
 
+    setIsProcessing(false);
+
     if (!newTicket) {
-      setIsProcessing(false);
+      waWindow?.close();
       sound.playGlitch();
       setErrorMsg(error || 'No se pudo procesar el pago. Intenta de nuevo.');
       return;
     }
 
-    // La compra ya existe: se le pega el comprobante. Si falla la subida,
-    // la compra queda registrada y abajo puede volver a intentarlo.
-    const up = await uploadTransferReceipt(newTicket.id, receiptFile);
-    setIsProcessing(false);
-    const patch = up.receiptPath
-      ? { receiptPath: up.receiptPath, receiptUploadedAt: up.receiptUploadedAt || new Date().toISOString() }
-      : {};
-    if (!up.receiptPath) {
-      setReceiptUploadError(up.error || 'No se pudo subir el comprobante. Inténtalo otra vez aquí abajo.');
-    }
-    const savedTicket = { ...newTicket, ...patch };
-    const savedGroup = groupTickets?.map(t => ({ ...t, ...patch }));
-
     sound.playSuccess();
-    onTicketPurchased(savedTicket);
-    if (savedGroup && onGroupPurchased) onGroupPurchased(savedGroup);
-    setTransferGroupTickets(savedGroup);
-    setCompletedTicket(savedTicket);
+    onTicketPurchased(newTicket);
+    if (groupTickets && onGroupPurchased) onGroupPurchased(groupTickets);
+    setCompletedTicket(newTicket);
+
+    // WhatsApp con los datos de la compra: solo falta adjuntar la captura.
+    const waLink = buildWhatsAppProofLink(newTicket, selectedBankAccount?.bankName);
+    if (waWindow && !waWindow.closed) {
+      waWindow.location.href = waLink;
+    }
     if (newTicket.paymentReference) setPaymentReference(newTicket.paymentReference);
 
     // Trigger celebration platinum-red confetti
@@ -1763,11 +1715,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   )}
 
                   {selectedBankAccount && (
-                    <div className="rounded-2xl border border-gold/30 bg-gradient-to-b from-[#140407] to-black p-4 sm:p-5 space-y-5">
-                      {/* 1 — Transferir */}
-                      <div className="flex gap-3">
-                        <span className="shrink-0 w-7 h-7 rounded-full bg-wine border border-gold/50 text-cream font-marcellus text-sm flex items-center justify-center">1</span>
-                        <div className="flex-1 min-w-0">
+                    <div className="rounded-2xl border border-gold/30 bg-gradient-to-b from-[#140407] to-black p-4 sm:p-5">
+                      <div>
+                        <div>
                           <p className="font-marcellus text-sm text-cream">Transfiere exactamente</p>
                           <div className="mt-1 flex items-center gap-2 flex-wrap">
                             <span className="font-marcellus text-2xl font-black text-gold-soft">{formatMoney(amountDue, currency)}</span>
@@ -1828,33 +1778,21 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                               </a>
                             )}
                           </div>
-                          {paymentReference && (
-                            <p className="mt-2 text-[11px] text-slate-500">
-                              En la descripción pon <strong className="text-[#d8c7a3] tracking-widest">{paymentReference}</strong>{' '}
-                              <button type="button" onClick={() => copyText(paymentReference, 'ref')} className="underline underline-offset-2 hover:text-slate-300">
-                                {copiedField === 'ref' ? 'copiado' : 'copiar'}
-                              </button>
-                            </p>
-                          )}
                         </div>
                       </div>
 
-                      {/* 2 — Captura */}
-                      <div className="flex gap-3 items-center">
-                        <span className="shrink-0 w-7 h-7 rounded-full bg-wine border border-gold/50 text-cream font-marcellus text-sm flex items-center justify-center">2</span>
-                        <p className="font-marcellus text-sm text-cream">Toma captura del comprobante</p>
-                      </div>
-
-                      {/* 3 — Subir */}
-                      <div className="flex gap-3 items-center">
-                        <span className="shrink-0 w-7 h-7 rounded-full bg-wine border border-gold/50 text-cream font-marcellus text-sm flex items-center justify-center">3</span>
-                        <p className="font-marcellus text-sm text-cream">Súbela con el botón de abajo 👇</p>
-                      </div>
                     </div>
                   )}
                 </div>
                 )}
                 </>
+                )}
+
+                {errorMsg && isLastStep && (
+                  <div className="p-3 rounded-lg bg-red-950/80 border border-red-500/50 flex items-center gap-2 text-xs text-red-200">
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                    <span>{errorMsg}</span>
+                  </div>
                 )}
 
                 {/* Total breakdown & submit */}
@@ -1888,43 +1826,36 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
                   {!fullyCoveredBySaldo && paymentMethod === 'transfer' ? (
                   <div className="w-full sm:w-auto">
-                    <input
-                      ref={receiptInputRef}
-                      type="file"
-                      accept="image/*,application/pdf"
-                      className="hidden"
-                      onChange={e => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!file) return;
-                        receiptFileRef.current = file;
-                        handleProcessPayment({ preventDefault() {} } as React.FormEvent);
-                      }}
-                    />
                     <button
                       type="button"
-                      id="ticket-upload-receipt-btn"
+                      id="ticket-send-proof-btn"
                       disabled={isProcessing || soldOutForMe || bankAccounts.length === 0}
                       onClick={() => {
-                        sound.playClick();
                         setErrorMsg('');
-                        receiptInputRef.current?.click();
+                        // Se abre ya (en el mismo toque) para que el navegador no la bloquee.
+                        let waWindow: Window | null = null;
+                        try {
+                          waWindow = window.open('', '_blank');
+                        } catch {
+                          waWindow = null;
+                        }
+                        handleProcessPayment({ preventDefault() {} } as React.FormEvent, waWindow);
                       }}
-                      className="w-full sm:w-auto px-8 py-4 bg-wine hover:bg-wine-bright border border-gold/50 hover:border-gold text-cream font-marcellus text-sm font-extrabold uppercase tracking-widest rounded-xl flex items-center justify-center gap-2.5 transition-all disabled:opacity-50"
+                      className="w-full sm:w-auto px-8 py-4 bg-[#128C4A] hover:bg-[#16a557] border border-[#25D366]/60 text-white font-marcellus text-sm font-extrabold uppercase tracking-widest rounded-xl flex items-center justify-center gap-2.5 transition-all disabled:opacity-50"
                     >
                       {isProcessing ? (
                         <>
-                          <div className="w-4 h-4 border-2 border-cream border-t-transparent rounded-full animate-spin" />
-                          <span>Enviando...</span>
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          <span>Abriendo WhatsApp...</span>
                         </>
                       ) : (
                         <>
-                          <Upload className="w-4 h-4" />
-                          <span>Subir comprobante</span>
+                          <MessageCircle className="w-4 h-4" />
+                          <span>Ya transferí · Enviar comprobante</span>
                         </>
                       )}
                     </button>
-                    <p className="mt-1.5 text-[10px] text-slate-500 text-center">Foto, captura o PDF</p>
+                    <p className="mt-1.5 text-[10px] text-slate-400 text-center">Se abre WhatsApp con tus datos. Solo adjunta la captura.</p>
                   </div>
                   ) : (
                   <button
@@ -2009,7 +1940,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
               className="text-center py-4 space-y-6"
             >
               <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-900 to-black border border-slate-700 mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(225,29,72,0.3)]">
-                {cardApproved || completedTicket.receiptPath ? (
+                {cardApproved ? (
                   <CheckCircle2 className="w-8 h-8 text-green-400" />
                 ) : (
                   <Clock className="w-8 h-8 text-slate-100" />
@@ -2023,18 +1954,14 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                 <h3 className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100">
                   {cardApproved
                     ? '¡Tu entrada ya está activa!'
-                    : completedTicket.receiptPath
-                    ? '¡Listo! Recibimos tu comprobante'
-                    : 'Falta tu comprobante'}
+                    : 'Envía tu comprobante'}
                 </h3>
                 <p className="text-xs text-slate-400 max-w-md mx-auto mt-2">
                   {fullyCoveredBySaldo
                     ? 'Tu Saldo 403 cubrió el total de esta compra — tu pase digital ya está listo, con su código y QR activos.'
                     : cardApproved
                     ? 'Tu pago con tarjeta fue aprobado por dLocal Go — tu pase digital ya está listo, con su código y QR activos.'
-                    : completedTicket.receiptPath
-                    ? 'No tienes que hacer nada más. Te avisamos por WhatsApp y correo apenas tu entrada esté activa (normalmente en menos de 24 h).'
-                    : 'Tu compra quedó registrada, pero el comprobante no se subió. Súbelo aquí abajo para que podamos activar tu entrada.'}
+                    : 'Tu compra quedó registrada. Envía la captura de tu transferencia por WhatsApp y activamos tu entrada apenas la revisemos.'}
                 </p>
               </div>
 
@@ -2042,113 +1969,22 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   también, para que si aún no la has hecho (o quieres
                   volver a revisarla) no tengas que salir a buscarla. No
                   aplica si el pago fue con tarjeta o con Saldo 403. */}
-              {!cardApproved && !completedTicket.receiptPath && selectedBankAccount && (
-                <div className="max-w-md mx-auto p-4 rounded-xl bg-gradient-to-br from-[#140407] to-black border border-slate-800 space-y-3 text-left">
-                  <div className="flex items-center gap-2 text-xs font-marcellus font-bold text-slate-200">
-                    <Landmark className="w-4 h-4 text-red-400" />
-                    Datos para tu transferencia
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Banco</span>
-                      <span className="font-bold text-slate-100">{selectedBankAccount.bankName}</span>
-                    </div>
-                    {selectedBankAccount.accountHolder && (
-                      <div>
-                        <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Titular</span>
-                        <span className="font-bold text-slate-100">{selectedBankAccount.accountHolder}</span>
-                      </div>
-                    )}
-                    <div>
-                      <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Número de cuenta</span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-code font-bold text-slate-100 tracking-wider">
-                          {selectedBankAccount.accountNumber}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleCopyAccount}
-                          className="p-1 rounded-md border border-slate-700 text-slate-300 hover:border-slate-400 transition-colors"
-                        >
-                          <Copy className="w-3 h-3" />
-                        </button>
-                        {copied && <span className="text-[10px] text-green-400 font-mono-code">Copiado</span>}
-                      </div>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] font-mono-code text-slate-400 mb-0.5">Cédula</span>
-                      <span className="font-code font-bold text-slate-100">{selectedBankAccount.documentId}</span>
-                    </div>
-                  </div>
-                  {selectedBankAccount.qrImageUrl && (
-                    <a
-                      href={selectedBankAccount.qrImageUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="relative inline-block group"
-                      title="Toca para ver el QR en tamaño completo"
-                    >
-                      <SmartImage
-                        src={selectedBankAccount.qrImageUrl}
-                        transform={{ width: 200, height: 200, resize: 'contain', quality: 90 }}
-                        alt={`QR de pago — ${selectedBankAccount.bankName}`}
-                        className="w-20 h-20 rounded-lg object-cover border border-slate-700 group-hover:border-slate-400 transition-colors"
-                      />
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 rounded-lg transition-opacity">
-                        <ZoomIn className="w-5 h-5 text-white" />
-                      </span>
-                    </a>
-                  )}
-                  <p className="text-[11px] text-slate-400 font-mono-code pt-1">
-                    Total a transferir: {formatMoney(completedTicket.totalPrice, completedTicket.currency)}
-                  </p>
-                  {(completedTicket.paymentReference || paymentReference) && (
-                    <p className="text-[11px] text-slate-400 font-mono-code">
-                      Descripción de la transferencia:{' '}
-                      <strong className="text-[#d8c7a3] tracking-widest">
-                        {completedTicket.paymentReference || paymentReference}
-                      </strong>
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Comprobante subido directo a la compra (lo ve King). */}
-              {!cardApproved && completedTicket.bankAccountId && !completedTicket.receiptPath && (
-                <div className="max-w-md mx-auto">
-                  {receiptUploadError && (
-                    <p className="mb-2 flex items-start gap-1.5 text-[11px] text-red-300 text-left">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      {receiptUploadError}
-                    </p>
-                  )}
-                  <TransferReceiptUploader
-                    ticketId={completedTicket.id}
-                    receiptPath={completedTicket.receiptPath}
-                    onUploaded={handleReceiptUploaded}
-                  />
-                </div>
-              )}
-
               {/* Envío del comprobante por WhatsApp — acelera la verificación.
                  No aplica a pagos con tarjeta: esos ya quedaron aprobados
                  directamente por dLocal Go, no hay nada que verificar. */}
-              {!cardApproved && !completedTicket.receiptPath && (
-                <div className="max-w-md mx-auto p-4 rounded-xl bg-green-950/20 border border-green-700/30 text-left">
-                  <p className="text-xs text-slate-300 mb-3">
-                    <strong className="text-green-300">¿Problemas para subirlo?</strong>{' '}
-                    También puedes enviarnos la captura de tu comprobante por WhatsApp.
-                  </p>
+              {!cardApproved && (
+                <div className="max-w-md mx-auto">
                   <a
-                    href={buildWhatsAppProofLink(completedTicket)}
+                    href={buildWhatsAppProofLink(completedTicket, selectedBankAccount?.bankName)}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => sound.playClick()}
-                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-green-700 hover:bg-green-600 text-white font-marcellus text-xs font-bold tracking-wide uppercase transition-all"
+                    className="w-full flex items-center justify-center gap-2 py-4 px-4 rounded-xl bg-[#128C4A] hover:bg-[#16a557] border border-[#25D366]/60 text-white font-marcellus text-sm font-extrabold tracking-widest uppercase transition-all"
                   >
-                    <MessageCircle className="w-4 h-4" />
+                    <MessageCircle className="w-5 h-5" />
                     Enviar comprobante por WhatsApp
                   </a>
+                  <p className="mt-2 text-[11px] text-slate-400">Adjunta la captura de la transferencia y envía. Eso es todo.</p>
                 </div>
               )}
 
