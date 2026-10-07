@@ -1,4 +1,4 @@
-// Patrocinadores de 403 (logos en blanco, sin fondo, en /public/patrocinadores).
+// Patrocinadores de 403 (logos sin fondo, en /public/patrocinadores; casi todos en blanco).
 // cities: vacío = aparece en todas las ciudades; si no, slugs de ciudad
 // (ej. ['ibarra', 'tulcan']). url: opcional, a dónde lleva el logo.
 export interface Sponsor {
@@ -19,6 +19,7 @@ export const SPONSORS: Sponsor[] = [
   { name: 'MIRR', logo: '/patrocinadores/mirr.webp', aspect: 637 / 240 },
   { name: 'be beauty', logo: '/patrocinadores/be-beauty.webp', aspect: 385 / 240 },
   { name: "D'VORA Burger", logo: '/patrocinadores/dvora-burger.webp', aspect: 296 / 240 },
+  { name: 'MANIAK', logo: '/patrocinadores/maniak.webp', aspect: 700 / 240 },
 ];
 
 export const sponsorsFor = (citySlug?: string): Sponsor[] =>
