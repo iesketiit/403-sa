@@ -15,6 +15,7 @@ export const SPONSORS: Sponsor[] = [
   { name: 'Don Julio', logo: '/patrocinadores/don-julio.webp', aspect: 383 / 240 },
   { name: "Jack Daniel's", logo: '/patrocinadores/jack-daniels.webp', aspect: 696 / 240 },
   { name: 'Smirnoff', logo: '/patrocinadores/smirnoff.webp', aspect: 774 / 240 },
+  { name: 'Arrecho', logo: '/patrocinadores/arrecho.webp', aspect: 198 / 240 },
   { name: 'MANIAK', logo: '/patrocinadores/maniak.webp', aspect: 700 / 240 },
   // Abajo: otras marcas
   { name: 'deuna!', logo: '/patrocinadores/deuna.webp', aspect: 904 / 240 },
