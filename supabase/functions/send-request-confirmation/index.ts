@@ -15,7 +15,9 @@
 //     (evita que alguien reuse un ID viejo encontrado en otro lado para
 //     spamear un correo repetido mucho después).
 //   - Solo manda el correo UNA vez por solicitud (si ya se registró un
-//     envío de este tipo para este correo, no lo repite).
+//     envío de este tipo para este correo, no lo repite, y la columna
+//     confirmation_sent_at evita el doble envío cuando la base de datos y el
+//     navegador la llaman al mismo tiempo — migration-correo-solicitud-unico.sql).
 //
 // Deploy: supabase functions deploy send-request-confirmation --no-verify-jwt
 // Requiere: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
@@ -80,6 +82,20 @@ Deno.serve(async (req: Request) => {
       .limit(1);
 
     if (existingLog && existingLog.length > 0) {
+      return json({ success: true });
+    }
+
+    // La base de datos y el navegador llaman a esta función casi al mismo
+    // tiempo: las dos pasaban la revisión de arriba antes de que ninguna
+    // registrara el envío, y el correo salía DOBLE. Ahora la primera que
+    // "marca" la solicitud es la única que envía.
+    const { data: claimed, error: claimError } = await admin
+      .from('access_requests')
+      .update({ confirmation_sent_at: new Date().toISOString() })
+      .eq('id', reqRow.id)
+      .is('confirmation_sent_at', null)
+      .select('id');
+    if (!claimError && (!claimed || claimed.length === 0)) {
       return json({ success: true });
     }
 
