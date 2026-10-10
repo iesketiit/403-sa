@@ -354,7 +354,7 @@ export interface PublicEventSummary {
   // fecha, tipos de entrada y precio sin necesidad de solicitar acceso.
   targetDate?: string;
   currency?: string;
-  tiers?: { id: string; name: string; price: number; perks?: string[] }[];
+  tiers?: { id: string; name: string; price: number; perks?: string[]; soldOut?: boolean }[];
 }
 
 // -------------------------------------------------------------------------

@@ -7,11 +7,11 @@ import { sound } from '../utils/soundEngine';
 const WHATSAPP_NUMBER = '17073806872';
 const WHATSAPP_MESSAGE = 'Hola, tengo un problema / duda con mi acceso a 403.';
 
-export const WhatsAppButton: React.FC = () => {
+export const WhatsAppButton: React.FC<{ hideOnMobile?: boolean }> = ({ hideOnMobile = false }) => {
   const href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
 
   return (
-    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
+    <div className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 ${hideOnMobile ? 'hidden sm:block' : ''}`}>
       <a
         href={href}
         target="_blank"
