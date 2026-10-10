@@ -111,7 +111,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
         <section className="min-h-screen flex flex-col items-center justify-center text-center px-5 py-24">
           <motion.span
             {...fadeUp()}
-            className="landing-body text-[10px] sm:text-xs tracking-[0.35em] text-[#EDC677]"
+            className="landing-body text-[11px] sm:text-xs tracking-[0.35em] text-[#EDC677]"
           >
             {d.dateLong} · {d.time} · SECRET LOCATION
           </motion.span>
@@ -363,9 +363,12 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
                       <p className="landing-body text-sm text-[#FCF8F0]/70 leading-relaxed mt-3">{tier.description}</p>
                     )}
                     {tier.perks && tier.perks.length > 0 && (
-                      <ul className="landing-body mt-3 space-y-1 text-xs text-[#FCF8F0]/60">
+                      <ul className="landing-body mt-4 space-y-1.5 text-[13px] text-[#FCF8F0]/70">
                         {tier.perks.map(perk => (
-                          <li key={perk}>· {perk}</li>
+                          <li key={perk} className="flex items-start gap-2">
+                            <span className="mt-[0.45em] w-1.5 h-1.5 rotate-45 bg-[#EDC677]/70 shrink-0" aria-hidden="true" />
+                            {perk}
+                          </li>
                         ))}
                       </ul>
                     )}

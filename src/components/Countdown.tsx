@@ -69,7 +69,7 @@ export function Countdown({ targetDateIso, className = '', compact = false }: Co
         <span className="text-red-800/80 font-mono">:</span>
         <span className="text-[#fcf8f0] font-medium tracking-wider">{String(timeLeft.minutes).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-400 ml-0.5">M</span></span>
         <span className="text-red-800/80 font-mono">:</span>
-        <span className="text-[#ff383f] font-semibold tracking-wider drop-shadow-[0_0_10px_rgba(255,56,63,0.8)]">{String(timeLeft.seconds).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-300 ml-0.5">S</span></span>
+        <span className="text-[#e8cf8f] font-semibold tracking-wider drop-shadow-[0_0_10px_rgba(212,175,55,0.55)]">{String(timeLeft.seconds).padStart(2, '0')}<span className="text-[10px] font-marcellus text-red-300 ml-0.5">S</span></span>
       </div>
     );
   }
@@ -86,7 +86,7 @@ export function Countdown({ targetDateIso, className = '', compact = false }: Co
           className="absolute inset-0 -z-10 rounded-full blur-3xl pointer-events-none"
           style={{
             background:
-              'radial-gradient(circle, rgba(209,197,175,0.4) 0%, rgba(216,25,32,0.18) 55%, transparent 75%)',
+              'radial-gradient(circle, rgba(209,197,175,0.4) 0%, rgba(155,59,70,0.18) 55%, transparent 75%)',
           }}
         />
       )}
@@ -106,7 +106,7 @@ export function Countdown({ targetDateIso, className = '', compact = false }: Co
             textClassName={`font-cormorant text-6xl sm:text-8xl md:text-9xl lg:text-[10.5rem] font-light leading-none tracking-tight text-[#f3e7cf] group-hover:text-white transition-all duration-500 ${
               isUrgent
                 ? 'drop-shadow-[0_0_35px_rgba(209,197,175,0.85)]'
-                : 'drop-shadow-[0_0_25px_rgba(216,25,32,0.6)]'
+                : 'drop-shadow-[0_0_25px_rgba(155,59,70,0.6)]'
             }`}
           />
 
@@ -115,7 +115,7 @@ export function Countdown({ targetDateIso, className = '', compact = false }: Co
             className={`font-marcellus text-xs sm:text-sm md:text-base font-normal ml-1 sm:ml-2 self-end mb-3 sm:mb-5 md:mb-7 tracking-[0.2em] transition-colors ${
               isUrgent
                 ? 'text-[#d1c5af] group-hover:text-[#eae1ce] animate-pulse'
-                : 'text-[#e11d48] group-hover:text-[#ff4d5a]'
+                : 'text-[#d4af37]/80 group-hover:text-[#e8cf8f]'
             }`}
           >
             {unit.label}

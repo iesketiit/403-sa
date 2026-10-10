@@ -27,8 +27,10 @@
   --color-slate-200: #eadfcb;
   --color-slate-300: #d3c4a9;
   --color-slate-400: #ac9d84;
-  --color-slate-500: #857763;
-  --color-slate-600: #5f4f47;
+  /* 500/600 un punto más claros: los textos secundarios en gris sobre
+     negro quedaban por debajo del contraste legible en celular. */
+  --color-slate-500: #9a8b76;
+  --color-slate-600: #6e5d53;
   --color-slate-700: #432b2d;
   --color-slate-800: #2c1a1c;
   --color-slate-900: #1b0f11;
@@ -120,11 +122,11 @@
 }
 
 .crimson-glow {
-  box-shadow: 0 0 30px rgba(216, 25, 32, 0.35);
+  box-shadow: 0 0 30px rgba(155,59,70, 0.35);
 }
 
 .crimson-glow-sm {
-  box-shadow: 0 0 12px rgba(216, 25, 32, 0.3);
+  box-shadow: 0 0 12px rgba(155,59,70, 0.3);
 }
 
 /* Cursor personalizado: en dispositivos con mouse real (no táctil),
@@ -137,6 +139,14 @@
   button,
   [role='button'] {
     cursor: none !important;
+  }
+
+  /* En campos de texto vuelve la barra de escritura normal: ahí importa
+     ver exactamente dónde está el cursor, no el retículo decorativo. */
+  input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']),
+  textarea,
+  [contenteditable='true'] {
+    cursor: text !important;
   }
 }
 

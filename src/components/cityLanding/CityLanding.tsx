@@ -21,6 +21,9 @@ export const CityLanding: React.FC<{ eventConfig: EventConfig; onNavigate: (scre
   if (!hasCityLanding(eventConfig)) return null;
   return (
     <div id="city-landing" className="relative z-10">
+      {/* Fundido entre el fondo vino del ritual y el negro de la plantilla —
+          antes había un corte seco entre ambas partes. */}
+      <div aria-hidden="true" className="pointer-events-none h-28 -mt-28 bg-gradient-to-b from-transparent via-black/40 to-black" />
       <Suspense fallback={null}>
         {eventConfig.category === 'main_event' ? (
           <MainEventLanding eventConfig={eventConfig} onNavigate={onNavigate} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface Particle {
   x: number;
@@ -53,7 +53,26 @@ function emberColor(heat: number): string {
   return 'rgb(80, 78, 76)';
 }
 
+// Solo en equipos con mouse real: en celular/tablet el navegador simula
+// "mousemove" en cada toque y el retículo quedaba pegado encima de botones
+// y campos. Se usa la misma condición que oculta la flecha en index.css.
+const FINE_POINTER = '(hover: hover) and (pointer: fine)';
+
 export function GlowCursor() {
+  const [enabled, setEnabled] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(FINE_POINTER).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(FINE_POINTER);
+    const onChange = () => setEnabled(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return enabled ? <GlowCursorCanvas /> : null;
+}
+
+function GlowCursorCanvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mousePos = useRef({ x: -100, y: -100 });
   const particles = useRef<Particle[]>([]);
@@ -169,7 +188,7 @@ export function GlowCursor() {
         ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
         ctx.lineWidth = 1.4;
         ctx.shadowBlur = 10;
-        ctx.shadowColor = 'rgba(239, 68, 68, 0.9)';
+        ctx.shadowColor = 'rgba(181,82,94, 0.9)';
         ctx.beginPath();
         // Anillo con 2 pequeños cortes (no un círculo cerrado completo) —
         // se siente más "mira telescópica" que un simple aro.

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Play, Crown, Flame, ChevronDown } from 'lucide-react';
+import { Crown, Flame, ChevronDown } from 'lucide-react';
 // El confeti se descarga aparte (no pesa en la carga inicial de la ciudad).
 const loadConfetti = () => import('canvas-confetti').then(m => m.default);
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
@@ -178,10 +178,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
             no hay nada visible equivalente en la página). Es sutil, pero
             está ahí para cualquiera que la vea, no solo para crawlers. */}
         <h1 className="sr-only">403 {eventConfig.city} — Forbidden Event</h1>
-        <p className="text-[10px] sm:text-[11px] text-slate-500 max-w-sm text-center leading-relaxed">
-          Evento exclusivo de Halloween en {eventConfig.city}. No se compra la entrada — se solicita
-          acceso.
-        </p>
 
         {/* Detalle extendido (fecha exacta, localidades) — este sí es
             puramente información suplementaria para lectores de pantalla
@@ -203,13 +199,16 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="flex items-center gap-2 text-slate-400"
+          className="flex flex-col items-center gap-2"
         >
-          {(() => {
-            const IconComp = EVENT_ICON_COMPONENTS[eventConfig.icon] ?? Crown;
-            return <IconComp className="w-4 h-4" />;
-          })()}
-          <span className="font-marcellus text-[11px] tracking-[0.35em] uppercase">{eventConfig.city}</span>
+          <span className="font-code text-[11px] tracking-[0.35em] text-[#d4af37]/70 uppercase">403</span>
+          <span className="flex items-center gap-3 text-[#fcf8f0]">
+            {(() => {
+              const IconComp = EVENT_ICON_COMPONENTS[eventConfig.icon] ?? Crown;
+              return <IconComp className="w-5 h-5 text-[#e8cf8f]" />;
+            })()}
+            <span className="font-marcellus text-2xl sm:text-3xl tracking-[0.3em] uppercase">{eventConfig.city}</span>
+          </span>
         </motion.div>
 
         {/* Aviso "% AGOTADO" — lo configura el equipo desde King, estrategia
@@ -219,7 +218,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.05 }}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-red-700/50 bg-red-950/30 text-red-200 shadow-[0_0_15px_rgba(225,29,72,0.2)]"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-red-700/50 bg-red-950/30 text-red-200 shadow-[0_0_15px_rgba(155,59,70,0.2)]"
           >
             <Flame className="w-3.5 h-3.5 text-red-400" />
             <span className="font-marcellus text-[11px] font-semibold tracking-[0.2em] uppercase">
@@ -234,11 +233,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="max-w-md text-center text-[11px] sm:text-xs text-slate-400 leading-relaxed -mt-4"
+            className="max-w-md text-center text-xs sm:text-[13px] text-slate-300 leading-relaxed -mt-4"
           >
             {categoryDescription(eventConfig.category)}
           </motion.p>
         )}
+        <p className="text-[11px] sm:text-xs text-slate-500 max-w-sm text-center leading-relaxed -mt-6 sm:-mt-8">
+          Evento exclusivo de Halloween en {eventConfig.city}. No se compra la entrada — se solicita
+          acceso.
+        </p>
 
         {/* MÁSCARA: lo primero que se ve. Se presiona y se destruye. */}
         {/* Sin mode="wait": el conteo entra al instante en que la máscara
@@ -277,11 +280,19 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                 )}
 
                 {isMobile ? (
-                  <div className="relative w-40 h-40 mx-auto flex items-center justify-center">
+                  // En celular: la máscara oficial (imagen fija, sin la
+                  // animación de quiebre) rodeada por el anillo ritual —
+                  // antes era un ícono de "play" que parecía un video.
+                  <div className="relative w-60 h-60 mx-auto flex items-center justify-center">
                     <CircularRitualText />
-                    <div className="relative w-28 h-28 rounded-full border border-white/15 bg-black/50 flex items-center justify-center">
-                      <Play className="w-7 h-7 text-white/90 translate-x-0.5" fill="currentColor" />
-                    </div>
+                    <img
+                      src="/mascara-403.webp"
+                      alt="Máscara 403"
+                      width={150}
+                      height={150}
+                      className="relative w-[7.5rem] h-auto drop-shadow-[0_0_25px_rgba(114,47,55,0.7)]"
+                      draggable={false}
+                    />
                   </div>
                 ) : (
                   <ShatteringMask
@@ -296,7 +307,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                 <button
                   onClick={handleExecuteRitual}
                   onMouseEnter={() => sound.playHover()}
-                  className="mt-4 text-[10px] sm:text-xs font-marcellus tracking-[0.45em] text-[#ac9d84] hover:text-[#f8fafc] transition-colors uppercase cursor-pointer"
+                  className="mt-4 text-[11px] sm:text-xs font-marcellus tracking-[0.45em] text-[#ac9d84] hover:text-[#f8fafc] transition-colors uppercase cursor-pointer"
                 >
                   <ScrambleText text="EFECTÚE EL RITUAL" duration={700} />
                 </button>
@@ -339,7 +350,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                       onNavigate('request-access');
                     }}
                     onMouseEnter={() => sound.playButtonHover()}
-                    className={`w-full py-3.5 px-6 rounded-md bg-black/40 border border-red-700/50 hover:border-red-400 text-red-100 hover:text-white font-marcellus text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 hover:bg-[#1c1206] shadow-[0_0_18px_rgba(160,141,111,0.15)] hover:shadow-[0_0_30px_rgba(160,141,111,0.45)] cursor-pointer ${categoryEffectClass(eventConfig.category)}`}
+                    className={`w-full min-h-[48px] py-3.5 px-6 rounded-md bg-[#722F37] hover:bg-[#8a3942] border border-[#d4af37]/50 hover:border-[#e8cf8f] text-[#fcf8f0] font-marcellus text-xs font-semibold tracking-[0.3em] uppercase transition-all duration-300 shadow-[0_0_18px_rgba(114,47,55,0.35)] hover:shadow-[0_0_30px_rgba(212,175,55,0.3)] cursor-pointer ${categoryEffectClass(eventConfig.category)}`}
                   >
                     <ScrambleText text="SOLICITAR ACCESO" duration={650} />
                   </button>
@@ -354,7 +365,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                       onNavigate('login');
                     }}
                     onMouseEnter={() => sound.playButtonHover()}
-                    className={`w-full py-3.5 px-6 rounded-md bg-[#160609] border border-red-900/60 hover:border-slate-300 text-slate-200 hover:text-white font-marcellus text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 hover:bg-[#25080e] hover:shadow-[0_0_25px_rgba(225,29,72,0.35)] cursor-pointer ${categoryEffectClass(eventConfig.category)}`}
+                    className={`w-full min-h-[48px] py-3.5 px-6 rounded-md bg-[#160609] border border-red-900/60 hover:border-slate-300 text-slate-200 hover:text-white font-marcellus text-xs font-semibold tracking-[0.3em] uppercase transition-all duration-300 hover:bg-[#25080e] hover:shadow-[0_0_25px_rgba(155,59,70,0.35)] cursor-pointer ${categoryEffectClass(eventConfig.category)}`}
                   >
                     <ScrambleText text="ACCEDER" duration={650} />
                   </button>
@@ -369,7 +380,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                   setShowFaq(true);
                 }}
                 onMouseEnter={() => sound.playHover()}
-                className="text-[10px] sm:text-[11px] font-marcellus tracking-[0.3em] text-slate-500 hover:text-red-400 uppercase transition-colors cursor-pointer underline underline-offset-4 decoration-slate-800 hover:decoration-red-400"
+                className="text-[11px] sm:text-xs font-marcellus tracking-[0.3em] text-slate-400 hover:text-[#e8cf8f] uppercase transition-colors cursor-pointer underline underline-offset-4 decoration-slate-800 hover:decoration-red-400"
               >
                 ¿Cómo funciona?
               </button>

@@ -595,8 +595,12 @@ export default function App() {
         <LegalFooterBar onNavigate={handleNavigate} />
       </div>
 
-      {/* Botón flotante de soporte por WhatsApp — visible en toda la app */}
-      <WhatsAppButton />
+      {/* Botón flotante de soporte por WhatsApp — visible en toda la app.
+          En formularios, en celular se oculta para no tapar los campos
+          (el soporte sigue a mano en el footer). */}
+      <WhatsAppButton
+        hideOnMobile={['request-access', 'login', 'forgot-password', 'reset-password'].includes(currentScreen)}
+      />
     </div>
   );
 }
