@@ -1,0 +1,5 @@
+# Audios personales: muestras de voz y resultados generados
+muestras/
+salidas/
+.venv/
+__pycache__/
