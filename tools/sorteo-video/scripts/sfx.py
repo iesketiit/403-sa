@@ -12,7 +12,7 @@ import numpy as np
 import soundfile as sf
 
 SR = 48000
-TOTAL = 25.5
+TOTAL = 26.5
 rng = np.random.default_rng(403)
 out = np.zeros(int(SR * TOTAL))
 
@@ -50,7 +50,8 @@ drone = (np.sin(2 * np.pi * 55 * t) + 0.5 * np.sin(2 * np.pi * 82.5 * t) + 0.25 
 air = lowpass(rng.standard_normal(len(t)), 400) * 0.6
 swell = np.clip((t - 15.0) / 2.0, 0, 1) * np.clip((17.2 - t) / 0.2, 0, 1)  # crece antes de la revelación
 bed = (drone * 0.12 + air * 0.05) * lfo * (1 + 1.5 * swell)
-bed *= np.clip(t / 1.0, 0, 1) * np.clip((TOTAL - t) / 1.2, 0, 1)
+# Solo durante el silencio de la canción (11,1 s → 17 s): la música cubre el resto
+bed *= np.clip((t - 10.6) / 0.6, 0, 1) * np.clip((17.1 - t) / 0.1, 0, 1)
 out += bed
 
 # --- S1: teclado de la búsqueda y "pop" de cada resultado --------------------------
@@ -58,7 +59,7 @@ def click():
     d = 0.03
     return rng.standard_normal(int(SR * d)) * env(d, 0.001, 0.006)
 
-for start, query in [(1.05, "valen"), (2.85, "sebas"), (4.65, "mafe")]:
+for start, query in [(1.05, "gaby"), (2.85, "sol"), (4.65, "nath")]:
     for i in range(len(query)):
         place(click(), start + i * 0.11, 0.18)
 
@@ -82,7 +83,9 @@ place(whoosh(0.7), 12.6, 0.3)
 
 # --- S2: ticks de la ruleta (mismo easing que GSAP power4.out = 1-(1-p)^5) --------
 T0, DUR = 7.6, 4.7
-THETA_F = 360 * 6 - 7 * 30 + 6
+SEG, WIN = 10, 3  # participantes únicos y posición de la ganadora en la ruleta
+ANG = 360 / SEG
+THETA_F = 360 * 6 - WIN * ANG + 6
 def tick():
     d = 0.045
     tt = t_axis(d)
@@ -91,7 +94,7 @@ def tick():
 last = -1.0
 n = 0
 while True:
-    theta = 15 + 30 * n
+    theta = ANG / 2 + ANG * n
     if theta > THETA_F:
         break
     p = 1 - (1 - theta / THETA_F) ** (1 / 5)
