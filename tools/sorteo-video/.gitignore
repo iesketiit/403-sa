@@ -1,0 +1,5 @@
+# Locución con la voz clonada (personal) y SFX regenerables con scripts/sfx.py
+assets/audio/
+snapshots/
+renders/
+*.mp4

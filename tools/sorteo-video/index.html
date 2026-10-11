@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="es" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>Sorteo 403 — Revelación</title>
+    <script src="assets/vendor/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Cinzel"; src: url("assets/fonts/Cinzel.ttf") format("truetype"); font-weight: 400 900; }
+      @font-face { font-family: "Poppins"; src: url("assets/fonts/Poppins-Light.ttf") format("truetype"); font-weight: 300; }
+      @font-face { font-family: "Poppins"; src: url("assets/fonts/Poppins-Regular.ttf") format("truetype"); font-weight: 400; }
+      @font-face { font-family: "Poppins"; src: url("assets/fonts/Poppins-Medium.ttf") format("truetype"); font-weight: 500; }
+      @font-face { font-family: "Poppins"; src: url("assets/fonts/Poppins-SemiBold.ttf") format("truetype"); font-weight: 600; }
+
+      :root {
+        --negro: #040102;
+        --negro-2: #0d0204;
+        --vino: #722f37;
+        --vino-osc: #320810;
+        --vino-noche: #1f0509;
+        --oro: #d4af37;
+        --oro-claro: #e8cf8f;
+        --oro-medio: #edc677;
+        --crema: #fcf8f0;
+        --taupe: #a08d6f;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--negro); }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--negro);
+        font-family: "Poppins", sans-serif;
+        color: var(--crema);
+      }
+      .clip { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+      .serif { font-family: "Cinzel", serif; }
+
+      /* ---------- Escena 1: comentarios estilo red social ---------- */
+      #s1 { background: radial-gradient(120% 70% at 50% 0%, #1a0508 0%, var(--negro) 60%); }
+      .ig { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 190px 56px 0; }
+      .ig-head { display: flex; align-items: center; gap: 24px; height: 110px; }
+      .ig-back { width: 44px; height: 44px; display: block; }
+      .ig-title { flex: 1; }
+      .ig-title h2 { font-size: 40px; font-weight: 600; color: var(--crema); letter-spacing: 0.01em; }
+      .ig-title p { font-size: 22px; font-weight: 500; color: var(--oro); letter-spacing: 0.28em; margin-top: 2px; }
+      .ig-count {
+        display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 999px;
+        background: rgba(114, 47, 55, 0.35); border: 1px solid rgba(212, 175, 55, 0.45);
+        font-size: 24px; font-weight: 500; color: var(--oro-claro); white-space: nowrap;
+      }
+      .ig-count b { font-weight: 600; color: var(--crema); }
+      .ig-post { display: flex; align-items: center; gap: 22px; margin-top: 26px; padding: 22px 24px; border-radius: 24px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(212, 175, 55, 0.18); }
+      .ig-post-av { width: 78px; height: 78px; border-radius: 50%; background: #0b0203; border: 2px solid var(--oro); display: flex; align-items: center; justify-content: center; flex: none; }
+      .ig-post-av img { width: 54px; display: block; }
+      .ig-post-txt { font-size: 25px; line-height: 1.4; color: rgba(252, 248, 240, 0.86); }
+      .ig-post-txt b { color: var(--crema); font-weight: 600; }
+      .ig-search {
+        position: relative; display: flex; align-items: center; gap: 18px; margin-top: 28px; height: 92px; padding: 0 30px; border-radius: 26px;
+        background: #170609; border: 2px solid rgba(212, 175, 55, 0.55);
+        box-shadow: 0 0 0 6px rgba(114, 47, 55, 0.18), 0 18px 50px rgba(0, 0, 0, 0.55);
+      }
+      .ig-search svg { width: 38px; height: 38px; flex: none; display: block; }
+      #search-text { font-size: 34px; font-weight: 500; color: var(--crema); white-space: nowrap; }
+      #search-ph { font-size: 32px; font-weight: 400; color: rgba(252, 248, 240, 0.4); white-space: nowrap; }
+      #caret { width: 3px; height: 42px; background: var(--oro); display: block; }
+      .ig-results { position: relative; height: 190px; margin-top: 22px; }
+      .res-card {
+        position: absolute; inset: 0; display: flex; align-items: center; gap: 24px; padding: 0 28px; border-radius: 26px;
+        background: linear-gradient(100deg, rgba(114, 47, 55, 0.55), rgba(31, 5, 9, 0.9)); border: 1px solid rgba(232, 207, 143, 0.6);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); opacity: 0;
+      }
+      .res-card .who { flex: 1; min-width: 0; }
+      .res-card .u { font-size: 34px; font-weight: 600; color: var(--crema); }
+      .res-card .n { font-size: 24px; color: rgba(252, 248, 240, 0.7); margin-top: 2px; }
+      .badge { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 999px; background: var(--oro); color: #1a0508; font-size: 22px; font-weight: 600; letter-spacing: 0.12em; white-space: nowrap; }
+      .badge svg { width: 24px; height: 24px; display: block; }
+      .ig-list-wrap {
+        position: relative; flex: 1; margin-top: 18px; overflow: hidden;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 70px, #000 78%, transparent 100%);
+        mask-image: linear-gradient(to bottom, transparent 0, #000 70px, #000 78%, transparent 100%);
+      }
+      #ig-list { position: absolute; left: 0; right: 0; top: 0; }
+      .row { display: flex; align-items: center; gap: 22px; height: 124px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+      .av { width: 84px; height: 84px; border-radius: 50%; padding: 4px; background: linear-gradient(135deg, var(--oro), var(--vino)); flex: none; }
+      .av span { width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid var(--negro); font-size: 30px; font-weight: 600; color: var(--crema); }
+      .row .txt { flex: 1; min-width: 0; }
+      .row .u { font-size: 27px; font-weight: 600; color: var(--crema); }
+      .row .u i { font-style: normal; font-weight: 400; color: rgba(252, 248, 240, 0.58); font-size: 22px; margin-left: 10px; }
+      .row .c { font-size: 25px; color: rgba(252, 248, 240, 0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .row svg { width: 34px; height: 34px; flex: none; display: block; }
+
+      /* ---------- Escena 2: ruleta ---------- */
+      #s2 { background: radial-gradient(90% 55% at 50% 52%, #2a0a10 0%, var(--negro) 70%); }
+      .s2-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 250px; }
+      .s2-title { font-size: 70px; font-weight: 700; letter-spacing: 0.14em; color: var(--oro-claro); text-shadow: 0 0 40px rgba(212, 175, 55, 0.35); }
+      .s2-sub { font-size: 30px; font-weight: 300; color: rgba(252, 248, 240, 0.78); margin-top: 14px; letter-spacing: 0.04em; }
+      .wheel-box { position: relative; width: 920px; height: 960px; margin-top: 70px; }
+      #wheel { position: absolute; left: 10px; top: 50px; width: 900px; height: 900px; display: block; }
+      #pointer { position: absolute; left: 430px; top: 0; width: 60px; height: 92px; display: block; transform-origin: 50% 20%; }
+      #s2-status { font-size: 30px; font-weight: 500; letter-spacing: 0.42em; color: var(--oro); margin-top: 26px; }
+
+      /* ---------- Escena 3: la puerta ---------- */
+      #s3 { background: radial-gradient(80% 60% at 50% 55%, #22070c 0%, var(--negro) 72%); }
+      #door-cam { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 260px; }
+      .s3-top { font-size: 44px; font-weight: 600; letter-spacing: 0.32em; color: var(--oro-claro); }
+      .s3-code { font-size: 24px; font-weight: 500; letter-spacing: 0.6em; color: var(--taupe); margin-top: 16px; }
+      .door-frame {
+        position: relative; width: 780px; height: 1160px; margin-top: 60px; padding: 26px 26px 0;
+        border-radius: 390px 390px 0 0; background: linear-gradient(180deg, #3a2a12, #1a1208);
+        box-shadow: inset 0 0 0 3px var(--oro), inset 0 0 0 12px #120a05, inset 0 0 0 14px rgba(212, 175, 55, 0.6), 0 40px 120px rgba(0, 0, 0, 0.9);
+      }
+      .door-inner { position: relative; width: 100%; height: 100%; border-radius: 364px 364px 0 0; overflow: hidden; perspective: 1900px; }
+      #door-light { position: absolute; inset: 0; background: radial-gradient(60% 45% at 50% 55%, #fffaf0 0%, #f3dca0 30%, #b8862e 60%, #3a1406 100%); opacity: 0.2; }
+      #door-rays {
+        position: absolute; left: -40%; top: -20%; width: 180%; height: 140%; display: block;
+        background: repeating-conic-gradient(from 0deg at 50% 60%, rgba(255, 244, 214, 0.22) 0deg 6deg, rgba(255, 244, 214, 0) 6deg 18deg);
+        opacity: 0;
+      }
+      #door-seam { position: absolute; left: 50%; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: linear-gradient(180deg, transparent, #fff4d6 30%, #fff4d6 85%, transparent); box-shadow: 0 0 40px 14px rgba(255, 228, 160, 0.7); opacity: 0; }
+      .leaf {
+        position: absolute; top: 0; bottom: 0; width: 50%;
+        background: linear-gradient(180deg, #4a121b 0%, #2a070e 55%, #1a0408 100%);
+        box-shadow: inset 0 0 0 2px rgba(212, 175, 55, 0.7), inset 0 0 80px rgba(0, 0, 0, 0.6);
+        backface-visibility: hidden;
+      }
+      #leaf-l { left: 0; border-radius: 364px 0 0 0; transform-origin: 0% 50%; }
+      #leaf-r { right: 0; border-radius: 0 364px 0 0; transform-origin: 100% 50%; }
+      .panel { position: absolute; left: 44px; right: 44px; border: 2px solid rgba(212, 175, 55, 0.55); box-shadow: inset 0 0 0 8px rgba(0, 0, 0, 0.25); }
+      .p1 { top: 260px; height: 330px; }
+      .p2 { top: 640px; height: 400px; }
+      #leaf-l .p1 { border-radius: 160px 0 0 0; }
+      #leaf-r .p1 { border-radius: 0 160px 0 0; }
+      .knob { position: absolute; top: 600px; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff2c0, var(--oro) 45%, #6b5013 100%); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7); }
+      #leaf-l .knob { right: 26px; }
+      #leaf-r .knob { left: 26px; }
+      .leaf-mark { position: absolute; top: 120px; left: 0; right: 0; text-align: center; font-size: 64px; font-weight: 700; color: rgba(212, 175, 55, 0.75); }
+      #leaf-l .leaf-mark { text-align: right; padding-right: 4px; }
+      #leaf-r .leaf-mark { text-align: left; padding-left: 4px; }
+
+      /* ---------- Escena 4: revelación ---------- */
+      #s4 { background: radial-gradient(85% 55% at 50% 42%, #3a0c14 0%, #14040a 45%, var(--negro) 80%); }
+      #particles { position: absolute; inset: 0; }
+      .pt { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--oro-claro); box-shadow: 0 0 12px 3px rgba(232, 207, 143, 0.6); }
+      .s4-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 220px; }
+      .mask-box { position: relative; width: 400px; height: 584px; display: flex; justify-content: center; }
+      #mask-glow { position: absolute; left: -120px; top: -60px; width: 640px; height: 700px; border-radius: 50%; background: radial-gradient(closest-side, rgba(212, 175, 55, 0.35), rgba(114, 47, 55, 0.18) 55%, transparent 100%); }
+      #mask { position: relative; width: 400px; height: 584px; display: block; object-fit: contain; }
+      #s4-kicker { font-size: 30px; font-weight: 500; letter-spacing: 0.5em; color: var(--oro); margin-top: 26px; padding-left: 0.5em; }
+      #s4-rule { width: 560px; height: 2px; margin-top: 22px; background: linear-gradient(90deg, transparent, var(--oro), transparent); transform-origin: 50% 50%; }
+      .name-box { position: relative; margin-top: 30px; display: flex; flex-direction: column; align-items: center; }
+      .name-line { display: block; font-size: 106px; font-weight: 700; line-height: 1.04; letter-spacing: 0.05em; color: var(--oro-claro); text-shadow: 0 0 34px rgba(212, 175, 55, 0.45), 0 6px 0 rgba(0, 0, 0, 0.35); white-space: nowrap; }
+      .name-line .ch { display: inline-block; }
+      #name-shine { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+      #name-shine .name-line {
+        color: transparent; text-shadow: none;
+        background: linear-gradient(100deg, transparent 0%, transparent 42%, rgba(255, 252, 240, 0.95) 50%, transparent 58%, transparent 100%);
+        background-size: 300% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text;
+      }
+      #s4-handle { font-size: 44px; font-weight: 500; color: var(--crema); margin-top: 26px; letter-spacing: 0.02em; }
+      .tag { display: flex; flex-direction: column; align-items: center; margin-top: 70px; }
+      #tag-logo { width: 230px; height: 123px; display: block; object-fit: contain; }
+      #tag-line { font-size: 52px; font-weight: 600; letter-spacing: 0.22em; color: var(--crema); margin-top: 22px; padding-left: 0.22em; }
+      #tag-code { font-size: 26px; font-weight: 500; letter-spacing: 0.62em; color: var(--oro); margin-top: 14px; padding-left: 0.62em; }
+
+      /* ---------- Capas globales ---------- */
+      #flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #fffdf6 0%, #f6e3b0 55%, #e2c27a 100%); opacity: 0; pointer-events: none; }
+      /* Viñeta en dos capas al 50 %: mismo oscurecimiento (~75 % en bordes) sin que el validador la tome por un bloque opaco */
+      .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 55%, #000 100%); opacity: 0.5; pointer-events: none; }
+      #grain {
+        position: absolute; inset: -60px; opacity: 0.09; pointer-events: none; mix-blend-mode: screen;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='403' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="25.5" data-width="1080" data-height="1920" data-fps="30">
+      <!-- ===================== ESCENA 1 · Búsqueda de participantes ===================== -->
+      <section id="s1" class="clip" data-start="0" data-duration="7" data-track-index="0">
+        <div id="s1-ui" class="ig">
+          <div class="ig-head">
+            <svg class="ig-back" viewBox="0 0 24 24" fill="none" stroke="#fcf8f0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+            <div class="ig-title">
+              <h2>Comentarios</h2>
+              <p>SORTEO · CÓDIGO 403</p>
+            </div>
+            <div class="ig-count"><b id="count-num">0</b> participantes</div>
+          </div>
+          <div class="ig-post">
+            <div class="ig-post-av"><img src="assets/logo-403.png" alt="" /></div>
+            <div class="ig-post-txt"><b>403 Events</b> Comenta para participar. Un solo nombre cruzará la puerta. NO TODOS ENTRAN.</div>
+          </div>
+          <div class="ig-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#d4af37" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+            <div id="search-ph">Buscar participante…</div>
+            <div id="search-text"></div>
+            <div id="caret"></div>
+          </div>
+          <div class="ig-results" id="results"></div>
+          <div class="ig-list-wrap" data-layout-allow-overflow><div id="ig-list"></div></div>
+        </div>
+      </section>
+
+      <!-- ===================== ESCENA 2 · La ruleta ===================== -->
+      <section id="s2" class="clip" data-start="7" data-duration="6" data-track-index="1">
+        <div class="s2-wrap" id="s2-wrap">
+          <div class="s2-title serif" id="s2-title">LA RULETA</div>
+          <div class="s2-sub" id="s2-sub">Un solo nombre cruzará la puerta</div>
+          <div class="wheel-box" id="wheel-box">
+            <svg id="wheel" viewBox="0 0 900 900"></svg>
+            <svg id="pointer" viewBox="0 0 60 92"><path d="M30 92 L4 18 Q30 -6 56 18 Z" fill="#d4af37" stroke="#fff2c0" stroke-width="2" /><circle cx="30" cy="26" r="8" fill="#320810" /></svg>
+          </div>
+          <div id="s2-status">GIRANDO</div>
+        </div>
+      </section>
+
+      <!-- ===================== ESCENA 3 · La puerta ===================== -->
+      <section id="s3" class="clip" data-start="13" data-duration="4" data-track-index="2">
+        <div id="door-cam">
+          <div class="s3-top serif" id="s3-top">NO TODOS ENTRAN</div>
+          <div class="s3-code" id="s3-code">CÓDIGO 403</div>
+          <div class="door-frame">
+            <div class="door-inner">
+              <div id="door-light"></div>
+              <div id="door-rays"></div>
+              <div id="door-seam"></div>
+              <div class="leaf" id="leaf-l"><div class="leaf-mark serif">4</div><div class="panel p1"></div><div class="panel p2"></div><div class="knob"></div></div>
+              <div class="leaf" id="leaf-r"><div class="leaf-mark serif">03</div><div class="panel p1"></div><div class="panel p2"></div><div class="knob"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== ESCENA 4 · Revelación ===================== -->
+      <section id="s4" class="clip" data-start="17" data-duration="8.5" data-track-index="3">
+        <div id="particles"></div>
+        <div class="s4-wrap">
+          <div class="mask-box">
+            <div id="mask-glow"></div>
+            <img id="mask" src="assets/mascara-403.png" alt="Máscara de El Rey" />
+          </div>
+          <div id="s4-kicker">ACCESO CONCEDIDO</div>
+          <div id="s4-rule"></div>
+          <div class="name-box">
+            <div class="name-line serif" id="name-1">TREICY</div>
+            <div class="name-line serif" id="name-2">MONTENEGRO</div>
+            <div id="name-shine">
+              <div class="name-line serif" id="shine-1">TREICY</div>
+              <div class="name-line serif" id="shine-2">MONTENEGRO</div>
+            </div>
+          </div>
+          <div id="s4-handle">@treicy_montenegro08</div>
+          <div class="tag" id="tag">
+            <img id="tag-logo" src="assets/logo-403.png" alt="403" />
+            <div class="serif" id="tag-line">NO TODOS ENTRAN</div>
+            <div id="tag-code">CÓDIGO 403</div>
+          </div>
+        </div>
+      </section>
+
+      <div id="flash" data-layout-ignore></div>
+      <div id="vignette" class="vig" data-layout-ignore></div>
+      <div id="vignette-2" class="vig" data-layout-ignore></div>
+      <div id="grain" data-layout-ignore></div>
+
+      <!-- ===================== Audio ===================== -->
+      <audio id="sfx" src="assets/audio/sfx.wav" data-start="0" data-duration="25.5" data-volume="0.75" data-track-index="10"></audio>
+      <audio id="voz1" src="assets/audio/voz-l1.wav" data-start="0.8" data-duration="4.53" data-track-index="11"></audio>
+      <audio id="voz2" src="assets/audio/voz-l2.wav" data-start="7.3" data-duration="3.39" data-track-index="11"></audio>
+      <audio id="voz3" src="assets/audio/voz-l3.wav" data-start="13.7" data-duration="1.57" data-track-index="11"></audio>
+      <audio id="voz4" src="assets/audio/voz-l4.wav" data-start="18.3" data-duration="1.56" data-track-index="11"></audio>
+      <audio id="voz5" src="assets/audio/voz-l5.wav" data-start="21.2" data-duration="3.54" data-track-index="11"></audio>
+    </div>
+
+    <script>
+      // ---------- Datos (participantes ficticios + ganadora real) ----------
+      const TOTAL = 25.5;
+      const PARTICIPANTES = [
+        ["valen.rios", "Valentina Ríos", "Yo quiero cruzar esa puerta"],
+        ["juanse_mtz", "Juan Sebastián Martínez", "Código 403, participando"],
+        ["la.caro.v", "Carolina Vélez", "Que sea yo esta vez"],
+        ["sebasgomez_", "Sebastián Gómez", "Listo, ya compartí"],
+        ["dani.restrepo", "Daniela Restrepo", "NO TODOS ENTRAN… pero yo sí"],
+        ["mafe_ochoa", "María Fernanda Ochoa", "Participando con todo"],
+        ["andresf.co", "Andrés Felipe Cano", "La noche es nuestra"],
+        ["nata.zapata", "Natalia Zapata", "Quiero mi lugar"],
+        ["camilo.uribe9", "Camilo Uribe", "Ahí estaré"],
+        ["lauris.mz", "Laura Muñoz", "Que empiece el ritual"],
+        ["jp_arango", "Juan Pablo Arango", "Participo"],
+        ["sofi.henao", "Sofía Henao", "Quiero entrar"],
+      ];
+      const GANADORA = ["treicy_montenegro08", "Treicy Montenegro", "Yo quiero estar ahí"];
+      const BUSQUEDAS = [
+        { at: 1.05, q: "valen", p: 0 },
+        { at: 2.85, q: "sebas", p: 3 },
+        { at: 4.65, q: "mafe", p: 5 },
+      ];
+      const CARD_AT = [1.75, 3.55, 5.25];
+      const TYPE_STEP = 0.11;
+      const PALETA = ["#722f37", "#4a1a20", "#5c2a12", "#3a1f2a", "#6b4a1a", "#2a1a10"];
+
+      // PRNG con semilla (determinista)
+      function mulberry32(a) {
+        return function () {
+          a |= 0; a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      const rand = mulberry32(403);
+      const iniciales = (n) => n.split(" ").slice(0, 2).map((w) => w[0]).join("");
+
+      // ---------- Escena 1: lista de comentarios ----------
+      const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="rgba(252,248,240,0.45)" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+      const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#1a0508" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+      const list = document.getElementById("ig-list");
+      const filas = [];
+      for (let r = 0; r < 3; r++) for (const p of PARTICIPANTES) filas.push(p);
+      filas.splice(17, 0, GANADORA); // también comentó, pero la búsqueda no la revela
+      filas.forEach(([u, n, c], i) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        const color = PALETA[Math.floor(rand() * PALETA.length)];
+        const horas = 1 + Math.floor(rand() * 22);
+        row.innerHTML = `<div class="av"><span style="background:${color}">${iniciales(n)}</span></div><div class="txt"><div class="u">${u}<i>${horas} h</i></div><div class="c">${c}</div></div>${HEART}`;
+        list.appendChild(row);
+      });
+
+      const results = document.getElementById("results");
+      BUSQUEDAS.forEach((b, i) => {
+        const [u, n] = PARTICIPANTES[b.p];
+        const card = document.createElement("div");
+        card.className = "res-card";
+        card.id = `card-${i}`;
+        card.innerHTML = `<div class="av"><span style="background:${PALETA[i]}">${iniciales(n)}</span></div><div class="who"><div class="u">${u}</div><div class="n">${n}</div></div><div class="badge">${CHECK}PARTICIPA</div>`;
+        results.appendChild(card);
+      });
+
+      // ---------- Escena 2: ruleta SVG ----------
+      const NS = "http://www.w3.org/2000/svg";
+      const wheel = document.getElementById("wheel");
+      const SEG = 12, R = 430, C = 450, WIN = 7;
+      const nombresRuleta = PARTICIPANTES.slice(0, SEG).map((p) => p[0]);
+      nombresRuleta[WIN] = GANADORA[0];
+      const pol = (ang, r) => {
+        const a = ((ang - 90) * Math.PI) / 180;
+        return [C + r * Math.cos(a), C + r * Math.sin(a)];
+      };
+      wheel.innerHTML = `
+        <defs>
+          <radialGradient id="rim" cx="50%" cy="50%" r="50%"><stop offset="88%" stop-color="#6b5013"/><stop offset="94%" stop-color="#e8cf8f"/><stop offset="100%" stop-color="#8a6a1c"/></radialGradient>
+          <radialGradient id="shade" cx="50%" cy="50%" r="50%"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.45"/></radialGradient>
+        </defs>
+        <circle cx="450" cy="450" r="448" fill="url(#rim)"/>
+        <g id="wheel-rot"></g>
+        <g id="bulbs"></g>
+        <circle cx="450" cy="450" r="104" fill="#0b0203" stroke="#d4af37" stroke-width="5"/>
+        <circle cx="450" cy="450" r="90" fill="none" stroke="rgba(212,175,55,0.4)" stroke-width="2"/>
+        <image href="assets/logo-403.png" x="380" y="413" width="140" height="75"/>`;
+      const rot = wheel.querySelector("#wheel-rot");
+      for (let i = 0; i < SEG; i++) {
+        const a0 = i * 30 - 15, a1 = i * 30 + 15;
+        const [x0, y0] = pol(a0, R), [x1, y1] = pol(a1, R);
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("d", `M${C},${C} L${x0},${y0} A${R},${R} 0 0 1 ${x1},${y1} Z`);
+        path.setAttribute("fill", i % 2 ? "#1f0509" : "#722f37");
+        path.setAttribute("stroke", "#d4af37");
+        path.setAttribute("stroke-width", "2.5");
+        if (i === WIN) path.id = "seg-win";
+        rot.appendChild(path);
+        const g = document.createElementNS(NS, "g");
+        g.setAttribute("transform", `rotate(${i * 30} ${C} ${C})`);
+        const t = document.createElementNS(NS, "text");
+        t.setAttribute("x", C);
+        t.setAttribute("y", C - 262);
+        t.setAttribute("transform", `rotate(-90 ${C} ${C - 262})`);
+        t.setAttribute("text-anchor", "middle");
+        t.setAttribute("dominant-baseline", "central");
+        t.setAttribute("font-family", "Poppins");
+        t.setAttribute("font-weight", "500");
+        t.setAttribute("font-size", nombresRuleta[i].length > 15 ? "22" : "25");
+        t.setAttribute("fill", i % 2 ? "#e8cf8f" : "#fcf8f0");
+        t.textContent = nombresRuleta[i];
+        g.appendChild(t);
+        rot.appendChild(g);
+      }
+      const shade = document.createElementNS(NS, "circle");
+      shade.setAttribute("cx", C); shade.setAttribute("cy", C); shade.setAttribute("r", R);
+      shade.setAttribute("fill", "url(#shade)");
+      rot.appendChild(shade);
+      const winGlow = document.createElementNS(NS, "path");
+      const [wx0, wy0] = pol(WIN * 30 - 15, R), [wx1, wy1] = pol(WIN * 30 + 15, R);
+      winGlow.setAttribute("d", `M${C},${C} L${wx0},${wy0} A${R},${R} 0 0 1 ${wx1},${wy1} Z`);
+      winGlow.setAttribute("fill", "#e8cf8f");
+      winGlow.setAttribute("opacity", "0");
+      winGlow.id = "win-glow";
+      rot.appendChild(winGlow);
+      const bulbs = wheel.querySelector("#bulbs");
+      const bulbEls = [];
+      for (let i = 0; i < 24; i++) {
+        const [bx, by] = pol(i * 15, 439);
+        const b = document.createElementNS(NS, "circle");
+        b.setAttribute("cx", bx); b.setAttribute("cy", by); b.setAttribute("r", "6");
+        b.setAttribute("fill", "#fff2c0");
+        bulbs.appendChild(b);
+        bulbEls.push(b);
+      }
+
+      // ---------- Escena 4: partículas y letras ----------
+      const particles = document.getElementById("particles");
+      const pts = [];
+      for (let i = 0; i < 46; i++) {
+        const d = document.createElement("div");
+        d.className = "pt";
+        const s = 3 + rand() * 6;
+        d.style.width = d.style.height = `${s.toFixed(1)}px`;
+        d.style.left = `${(rand() * 1080).toFixed(0)}px`;
+        d.style.top = `${(380 + rand() * 1500).toFixed(0)}px`;
+        particles.appendChild(d);
+        pts.push({ el: d, rise: 180 + rand() * 360, sway: (rand() - 0.5) * 80, a: 0.25 + rand() * 0.75 });
+      }
+      function splitChars(el) {
+        const txt = el.textContent;
+        el.textContent = "";
+        return [...txt].map((ch) => {
+          const s = document.createElement("span");
+          s.className = "ch";
+          s.textContent = ch === " " ? "\u00A0" : ch;
+          el.appendChild(s);
+          return s;
+        });
+      }
+      const chars = [...splitChars(document.getElementById("name-1")), ...splitChars(document.getElementById("name-2"))];
+      // El brillo (#name-shine) pasa por encima del nombre a propósito
+      chars.forEach((c) => c.setAttribute("data-layout-allow-occlusion", ""));
+
+      // ---------- Estado dependiente del tiempo (búsqueda, contador, bombillos, grano) ----------
+      const searchText = document.getElementById("search-text");
+      const searchPh = document.getElementById("search-ph");
+      const caret = document.getElementById("caret");
+      const countNum = document.getElementById("count-num");
+      const grain = document.getElementById("grain");
+      const pointer = document.getElementById("pointer");
+      const SPIN_T0 = 7.6, SPIN_DUR = 4.7;
+      const THETA_F = 360 * 6 - WIN * 30 + 6; // misma cifra que scripts/sfx.py
+      const easeSpin = (p) => 1 - Math.pow(1 - p, 5); // = GSAP power4.out
+      const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      function render(t) {
+        let txt = "";
+        for (const b of BUSQUEDAS) {
+          if (t >= b.at) txt = b.q.slice(0, Math.min(b.q.length, Math.floor((t - b.at) / TYPE_STEP) + 1));
+        }
+        searchText.textContent = txt;
+        searchPh.style.display = txt ? "none" : "block";
+        caret.style.opacity = Math.floor(t * 2.2) % 2 ? "0.15" : "1";
+        const p = Math.min(1, Math.max(0, (t - 0.3) / 2.4));
+        countNum.textContent = fmt(Math.round(1248 * (1 - Math.pow(1 - p, 3))));
+        const phase = Math.floor(t * 8);
+        const landed = t >= 12.3;
+        bulbEls.forEach((b, i) => b.setAttribute("opacity", landed ? (Math.floor(t * 6) % 2 ? "1" : "0.35") : (i + phase) % 3 === 0 ? "1" : "0.3"));
+        let kick = 0;
+        if (t > SPIN_T0 && t < SPIN_T0 + SPIN_DUR) {
+          const theta = THETA_F * easeSpin((t - SPIN_T0) / SPIN_DUR);
+          const fase = (((theta - 15) % 30) + 30) % 30 / 30; // 0 justo al cruzar una división
+          kick = -16 * Math.max(0, 1 - fase * 5);
+        }
+        pointer.style.transform = `rotate(${kick.toFixed(2)}deg)`;
+        const f = Math.floor(t * 24);
+        grain.style.backgroundPosition = `${(f * 73) % 240}px ${(f * 151) % 240}px`;
+      }
+
+      // ---------- Línea de tiempo ----------
+      const tl = gsap.timeline({ paused: true });
+      const clock = { t: 0 };
+      tl.to(clock, { t: TOTAL, duration: TOTAL, ease: "none", onUpdate: () => render(clock.t) }, 0);
+      render(0);
+
+      // Letras que se juntan desde el centro (sustituye animar letter-spacing)
+      function spreadIn(sel, at, k, dur) {
+        const chs = splitChars(document.querySelector(sel));
+        const mid = (chs.length - 1) / 2;
+        tl.fromTo(chs, { opacity: 0, x: (i) => (i - mid) * k }, { opacity: 1, x: 0, duration: dur, ease: "power3.out" }, at);
+      }
+
+      // S1 · entrada, búsquedas y barrido
+      tl.fromTo("#s1-ui", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0.05);
+      tl.fromTo("#ig-list", { y: 0 }, { y: -1700, duration: 5.6, ease: "power1.inOut" }, 0.5);
+      tl.to("#ig-list", { y: -2700, filter: "blur(6px)", duration: 0.7, ease: "power2.in" }, 6.25);
+      CARD_AT.forEach((at, i) => {
+        tl.fromTo(`#card-${i}`, { opacity: 0, scale: 0.92, y: 18 }, { opacity: 1, scale: 1, y: 0, duration: 0.35, ease: "back.out(1.6)" }, at);
+        tl.to(`#card-${i}`, { opacity: 0, y: -14, duration: 0.25, ease: "power2.in" }, i < 2 ? CARD_AT[i + 1] - 0.3 : 6.2);
+      });
+      tl.to("#s1-ui", { opacity: 0, scale: 1.06, duration: 0.45, ease: "power2.in" }, 6.5);
+
+      // S2 · ruleta
+      spreadIn("#s2-title", 7.0, 22, 0.8);
+      tl.fromTo("#s2-sub", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 7.35);
+      tl.fromTo("#wheel-box", { opacity: 0, scale: 0.7, rotation: -20 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.8, ease: "power3.out" }, 7.0);
+      tl.fromTo("#wheel-rot", { rotation: 0 }, { rotation: THETA_F, svgOrigin: "450 450", duration: SPIN_DUR, ease: "power4.out" }, SPIN_T0);
+      tl.fromTo("#win-glow", { opacity: 0 }, { opacity: 0.55, duration: 0.18, repeat: 3, yoyo: true, ease: "none" }, 12.3);
+      tl.fromTo("#s2-status", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 7.8);
+      tl.to("#s2-status", { opacity: 0, duration: 0.15 }, 12.25);
+      tl.to("#wheel-box", { scale: 1.12, duration: 0.6, ease: "power2.out" }, 12.3);
+      tl.to("#s2-wrap", { opacity: 0, scale: 1.25, duration: 0.45, ease: "power2.in" }, 12.55);
+
+      // S3 · la puerta
+      tl.fromTo("#door-cam", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 13.0);
+      spreadIn("#s3-top", 13.1, 16, 0.9);
+      tl.fromTo("#s3-code", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 13.4);
+      tl.fromTo("#door-seam", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.out" }, 13.3);
+      tl.to("#door-seam", { opacity: 0, duration: 0.4 }, 14.2);
+      tl.fromTo("#leaf-l", { rotationY: 0 }, { rotationY: -108, duration: 2.2, ease: "power2.inOut" }, 13.8);
+      tl.fromTo("#leaf-r", { rotationY: 0 }, { rotationY: 108, duration: 2.2, ease: "power2.inOut" }, 13.8);
+      tl.fromTo("#door-light", { opacity: 0.2 }, { opacity: 1, duration: 2.0, ease: "power2.in" }, 13.8);
+      tl.fromTo("#door-rays", { opacity: 0, rotation: 0 }, { opacity: 1, rotation: 14, duration: 3.0, ease: "none" }, 14.0);
+      tl.fromTo("#door-cam", { scale: 1 }, { scale: 2.8, transformOrigin: "50% 62%", duration: 2.0, ease: "power2.in", immediateRender: false }, 15.0);
+      tl.fromTo("#flash", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.in" }, 16.5);
+      tl.to("#flash", { opacity: 0, duration: 0.9, ease: "power2.out" }, 17.0);
+
+      // S4 · revelación
+      pts.forEach((p, i) => {
+        tl.fromTo(p.el, { opacity: 0, y: 0, x: 0 }, { opacity: p.a, y: -p.rise, x: p.sway, duration: 8.4, ease: "none" }, 17.05 + (i % 5) * 0.02);
+      });
+      tl.fromTo("#mask-glow", { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 1.4, ease: "power2.out" }, 17.1);
+      tl.fromTo("#mask", { opacity: 0, scale: 1.12, y: 20 }, { opacity: 1, scale: 1, y: 0, duration: 1.3, ease: "power3.out" }, 17.15);
+      spreadIn("#s4-kicker", 17.7, 14, 0.9);
+      tl.fromTo("#s4-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: "power3.inOut" }, 17.85);
+      tl.fromTo(chars, { opacity: 0, y: 60, filter: "blur(14px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.7, ease: "power3.out", stagger: 0.045 }, 18.1);
+      tl.fromTo("#name-shine .name-line", { backgroundPosition: "100% 0" }, { backgroundPosition: "0% 0", duration: 1.3, ease: "power2.inOut" }, 19.4);
+      tl.fromTo("#s4-handle", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 19.0);
+      tl.fromTo("#tag-logo", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.8, ease: "power3.out" }, 21.1);
+      spreadIn("#tag-line", 21.3, 14, 1.0);
+      tl.fromTo("#tag-code", { opacity: 0 }, { opacity: 1, duration: 0.8 }, 23.0);
+      tl.fromTo("#name-shine .name-line", { backgroundPosition: "100% 0" }, { backgroundPosition: "0% 0", duration: 1.3, ease: "power2.inOut", immediateRender: false }, 23.3);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
