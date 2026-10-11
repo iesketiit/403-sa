@@ -7,8 +7,8 @@ import { sound } from '../utils/soundEngine';
 // llega SOLO al correo de la solicitud (Edge Function status-lookup); en
 // pantalla siempre se muestra el mismo mensaje.
 
-export const StatusLookupBox: React.FC = () => {
-  const [open, setOpen] = useState(false);
+export const StatusLookupBox: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = false }) => {
+  const [open, setOpen] = useState(defaultOpen);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);

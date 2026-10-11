@@ -25,7 +25,8 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ScreenView, AccessRequest } from '../types';
-import { saveAccessRequest, lookupAccessRequest, validateAccessCode } from '../utils/api';
+import { saveAccessRequest, validateAccessCode } from '../utils/api';
+import { StatusLookupBox } from '../components/StatusLookupBox';
 import { sound } from '../utils/soundEngine';
 import { WhatsAppOptIn } from '../components/WhatsAppOptIn';
 
@@ -80,8 +81,6 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
   const [sealBreaking, setSealBreaking] = useState(false);
 
   // Lookup state
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResult, setSearchResult] = useState<AccessRequest | null | 'not_found'>(null);
 
   const handleCheckAccessCode = async () => {
     const code = formData.accessCode.trim();
@@ -246,22 +245,6 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
     }
   };
 
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    sound.playClick();
-    if (!searchQuery.trim()) return;
-
-    const found = await lookupAccessRequest(searchQuery.trim());
-
-    if (found) {
-      sound.playSuccess();
-      setSearchResult(found);
-    } else {
-      sound.playGlitch();
-      setSearchResult('not_found');
-    }
-  };
-
   return (
     <div
       className={`relative z-10 min-h-[calc(100vh-76px)] flex flex-col items-center justify-center px-4 sm:px-6 py-8 md:py-12 ${
@@ -338,109 +321,16 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                 Estado de tu Solicitud
               </h2>
               <p className="text-xs text-slate-400 mt-2 max-w-md mx-auto leading-relaxed">
-                Ingresa el correo, número telefónico o código de radicado con el que solicitaste tu acceso.
+                Escribe el correo con el que pediste acceso y te enviamos el estado de tu solicitud a ese correo.
               </p>
             </div>
 
-            <form onSubmit={handleLookup} className="space-y-4 mb-6">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  required
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="tu-correo@ejemplo.com o ID de radicado"
-                  className="flex-1 px-4 py-3 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-all"
-                />
-                <button
-                  type="submit"
-                  className="px-5 py-3 bg-red-950 border border-slate-700 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  <Search className="w-4 h-4" />
-                  <span>BUSCAR</span>
-                </button>
-              </div>
-            </form>
-
-            {searchResult === 'not_found' && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="p-5 rounded-xl bg-black/60 border border-red-900/60 text-center space-y-2"
-              >
-                <AlertCircle className="w-8 h-8 text-red-400 mx-auto" />
-                <h4 className="font-marcellus text-sm font-bold text-slate-200">No encontramos registros coincidentes</h4>
-                <p className="text-xs text-slate-400">
-                  Verifica que el correo o número coincida exactamente con el ingresado en tu solicitud.
-                </p>
-              </motion.div>
-            )}
-
-            {searchResult && searchResult !== 'not_found' && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="p-5 rounded-xl bg-gradient-to-b from-[#1c0408] to-black border border-slate-700 shadow-[0_0_25px_rgba(160,141,111,0.2)] space-y-4"
-              >
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <div>
-                    <span className="text-[10px] font-mono-code text-slate-400">EXPEDIENTE 403</span>
-                    <h3 className="font-marcellus text-base font-bold text-slate-100">{searchResult.fullName}</h3>
-                  </div>
-                  <span className={`px-2.5 py-1 rounded text-[10px] font-mono-code font-bold uppercase ${
-                    searchResult.status === 'approved' 
-                      ? 'bg-green-950 border border-green-700 text-green-300' 
-                      : searchResult.status === 'rejected'
-                      ? 'bg-red-950 border border-red-800 text-red-300'
-                      : 'bg-slate-900 border border-slate-700 text-slate-300'
-                  }`}>
-                    {searchResult.status === 'approved' 
-                      ? '✓ APROBADA // ACCESO CONCEDIDO' 
-                      : searchResult.status === 'rejected'
-                      ? '✕ NO AUTORIZADO'
-                      : '⏳ EN REVISIÓN DE ARCONTES'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 text-xs font-mono-code">
-                  <div>
-                    <span className="text-slate-500 block text-[9px]">RADICADO ID:</span>
-                    <span className="text-slate-300">{searchResult.id}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block text-[9px]">CIUDAD:</span>
-                    <span className="text-slate-300">{searchResult.city}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block text-[9px]">CORREO:</span>
-                    <span className="text-slate-300 truncate block">{searchResult.email}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block text-[9px]">INSTAGRAM:</span>
-                    <span className="text-slate-300">{searchResult.instagram}</span>
-                  </div>
-                </div>
-
-                {searchResult.status === 'approved' && (
-                  <div className="p-3 rounded-lg bg-green-950/40 border border-green-800/60 text-xs text-green-200 flex items-center justify-between">
-                    <div>
-                      <p className="font-semibold">Credencial Asignada:</p>
-                      <p className="font-mono-code text-sm font-bold text-white">{searchResult.invitationCode || 'INV-403-VIP'}</p>
-                    </div>
-                    <button
-                      onClick={() => {
-                        sound.playClick();
-                        onNavigate('login');
-                      }}
-                      className="px-4 py-2 rounded bg-green-900 hover:bg-green-800 text-white font-marcellus text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Ingresar al Portal</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-              </motion.div>
-            )}
+            {/* Por privacidad el estado ya no se muestra en pantalla (cualquiera
+                podía ver los datos de otra persona escribiendo su correo):
+                se envía al correo de la solicitud. */}
+            <div className="text-center">
+              <StatusLookupBox defaultOpen />
+            </div>
           </div>
         ) : !submittedRequest ? (
           /* Form container */
