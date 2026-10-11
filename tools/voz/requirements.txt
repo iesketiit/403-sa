@@ -1,2 +1,4 @@
 chatterbox-tts==0.1.7
 soundfile>=0.12
+# resemble-perth (marca de agua) aún usa pkg_resources, eliminado en setuptools 81+
+setuptools<81
