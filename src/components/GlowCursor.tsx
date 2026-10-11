@@ -188,7 +188,7 @@ function GlowCursorCanvas() {
         ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
         ctx.lineWidth = 1.4;
         ctx.shadowBlur = 10;
-        ctx.shadowColor = 'rgba(181,82,94, 0.9)';
+        ctx.shadowColor = 'rgba(239, 68, 68, 0.9)';
         ctx.beginPath();
         // Anillo con 2 pequeños cortes (no un círculo cerrado completo) —
         // se siente más "mira telescópica" que un simple aro.

@@ -207,7 +207,7 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
               <Countdown targetDateIso={eventConfig.targetDate} />
             </div>
 
-            <div className="flex flex-col items-center gap-6">
+            <div className="w-full flex flex-col items-center gap-6">
               <p className={`${fontClass} text-[11px] sm:text-xs tracking-[0.4em] uppercase`} style={{ color: textColor, opacity: 0.8 }}>
                 No todos entran
               </p>
@@ -216,7 +216,7 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.2 }}
-                className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-md"
+                className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-xl"
               >
                 <Magnetic strength={10} className="w-full sm:w-1/2">
                   <button
@@ -225,10 +225,7 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
                       onNavigate('request-access');
                     }}
                     onMouseEnter={() => sound.playButtonHover()}
-                    className={`w-full py-3.5 px-6 rounded-md bg-black/40 border text-slate-200 hover:text-white ${fontClass} text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 cursor-pointer`}
-                    style={{ borderColor: `${accent}66` }}
-                    onMouseOver={e => (e.currentTarget.style.borderColor = accent)}
-                    onMouseOut={e => (e.currentTarget.style.borderColor = `${accent}66`)}
+                    className={`w-full min-h-[50px] py-3.5 px-6 rounded-md bg-[#722F37] hover:bg-[#8a3942] border border-[#d4af37]/70 hover:border-[#e8cf8f] text-[#fcf8f0] ${fontClass} text-[11px] sm:text-xs font-semibold tracking-[0.22em] whitespace-nowrap uppercase transition-all duration-300 cursor-pointer shadow-[0_0_22px_rgba(114,47,55,0.6)] hover:shadow-[0_0_30px_rgba(212,175,55,0.35)]`}
                   >
                     <ScrambleText text="SOLICITAR ACCESO" duration={650} />
                   </button>
@@ -241,32 +238,34 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
                       onNavigate('login');
                     }}
                     onMouseEnter={() => sound.playButtonHover()}
-                    className={`w-full py-3.5 px-6 rounded-md border text-slate-200 hover:text-white ${fontClass} text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 cursor-pointer`}
-                    style={{ backgroundColor: `${accent}1a`, borderColor: accent }}
+                    className={`w-full min-h-[50px] py-3.5 px-6 rounded-md bg-black/60 hover:bg-black/80 border border-[#d4af37]/60 hover:border-[#e8cf8f] text-[#e8cf8f] hover:text-[#fcf8f0] ${fontClass} text-[11px] sm:text-xs font-semibold tracking-[0.22em] whitespace-nowrap uppercase transition-all duration-300 cursor-pointer backdrop-blur-sm`}
                   >
                     <ScrambleText text="ACCEDER" duration={650} />
                   </button>
                 </Magnetic>
               </motion.div>
+
+              {/* Aviso de que la página sigue hacia abajo (plantilla de la ciudad).
+                 Va debajo de los botones (antes flotaba encima y tapaba
+                 parte de "Acceder" en celular). */}
+              {hasCityLanding(eventConfig) && (
+                <motion.button
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1, y: [0, 6, 0] }}
+                  transition={{ opacity: { delay: 0.8 }, y: { duration: 2, repeat: Infinity } }}
+                  onClick={() => document.getElementById('city-landing')?.scrollIntoView({ behavior: 'smooth' })}
+                  className={`mt-2 flex flex-col items-center gap-1 ${fontClass} text-[10px] tracking-[0.35em] uppercase cursor-pointer`}
+                  style={{ color: textColor, opacity: 0.6 }}
+                >
+                  Descubre más
+                  <ChevronDown className="w-4 h-4" />
+                </motion.button>
+              )}
             </div>
           </div>
         </>
       )}
 
-      {/* Aviso de que la página sigue hacia abajo (plantilla de la ciudad) */}
-      {phase === 'revealed' && hasCityLanding(eventConfig) && (
-        <motion.button
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1, y: [0, 6, 0] }}
-          transition={{ opacity: { delay: 0.8 }, y: { duration: 2, repeat: Infinity } }}
-          onClick={() => document.getElementById('city-landing')?.scrollIntoView({ behavior: 'smooth' })}
-          className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1 ${fontClass} text-[10px] tracking-[0.35em] uppercase cursor-pointer`}
-          style={{ color: textColor, opacity: 0.6 }}
-        >
-          Descubre más
-          <ChevronDown className="w-4 h-4" />
-        </motion.button>
-      )}
     </div>
 
     {/* Plantilla de la ciudad (Main Event / Secret Session) debajo del ritual */}

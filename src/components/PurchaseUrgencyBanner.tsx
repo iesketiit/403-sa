@@ -148,7 +148,7 @@ export const PurchaseUrgencyBanner: React.FC<Props> = ({ eventConfig, onBuy }) =
                 sound.playClick();
                 onBuy();
               }}
-              className="mt-4 w-full min-h-[48px] px-6 py-3.5 rounded-md bg-[#722F37] hover:bg-[#8a3942] border border-red-400/40 text-white font-marcellus text-xs sm:text-sm font-bold tracking-[0.25em] uppercase flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(155,59,70,0.35)] transition-all cursor-pointer"
+              className="mt-4 w-full min-h-[48px] px-6 py-3.5 rounded-md bg-[#722F37] hover:bg-[#8a3942] border border-red-400/40 text-white font-marcellus text-xs sm:text-sm font-bold tracking-[0.25em] uppercase flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(225,29,72,0.35)] transition-all cursor-pointer"
             >
               <CreditCard className="w-4 h-4" />
               Comprar mi entrada ahora

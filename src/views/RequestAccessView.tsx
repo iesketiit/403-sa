@@ -458,7 +458,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.5, delay: 0.05 }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-red-700/50 bg-red-950/30 text-red-200 shadow-[0_0_15px_rgba(155,59,70,0.2)]"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-red-700/50 bg-red-950/30 text-red-200 shadow-[0_0_15px_rgba(225,29,72,0.2)]"
                   >
                     <Flame className="w-3.5 h-3.5 text-red-400" />
                     <span className="font-marcellus text-[11px] font-semibold tracking-[0.2em] uppercase">{soldOutPercent}% AGOTADO</span>
@@ -759,7 +759,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                   type="submit"
                   disabled={isSubmitting}
                   onMouseEnter={() => sound.playButtonHover()}
-                  className="w-full min-h-[48px] py-3.5 px-6 rounded-md bg-[#722F37] border border-[#d4af37]/50 hover:border-[#e8cf8f] text-[#fcf8f0] hover:text-white font-marcellus text-xs font-semibold tracking-[0.18em] sm:tracking-[0.25em] uppercase flex items-center justify-center gap-2 cursor-pointer transition-all duration-300 hover:bg-[#8a3942] hover:shadow-[0_0_24px_rgba(212,175,55,0.25)] disabled:opacity-50"
+                  className="w-full py-3.5 px-6 rounded-md bg-[#1f0509] border border-red-900/80 hover:border-slate-300 text-slate-100 hover:text-white font-marcellus text-xs font-semibold tracking-[0.25em] uppercase flex items-center justify-center gap-2 cursor-pointer transition-all duration-300 hover:bg-[#320810] hover:shadow-[0_0_20px_rgba(225,29,72,0.3)] disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <>
@@ -781,7 +781,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="relative overflow-hidden p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#180407] via-[#0d0204] to-[#040102] border border-slate-700 shadow-[0_0_50px_rgba(155,59,70,0.25)] text-center space-y-5"
+            className="relative overflow-hidden p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#180407] via-[#0d0204] to-[#040102] border border-slate-700 shadow-[0_0_50px_rgba(225,29,72,0.25)] text-center space-y-5"
           >
             {/* Sello de cera roto — se ve un instante justo al enviar la
                solicitud, como si se abriera un sobre oficial de la Corte,
@@ -804,7 +804,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                     transition={{ duration: 0.55, times: [0, 0.2, 1], delay: 0.35 }}
                     style={{
                       background:
-                        'radial-gradient(circle, rgba(255,200,120,0.85) 0%, rgba(155,59,70,0.35) 45%, transparent 75%)',
+                        'radial-gradient(circle, rgba(255,200,120,0.85) 0%, rgba(216,25,32,0.35) 45%, transparent 75%)',
                     }}
                   />
 
@@ -855,7 +855,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
               )}
             </AnimatePresence>
 
-            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-950 to-black border border-slate-600 mx-auto flex items-center justify-center shadow-[0_0_25px_rgba(155,59,70,0.3)]">
+            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-950 to-black border border-slate-600 mx-auto flex items-center justify-center shadow-[0_0_25px_rgba(225,29,72,0.3)]">
               <CheckCircle className="w-8 h-8 text-red-400" />
             </div>
 
@@ -905,7 +905,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                   sound.playClick();
                   onNavigate('login');
                 }}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-md bg-[#25060b] border border-red-900 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-semibold uppercase tracking-widest transition-all duration-300 hover:bg-[#350910] hover:shadow-[0_0_20px_rgba(155,59,70,0.3)]"
+                className="w-full sm:w-auto px-8 py-3.5 rounded-md bg-[#25060b] border border-red-900 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-semibold uppercase tracking-widest transition-all duration-300 hover:bg-[#350910] hover:shadow-[0_0_20px_rgba(225,29,72,0.3)]"
               >
                 Ir a Pantalla de Acceso (Fase 2)
               </button>

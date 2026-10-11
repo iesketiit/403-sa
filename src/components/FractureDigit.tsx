@@ -82,7 +82,7 @@ export const FractureDigit: React.FC<FractureDigitProps> = ({ value, textClassNa
                 flicker > 0.88
                   ? 'rgba(255,255,255,0.95)'
                   : flicker > 0.5
-                  ? 'rgba(155,59,70,0.9)'
+                  ? 'rgba(225,29,72,0.9)'
                   : 'rgba(153,27,27,0.75)';
               ctx.fillText('403', x + jx, y + jy);
             }

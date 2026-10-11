@@ -220,7 +220,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                       onNavigate('login');
                     }}
                     onMouseEnter={() => sound.playButtonHover()}
-                    className="w-full py-3.5 px-6 rounded-md bg-[#160609] border border-red-900/60 hover:border-slate-300 text-slate-200 hover:text-white font-marcellus text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 hover:bg-[#25080e] hover:shadow-[0_0_25px_rgba(155,59,70,0.35)] cursor-pointer"
+                    className="w-full py-3.5 px-6 rounded-md bg-[#160609] border border-red-900/60 hover:border-slate-300 text-slate-200 hover:text-white font-marcellus text-[11px] font-semibold tracking-[0.3em] uppercase transition-all duration-300 hover:bg-[#25080e] hover:shadow-[0_0_25px_rgba(225,29,72,0.35)] cursor-pointer"
                   >
                     <ScrambleText text="ACCEDER" duration={650} />
                   </button>

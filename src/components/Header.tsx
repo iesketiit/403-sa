@@ -161,7 +161,7 @@ export const Header: React.FC<HeaderProps> = ({
           title={isMuted ? 'Activar atmósfera misteriosa (Sonido)' : 'Silenciar sonido'}
           className={`flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-marcellus transition-all duration-300 ${
             !isMuted
-              ? 'border-red-600/50 bg-red-950/40 text-red-300 shadow-[0_0_12px_rgba(155,59,70,0.3)]'
+              ? 'border-red-600/50 bg-red-950/40 text-red-300 shadow-[0_0_12px_rgba(216,25,32,0.3)]'
               : 'border-slate-800 bg-black/40 text-slate-500 hover:text-slate-300'
           }`}
         >

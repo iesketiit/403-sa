@@ -1958,7 +1958,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
               animate={{ opacity: 1, scale: 1 }}
               className="text-center py-4 space-y-6"
             >
-              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-900 to-black border border-slate-700 mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(155,59,70,0.3)]">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-900 to-black border border-slate-700 mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(225,29,72,0.3)]">
                 {cardApproved ? (
                   <CheckCircle2 className="w-8 h-8 text-green-400" />
                 ) : (
@@ -2008,7 +2008,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
               )}
 
               {/* Holographic VIP Ticket Pass */}
-              <div className="relative max-w-md mx-auto p-6 rounded-2xl bg-gradient-to-b from-[#140407] via-[#090103] to-[#040102] border border-slate-700 shadow-[0_0_40px_rgba(155,59,70,0.2)] text-left overflow-hidden">
+              <div className="relative max-w-md mx-auto p-6 rounded-2xl bg-gradient-to-b from-[#140407] via-[#090103] to-[#040102] border border-slate-700 shadow-[0_0_40px_rgba(225,29,72,0.2)] text-left overflow-hidden">
                 {/* Top metallic badge */}
                 <div className="flex justify-between items-start border-b border-slate-800 pb-4 mb-4">
                   <div>

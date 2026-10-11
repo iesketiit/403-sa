@@ -8,7 +8,6 @@ import { getPublicEvents } from '../utils/api';
 import { EVENT_ICON_COMPONENTS } from '../utils/eventIcons';
 import { sound } from '../utils/soundEngine';
 import { categoryLabel, categoryEffectClass } from '../utils/eventCategory';
-import { formatMoney } from '../utils/money';
 import { RowSkeleton } from '../components/Skeleton';
 import { SponsorsStrip } from '../components/SponsorsStrip';
 import { SecretKnockTarget, SecretDoorReveal } from '../components/SecretDoor';
@@ -46,54 +45,35 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
     });
   }, []);
 
-  const openEvents = events.filter(ev => ev.status === 'open');
-  const soonEvents = events.filter(ev => ev.status !== 'open');
-
-  // "Desde $35" — el precio más bajo publicado de la ciudad (ya es público).
-  const fromPrice = (ev: PublicEventSummary): string | null => {
-    const prices = (ev.tiers ?? []).filter(t => !t.soldOut && t.price > 0).map(t => t.price);
-    if (!prices.length || !ev.currency) return null;
-    return `Desde ${formatMoney(Math.min(...prices), ev.currency)}`;
-  };
-  const shortDate = (iso?: string): string | null => {
-    if (!iso) return null;
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
-  };
-
   return (
     <div className="relative z-10 min-h-screen flex flex-col items-center justify-center px-4 sm:px-6 py-16 text-center select-none">
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="w-full max-w-lg flex flex-col items-center mb-12"
+        className="w-full max-w-md flex flex-col items-center space-y-3 mb-12"
       >
-        <p className="font-code text-[11px] tracking-[0.35em] text-[#d4af37]/70 uppercase mb-3">Código 403</p>
-        <h1 className="font-marcellus text-6xl sm:text-7xl font-black tracking-[0.18em] text-[#fcf8f0] drop-shadow-[0_0_30px_rgba(114,47,55,0.55)]">
+        <h1 className="font-marcellus text-3xl sm:text-4xl font-black tracking-[0.25em] text-slate-100">
           <SecretKnockTarget onOpen={() => setSecretOpen(true)} className="cursor-default px-3 -mx-3 py-2 -my-2">
             403
           </SecretKnockTarget>
         </h1>
-        <div className="flex items-center gap-3 mt-4" aria-hidden="true">
-          <span className="h-px w-10 bg-gradient-to-r from-transparent to-[#d4af37]/60" />
-          <span className="font-marcellus text-xs sm:text-sm tracking-[0.4em] text-[#e8cf8f]">NO TODOS ENTRAN</span>
-          <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#d4af37]/60" />
-        </div>
+        <p className="text-[11px] sm:text-xs font-marcellus tracking-[0.3em] text-slate-500 uppercase">
+          Elige tu ciudad
+        </p>
         {/* Descripción real y visible de qué es 403 — antes esto vivía
             solo como texto oculto (sr-only), lo cual Google puede
             interpretar como "hidden text" si no hay nada visible
-            equivalente. */}
-        <p className="text-xs sm:text-[13px] text-slate-400 max-w-sm leading-relaxed mt-6">
+            equivalente. Ahora la idea central SÍ se ve, sutil y acorde
+            al diseño; el detalle extendido (fecha exacta, etc.) se deja
+            como sr-only, ya que ahí sí es solo información suplementaria
+            para lectores de pantalla y buscadores. */}
+        <p className="text-[10px] sm:text-[11px] text-slate-500 max-w-xs leading-relaxed">
           Evento exclusivo de Halloween, presente en varias ciudades del mundo. No se compra la
           entrada — se solicita acceso.
         </p>
-        <p className="text-[11px] sm:text-xs font-marcellus tracking-[0.3em] text-slate-500 uppercase mt-8">
-          Elige tu ciudad
-        </p>
         {notice && (
-          <p className="text-xs text-amber-400/80 font-marcellus tracking-wide mt-3">{notice}</p>
+          <p className="text-[11px] text-amber-400/80 font-marcellus tracking-wide mt-2">{notice}</p>
         )}
       </motion.div>
 
@@ -107,14 +87,14 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
         )}
 
         {!loading && events.length === 0 && (
-          <p className="text-slate-500 text-xs font-marcellus tracking-widest">
+          <p className="text-slate-600 text-xs font-marcellus tracking-widest">
             Aún no hay eventos configurados.
           </p>
         )}
 
-        {openEvents.map((ev, idx) => {
-          const IconComp = EVENT_ICON_COMPONENTS[ev.icon] ?? Lock;
-          const meta = [shortDate(ev.targetDate), fromPrice(ev)].filter(Boolean).join(' · ');
+        {events.map((ev, idx) => {
+          const isOpen = ev.status === 'open';
+          const IconComp = isOpen ? EVENT_ICON_COMPONENTS[ev.icon] ?? Lock : Lock;
           return (
             <motion.div
               key={ev.id}
@@ -122,59 +102,58 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: idx * 0.06 }}
             >
-              <Magnetic strength={8} className="w-full">
+              <Magnetic strength={isOpen ? 8 : 0} className="w-full">
                 {/* <a href> real (no solo un <button onClick>) — así Google
                     puede descubrir y seguir el enlace a cada ciudad como
                     un enlace interno de verdad, no solo una acción de JS. */}
                 <a
-                  href={`/${ev.slug}`}
+                  href={isOpen ? `/${ev.slug}` : undefined}
+                  role={isOpen ? undefined : 'button'}
+                  aria-label={isOpen ? undefined : `${ev.city}: abre pronto`}
+                  tabIndex={isOpen ? undefined : 0}
+                  onKeyDown={e => {
+                    if (!isOpen && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      setFlashlightCity(ev.city);
+                    }
+                  }}
                   onClick={e => {
+                    if (!isOpen) {
+                      e.preventDefault();
+                      setFlashlightCity(ev.city);
+                      return;
+                    }
                     e.preventDefault();
                     sound.playPortalTransition();
                     onSelectEvent(ev.slug);
                   }}
-                  onMouseEnter={() => sound.playButtonHover()}
-                  className={`w-full py-4 px-6 rounded-md border font-marcellus transition-all duration-300 flex flex-col items-center justify-center gap-1.5 bg-[#160609] border-red-900/60 hover:border-[#d4af37]/60 text-slate-100 hover:text-white hover:bg-[#25080e] hover:shadow-[0_0_25px_rgba(155,59,70,0.35)] cursor-pointer ${categoryEffectClass(ev.category)}`}
+                  onMouseEnter={() => isOpen && sound.playButtonHover()}
+                  className={`w-full py-4 px-6 rounded-md border font-marcellus text-sm font-semibold tracking-[0.25em] uppercase transition-all duration-300 flex items-center justify-center gap-3 ${
+                    isOpen ? categoryEffectClass(ev.category) : ''
+                  } ${
+                    isOpen
+                      ? 'bg-[#160609] border-red-900/60 hover:border-slate-300 text-slate-100 hover:text-white hover:bg-[#25080e] hover:shadow-[0_0_25px_rgba(225,29,72,0.35)] cursor-pointer'
+                      : 'bg-black/30 border-slate-800 text-slate-600 hover:text-slate-400 hover:border-slate-700 cursor-pointer'
+                  }`}
                 >
-                  <span className="flex items-center justify-center gap-3 text-sm sm:text-base font-semibold tracking-[0.25em] uppercase">
-                    <IconComp className="w-4 h-4 shrink-0 text-[#e8cf8f]" />
-                    <ScrambleText text={ev.city} duration={600} />
-                  </span>
-                  {(categoryLabel(ev.category) || meta) && (
-                    <span className="text-[11px] tracking-[0.15em] text-slate-400 normal-case font-sans">
-                      {[categoryLabel(ev.category), meta].filter(Boolean).join(' · ')}
-                    </span>
+                  <IconComp className="w-4 h-4 shrink-0" />
+                  {isOpen ? (
+                    <>
+                      <ScrambleText text={ev.city} duration={600} />
+                      {categoryLabel(ev.category) && (
+                        <span className="text-[10px] tracking-wider opacity-70 normal-case">
+                          ({categoryLabel(ev.category)})
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span>{ev.city} (Abre pronto)</span>
                   )}
                 </a>
               </Magnetic>
             </motion.div>
           );
         })}
-
-        {soonEvents.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4, delay: openEvents.length * 0.06 + 0.1 }}
-            className="mt-4"
-          >
-            <p className="text-[11px] font-marcellus tracking-[0.35em] text-slate-500 uppercase mb-3">Próximamente</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {soonEvents.map(ev => (
-                <button
-                  key={ev.id}
-                  type="button"
-                  aria-label={`${ev.city}: abre pronto`}
-                  onClick={() => setFlashlightCity(ev.city)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-slate-800 bg-black/30 text-slate-400 hover:text-slate-200 hover:border-slate-600 font-marcellus text-xs tracking-[0.2em] uppercase transition-colors cursor-pointer"
-                >
-                  <Lock className="w-3.5 h-3.5 shrink-0" />
-                  {ev.city}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        )}
       </div>
 
       {/* Patrocinadores (todos los que aplican a todas las ciudades) */}

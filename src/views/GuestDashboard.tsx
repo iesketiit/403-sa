@@ -850,7 +850,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                       sound.playClick();
                       setIsGatewayOpen(true);
                     }}
-                    className="px-6 py-3 bg-[#1f0509] hover:bg-[#320810] border border-red-900/80 hover:border-slate-300 text-slate-100 hover:text-white font-marcellus text-xs font-semibold tracking-[0.25em] uppercase rounded-md flex items-center gap-2 cursor-pointer transition-all duration-300 hover:shadow-[0_0_20px_rgba(155,59,70,0.3)]"
+                    className="px-6 py-3 bg-[#1f0509] hover:bg-[#320810] border border-red-900/80 hover:border-slate-300 text-slate-100 hover:text-white font-marcellus text-xs font-semibold tracking-[0.25em] uppercase rounded-md flex items-center gap-2 cursor-pointer transition-all duration-300 hover:shadow-[0_0_20px_rgba(225,29,72,0.3)]"
                   >
                     <CreditCard className="w-3.5 h-3.5 text-red-400" />
                     <span>{isBuyingCompanionTicket ? 'AGREGAR ACOMPAÑANTE' : 'COMPRAR ENTRADA'}</span>
@@ -1040,7 +1040,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                   {singleTickets.map(ticket => (
                     <div
                       key={ticket.id}
-                      className="lift-card p-5 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-700 shadow-[0_0_25px_rgba(155,59,70,0.15)] relative overflow-hidden"
+                      className="lift-card p-5 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-700 shadow-[0_0_25px_rgba(225,29,72,0.15)] relative overflow-hidden"
                     >
                       {/* Sello animado — se muestra una sola vez, la primera vez que este
                           pase se ve como válido, y luego queda marcado por navegador. */}

@@ -200,7 +200,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
                 type="submit"
                 disabled={isSubmitting}
                 onMouseEnter={() => sound.playButtonHover()}
-                className="w-full min-h-[48px] py-3.5 px-6 rounded-md bg-[#722F37] border border-[#d4af37]/50 hover:border-[#e8cf8f] text-[#fcf8f0] hover:text-white font-marcellus text-xs font-semibold tracking-[0.18em] sm:tracking-[0.25em] uppercase flex items-center justify-center gap-2 cursor-pointer transition-all duration-300 hover:bg-[#8a3942] hover:shadow-[0_0_24px_rgba(212,175,55,0.25)] disabled:opacity-50"
+                className="w-full py-3.5 px-6 rounded-md bg-[#1f0509] border border-red-900/80 hover:border-slate-300 text-slate-100 hover:text-white font-marcellus text-xs font-semibold tracking-[0.25em] uppercase flex items-center justify-center gap-2 cursor-pointer transition-all duration-300 hover:bg-[#320810] hover:shadow-[0_0_20px_rgba(225,29,72,0.3)] disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
