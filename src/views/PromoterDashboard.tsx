@@ -159,8 +159,14 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
   };
 
   const courtesiesCount = courtesiesSent.length;
-  const maxCourtesies = promoterData.maxCourtesies || 4;
+  // Las cortesías se ganan vendiendo (regla en el servidor:
+  // migration-cortesias-por-ventas.sql): 1 venta = 1, 2 = 2, 3 = 3, 5 = 4,
+  // más las extra que regale el admin.
+  const maxCourtesies = promoterData.maxCourtesies ?? 0;
   const isCourtesyLimitReached = courtesiesCount >= maxCourtesies;
+  const salesCount = promoterData.totalSalesCount ?? 0;
+  const nextCourtesyAt = [1, 2, 3, 5].find(n => n > salesCount);
+  const salesForNextCourtesy = nextCourtesyAt ? nextCourtesyAt - salesCount : null;
   // Cuántas cortesías le corresponden a CADA localidad real del evento
   // (ej. "Vasallo": 2, "Nobleza": 1, "Corte": 1) — no un vip/general fijo.
   const courtesyTierCaps = computeCourtesyTierCaps(eventConfig.ticketTiers);
@@ -673,7 +679,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
               );
             })()}
 
-            {/* 4. Envía Cortesías (Máximo 4 por promotor) */}
+            {/* 4. Envía Cortesías (se desbloquean con ventas) */}
             <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#140407] via-[#090103] to-black border border-slate-800 shadow-[0_0_50px_rgba(160,141,111,0.25)]">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-800 mb-6">
                 <div>
@@ -685,7 +691,14 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
                     Cortesías VIP Arconte ({courtesiesCount}/{maxCourtesies})
                   </h3>
                   <p className="text-xs text-slate-400 mt-1 max-w-lg leading-relaxed">
-                    Cada promotor puede conceder hasta <strong className="text-slate-200">4 cortesías gratuitas</strong> que se aprueban automáticamente con código de tu autoría.
+                    Tus cortesías se desbloquean con tus ventas:{' '}
+                    <strong className="text-slate-200">1 entrada vendida = 1 cortesía · 2 = 2 · 3 = 3 · 5 = 4</strong>.
+                    {salesForNextCourtesy !== null && (
+                      <span className="block mt-1 text-[#d8c7a3]">
+                        Llevas {salesCount} {salesCount === 1 ? 'venta' : 'ventas'} · vende {salesForNextCourtesy} más para
+                        desbloquear otra cortesía.
+                      </span>
+                    )}
                   </p>
                 </div>
 
@@ -847,9 +860,13 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
                 {/* Submit button with strict limit disable */}
                 <div className="pt-3 flex flex-col sm:flex-row items-center justify-between gap-3">
                   <p className="text-[11px] font-mono-code text-slate-400">
-                    {isCourtesyLimitReached
-                      ? '⚠️ Has utilizado tus 4 cortesías disponibles. El botón ha sido deshabilitado.'
-                      : `Te quedan ${maxCourtesies - courtesiesCount} de ${maxCourtesies} cortesías disponibles.`}
+                    {maxCourtesies === 0
+                      ? 'Vende tu primera entrada con tu código para desbloquear tu primera cortesía.'
+                      : isCourtesyLimitReached
+                        ? salesForNextCourtesy !== null
+                          ? `Usaste tus ${maxCourtesies} cortesías. Vende ${salesForNextCourtesy} más para desbloquear otra.`
+                          : `Usaste tus ${maxCourtesies} cortesías disponibles.`
+                        : `Te quedan ${maxCourtesies - courtesiesCount} de ${maxCourtesies} cortesías disponibles.`}
                   </p>
 
                   <button

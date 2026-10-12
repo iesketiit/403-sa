@@ -29,7 +29,7 @@ const mapPromoterData = (pdata: any) =>
         commissionRate: pdata.commission_rate ?? 0.1,
         totalSalesCount: pdata.total_sales_count ?? 0,
         totalEarned: pdata.total_earned ?? 0,
-        maxCourtesies: pdata.max_courtesies ?? 4,
+        maxCourtesies: pdata.max_courtesies ?? 0,
         courtesiesSent: (pdata.courtesies_sent ?? []) as PromoterCourtesy[],
         raffleTickets: pdata.raffle_tickets ?? 1,
       }
