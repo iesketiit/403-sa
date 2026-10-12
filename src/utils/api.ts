@@ -778,6 +778,29 @@ export const renameCompanionTicket = async (
   return { name: data };
 };
 
+// Nombre + Instagram de una persona del Palco / grupo (ver
+// sql/migrations/migration-datos-palco.sql). Llenar el nombre genérico
+// ("Acompañante 2 de …") no gasta el cambio de nombre.
+export const updateGroupGuest = async (
+  ticketId: string,
+  fullName: string,
+  instagram: string
+): Promise<{ name?: string; instagram?: string; holderNameChanges?: number; error?: string }> => {
+  const { data, error } = await supabase.rpc('update_group_guest', {
+    p_ticket_id: ticketId,
+    p_full_name: fullName,
+    p_instagram: instagram,
+  });
+  if (error || !data) {
+    if (error?.message?.includes('update_group_guest')) {
+      return { error: 'Esta opción todavía no está activa. Intenta más tarde.' };
+    }
+    return { error: rpcError(error, 'No se pudieron guardar los datos.') };
+  }
+  const d = data as { name: string; instagram: string; holderNameChanges: number };
+  return { name: d.name, instagram: d.instagram, holderNameChanges: d.holderNameChanges };
+};
+
 // Transferencia que ya pasó 48 h sin comprobante ni aprobación: el
 // servidor la vence (y libera el cupo). Aquí solo sirve para mostrarla
 // así mientras King la marca.

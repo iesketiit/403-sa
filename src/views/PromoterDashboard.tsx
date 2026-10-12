@@ -32,6 +32,7 @@ import { TicketGatewayModal } from '../components/TicketGatewayModal';
 import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
 import { TicketCardSkeleton } from '../components/Skeleton';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
+import { GroupGuestsModal, isPlaceholderHolder } from '../components/GroupGuestsModal';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { UserAccount, EventConfig, PurchasedTicket, PromoterCourtesy, ScreenView, BankAccount } from '../types';
 import { 
@@ -124,6 +125,9 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
 
   // Tickets
   const [userTickets, setUserTickets] = useState<PurchasedTicket[]>([]);
+  // Palco / grupo: una sola tarjeta por grupo; los datos de cada persona
+  // se llenan en GroupGuestsModal.
+  const [groupModalBatch, setGroupModalBatch] = useState<string | null>(null);
   const [ticketsLoading, setTicketsLoading] = useState(true);
 
   useEffect(() => {
@@ -970,7 +974,14 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
     Aún no has adquirido tu entrada personal.
   </p>
 ) : (
-  userTickets.map(ticket => (
+  userTickets
+    .filter(t => !t.groupBatchId || t.isGroupPrimary || !userTickets.some(x => x.groupBatchId === t.groupBatchId && x.isGroupPrimary))
+    .filter((t, i, arr) => !t.groupBatchId || arr.findIndex(x => x.groupBatchId === t.groupBatchId) === i)
+    .map(ticket => {
+    const group = ticket.groupBatchId ? userTickets.filter(t => t.groupBatchId === ticket.groupBatchId) : [];
+    const isGroup = group.length > 1;
+    const pendingPeople = group.filter(t => t.id !== ticket.id && isPlaceholderHolder(t)).length;
+    return (
     <div key={ticket.id} className="p-4 rounded-xl bg-black/60 border border-slate-800 text-xs space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-slate-200 font-bold block">{ticket.tierName}</span>
@@ -988,7 +999,12 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           </span>
         )}
       </div>
-      <p className="text-slate-400">Titular: {ticket.buyerName} · {ticket.quantity} {ticket.quantity === 1 ? 'entrada' : 'entradas'}</p>
+      <p className="text-slate-400">
+        Titular: {ticket.buyerName} ·{' '}
+        {isGroup
+          ? `${group.length} personas`
+          : `${ticket.quantity} ${ticket.quantity === 1 ? 'entrada' : 'entradas'}`}
+      </p>
       {ticket.status === 'pending_verification' && (() => {
         const acc = bankAccounts.find(a => a.id === ticket.bankAccountId) ?? bankAccounts[0];
         if (!acc) return null;
@@ -1039,7 +1055,22 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
         </div>
         );
       })()}
-      {(ticket.status === 'valid' || ticket.status === 'used') && (
+      {isGroup && (ticket.status === 'valid' || ticket.status === 'used' || ticket.status === 'pending_verification') && (
+        <button
+          onClick={() => {
+            sound.playClick();
+            setGroupModalBatch(ticket.groupBatchId!);
+          }}
+          className="w-full py-2 px-3 rounded-lg bg-[#722F37]/30 hover:bg-[#722F37]/60 border border-[#a08d6f]/60 text-[#f3e7cf] font-marcellus text-[11px] font-bold uppercase transition-all"
+        >
+          {pendingPeople > 0
+            ? `Llenar personas · ${pendingPeople} sin nombre`
+            : ticket.status === 'pending_verification'
+              ? 'Ver personas (nombre e IG)'
+              : 'Ver personas y QR'}
+        </button>
+      )}
+      {!isGroup && (ticket.status === 'valid' || ticket.status === 'used') && (
         <button
           onClick={() => {
             sound.playClick();
@@ -1064,7 +1095,8 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
         </button>
       )}
     </div>
-  ))
+    );
+  })
 )}
             </div>
           </motion.div>
@@ -1198,6 +1230,41 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
       />
 
       {/* Official Digital Pass Modal */}
+      <GroupGuestsModal
+        isOpen={!!groupModalBatch}
+        onClose={() => setGroupModalBatch(null)}
+        tickets={groupModalBatch ? userTickets.filter(t => t.groupBatchId === groupModalBatch) : []}
+        editable={
+          !eventConfig.targetDate ||
+          Number.isNaN(new Date(eventConfig.targetDate).getTime()) ||
+          Date.now() < new Date(eventConfig.targetDate).getTime() - 48 * 3600 * 1000
+        }
+        onSaved={(ticketId, name, instagram, holderNameChanges) =>
+          setUserTickets(prev =>
+            prev.map(t =>
+              t.id === ticketId
+                ? { ...t, groupHolderName: name, holderNameChanges, companion: { fullName: name, instagram } }
+                : t
+            )
+          )
+        }
+        onOpenPass={ticket => {
+          sound.playClick();
+          setSelectedPassForModal({
+            id: ticket.id,
+            holderName: ticket.groupHolderName || ticket.buyerName,
+            tierName: ticket.tierName,
+            code: ticket.qrPayload || `403-${ticket.id}`,
+            city: eventConfig.city,
+            dateIso: eventConfig.targetDate,
+            companionName: undefined,
+            venueName: eventConfig.locationRevealed ? eventConfig.secretVenueName : 'Ubicación Secreta',
+            icon: eventConfig.icon,
+          });
+          setIsPassModalOpen(true);
+        }}
+      />
+
       <DigitalPassModal
         isOpen={isPassModalOpen}
         onClose={() => setIsPassModalOpen(false)}

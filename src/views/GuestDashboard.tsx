@@ -38,6 +38,7 @@ import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { PalcoTicketsModal } from '../components/PalcoTicketsModal';
 import { TicketUpgradeModal } from '../components/TicketUpgradeModal';
 import { CompanionRenameModal } from '../components/CompanionRenameModal';
+import { GroupGuestsModal, isPlaceholderHolder } from '../components/GroupGuestsModal';
 import { CityBlogPostModal } from '../components/CityBlogPostModal';
 import { PurchaseUrgencyBanner } from '../components/PurchaseUrgencyBanner';
 import { UncensoredStyles, useUncensoredFont } from '../utils/uncensoredEffects';
@@ -251,6 +252,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // Palco: al tocar "Ver mis entradas de Palco" se abre esta pantalla con
   // las filas (una por persona) de ese grupo.
   const [palcoModalTickets, setPalcoModalTickets] = useState<PurchasedTicket[] | null>(null);
+  // Llenar nombre + Instagram de cada persona del Palco / grupo.
+  const [groupGuestsBatch, setGroupGuestsBatch] = useState<string | null>(null);
 
   useEffect(() => {
     setTicketsLoading(true);
@@ -1022,13 +1025,40 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         </div>
                       )}
 
+                      <div className="mt-auto" />
+                      {tickets.length > 1 &&
+                        primary.status !== 'rejected' &&
+                        !primary.expiredAt &&
+                        !isTransferStale(primary) && (() => {
+                          const pendingPeople = tickets.filter(t => t.id !== primary.id && isPlaceholderHolder(t)).length;
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setGroupGuestsBatch(primary.groupBatchId!);
+                              }}
+                              className={`mb-2 w-full py-2.5 px-4 rounded-lg border font-marcellus text-xs font-bold tracking-wide transition-all flex items-center justify-center gap-2 ${
+                                pendingPeople > 0
+                                  ? 'bg-[#722F37]/40 border-[#a08d6f]/70 text-[#f3e7cf] hover:bg-[#722F37]/70'
+                                  : 'bg-black/40 border-slate-700 text-slate-300 hover:border-slate-400'
+                              }`}
+                            >
+                              <Users className="w-4 h-4" />
+                              {pendingPeople > 0
+                                ? `Llenar personas · ${pendingPeople} sin nombre`
+                                : 'Personas: nombre e Instagram'}
+                            </button>
+                          );
+                        })()}
+
                       <button
                         type="button"
                         onClick={() => {
                           sound.playClick();
                           setPalcoModalTickets(tickets);
                         }}
-                        className="mt-auto w-full py-2.5 px-4 rounded-lg bg-amber-950/40 border border-amber-700/50 text-amber-100 font-marcellus text-xs font-bold tracking-wide hover:border-amber-400 transition-all flex items-center justify-center gap-2"
+                        className="w-full py-2.5 px-4 rounded-lg bg-amber-950/40 border border-amber-700/50 text-amber-100 font-marcellus text-xs font-bold tracking-wide hover:border-amber-400 transition-all flex items-center justify-center gap-2"
                       >
                         <QrCode className="w-4 h-4" />
                         {isPalcoGroup ? 'Ver mis entradas de Palco' : 'Ver las entradas (un QR por persona)'}
@@ -1993,6 +2023,23 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         pendingUpgrade={upgradeTicket ? pendingUpgradeFor(upgradeTicket.id) : undefined}
         onUpgradeChanged={handleUpgradeChanged}
         onUpgraded={handleUpgraded}
+      />
+
+      <GroupGuestsModal
+        isOpen={!!groupGuestsBatch}
+        onClose={() => setGroupGuestsBatch(null)}
+        tickets={groupGuestsBatch ? userTickets.filter(t => t.groupBatchId === groupGuestsBatch) : []}
+        editable={renameWindowOpen}
+        onSaved={(ticketId, name, instagram, holderNameChanges) =>
+          setUserTickets(prev =>
+            prev.map(t =>
+              t.id === ticketId
+                ? { ...t, groupHolderName: name, holderNameChanges, companion: { fullName: name, instagram } }
+                : t
+            )
+          )
+        }
+        onOpenPass={handleOpenPassModal}
       />
 
       <CompanionRenameModal
