@@ -347,6 +347,14 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     if (t.status !== 'valid' || t.checkedInAt) return false;
     const from = eventConfig.ticketTiers.find(x => x.id === t.ticketTier);
     if (!from || from.isGroupTier) return false;
+    // Compradas con promoción (2×1 o descuento): no se mejoran (el
+    // servidor también lo bloquea — migration-mejora-sin-promo.sql).
+    const buyRow = t.groupBatchId
+      ? userTickets.find(x => x.groupBatchId === t.groupBatchId && x.isGroupPrimary) ?? t
+      : t;
+    if ((buyRow.promoCodeUsed && (buyRow.promoDiscount ?? 0) > 0) || (t.promoCodeUsed && (t.promoDiscount ?? 0) > 0)) {
+      return false;
+    }
     return eventConfig.ticketTiers.some(x => !x.isGroupTier && x.price > from.price);
   };
 
