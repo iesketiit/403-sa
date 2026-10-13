@@ -42,6 +42,7 @@ import { getCurrentUser, getEventConfig, signOutUser } from './utils/api';
 import { applyCitySeo, applyHomeSeo, applyAboutSeo, applyBlogListSeo, applyBlogPostSeo } from './utils/seo';
 import { supabase } from './utils/supabaseClient';
 import { sound } from './utils/soundEngine';
+import { isCitySoldOut } from './utils/citySoldOut';
 
 // Lee el slug de la ciudad desde la URL, ej: "/ibarra" -> "ibarra".
 // La raíz "/" (sin slug) es el selector de ciudades.
@@ -272,11 +273,19 @@ export default function App() {
     refunds: '/reembolsos',
   };
 
+  // Si la ciudad pasa a SOLD OUT con alguien en "Solicitar acceso" (o
+  // vuelve ahí con "Atrás"), se le lleva a Acceder.
+  useEffect(() => {
+    if (currentScreen === 'request-access' && isCitySoldOut(eventConfig)) setCurrentScreen('login');
+  }, [currentScreen, eventConfig]);
+
   const handleNavigate = (screen: ScreenView) => {
     // Empuja un escalón en el historial del navegador por cada cambio de
     // pantalla (Inicio -> Solicitar acceso -> Login, etc.), sin cambiar la
     // URL visible. Así "Atrás" retrocede una pantalla a la vez dentro del
     // mismo evento, en vez de saltar directo al selector de ciudades.
+    // Ciudad SOLD OUT: ya no se reciben solicitudes — va directo a Acceder.
+    if (screen === 'request-access' && isCitySoldOut(eventConfig)) screen = 'login';
     const fixedPath = FIXED_SCREEN_PATHS[screen];
     const path = fixedPath ?? window.location.pathname;
     window.history.pushState({ screen, slug: fixedPath ? undefined : eventConfig?.slug }, '', path);
@@ -407,7 +416,7 @@ export default function App() {
               </motion.div>
             )}
 
-            {currentScreen === 'request-access' && eventConfig && (
+            {currentScreen === 'request-access' && eventConfig && !isCitySoldOut(eventConfig) && (
               <motion.div
                 key="screen-request-access"
                 initial={{ opacity: 0, y: 15 }}
@@ -440,6 +449,7 @@ export default function App() {
                   eventId={eventConfig?.id}
                   isUncensored={eventConfig?.slug === 'uncensored'}
                   onSwitchEvent={handleSwitchEvent}
+                  soldOut={isCitySoldOut(eventConfig)}
                 />
               </motion.div>
             )}

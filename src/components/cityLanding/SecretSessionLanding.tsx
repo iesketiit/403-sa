@@ -1,4 +1,5 @@
 import React from 'react';
+import { isCitySoldOut } from '../../utils/citySoldOut';
 import { motion, useReducedMotion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { EventConfig, ScreenView } from '../../types';
@@ -455,7 +456,7 @@ export const SecretSessionLanding: React.FC<Props> = ({ eventConfig, onNavigate 
             onMouseEnter={() => sound.playButtonHover()}
             className="landing-body min-h-[44px] px-10 py-3.5 bg-black hover:bg-[#722F37]/30 border border-[#722F37] text-[#FCF8F0] text-xs tracking-[0.3em] font-semibold transition-colors"
           >
-            SOLICITA TU ACCESO
+            {isCitySoldOut(eventConfig) ? 'SOLD OUT · ACCEDER' : 'SOLICITA TU ACCESO'}
           </button>
           <p className="font-mono-code text-[10px] tracking-[0.4em] text-[#FCF8F0]/40 mt-12">SECRET SESSION</p>
           <p className="uncensored-headline text-3xl sm:text-4xl mt-2">

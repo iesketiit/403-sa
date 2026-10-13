@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { isCitySoldOut } from '../utils/citySoldOut';
 import { motion, AnimatePresence } from 'motion/react';
 import { Play, Crown, Flame, ChevronDown } from 'lucide-react';
 // El confeti se descarga aparte (no pesa en la carga inicial de la ciudad).
@@ -63,6 +64,7 @@ const CircularRitualText: React.FC = () => (
 );
 
 export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) => {
+  const citySoldOut = isCitySoldOut(eventConfig);
   // Recuerda si ya rompiste la máscara para ESTA ciudad en esta pestaña del
   // navegador (sessionStorage), así al volver con "Atrás" no te la vuelve a
   // mostrar intacta pidiendo que la rompas otra vez.
@@ -331,6 +333,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
               >
                 {/* Solicitar Acceso — es la acción principal, así que lleva
                    el acento dorado de marca para que el ojo vaya ahí primero */}
+                {!citySoldOut && (
                 <Magnetic strength={10} className="w-full sm:w-1/2">
                   <button
                     id="home-request-access-btn"
@@ -344,9 +347,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
                     <ScrambleText text="SOLICITAR ACCESO" duration={650} />
                   </button>
                 </Magnetic>
+                )}
 
                 {/* Acceder */}
-                <Magnetic strength={10} className="w-full sm:w-1/2">
+                <Magnetic strength={10} className={citySoldOut ? 'w-full' : 'w-full sm:w-1/2'}>
                   <button
                     id="home-login-btn"
                     onClick={() => {

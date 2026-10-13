@@ -21,13 +21,15 @@ interface LoginViewProps {
   eventId?: string;
   isUncensored?: boolean;
   onSwitchEvent?: () => void;
+  /** Ciudad SOLD OUT: no se ofrece "Solicitar acceso". */
+  soldOut?: boolean;
 }
 
 // Login simplificado: solo correo + contraseña. Ya no existe la pestaña de
 // "Activar Invitación" — tanto las solicitudes de acceso aprobadas como las
 // cortesías de promotor generan la cuenta automáticamente (con contraseña
 // ya asignada) y se la envían por correo. El invitado entra directo aquí.
-export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess, eventId, isUncensored = false, onSwitchEvent }) => {
+export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess, eventId, isUncensored = false, onSwitchEvent, soldOut = false }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -219,6 +221,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
 
           {/* Prompt to request access if not registered */}
           <div className="mt-6 text-center">
+            {soldOut ? (
+              <p className="text-xs text-slate-400">
+                <span className="font-marcellus tracking-[0.25em] text-[#c9a96e]">SOLD OUT</span> · ya no se reciben
+                solicitudes. Si ya tienes tu entrada, entra con tu correo y contraseña.
+              </p>
+            ) : (
             <p className="text-xs text-slate-400">
               ¿Aún no tienes acceso?{' '}
               <button
@@ -233,6 +241,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
                 Solicitar Acceso
               </button>
             </p>
+            )}
             <p className="text-[11px] text-slate-500 mt-2">
               Si tu solicitud fue aprobada o recibiste una cortesía, revisa tu correo — ya tienes usuario y contraseña listos para entrar aquí.
             </p>

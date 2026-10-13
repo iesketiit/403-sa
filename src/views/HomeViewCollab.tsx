@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isCitySoldOut } from '../utils/citySoldOut';
 import { motion, AnimatePresence } from 'motion/react';
 import { Play, ChevronDown } from 'lucide-react';
 import { ScreenView, EventConfig } from '../types';
@@ -47,6 +48,7 @@ function fontClassFor(family?: string): string {
 }
 
 export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onNavigate }) => {
+  const citySoldOut = isCitySoldOut(eventConfig);
   const accent = eventConfig.collabAccentColor || '#ff5a1f';
   const textColor = eventConfig.collabTextColor || '#f2ead9';
   const fontClass = fontClassFor(eventConfig.collabFontFamily);
@@ -200,8 +202,7 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
                 {formattedDate}
               </p>
               {/* Ciudad SOLD OUT (desde King). */}
-              {((eventConfig.soldOutPercent ?? 0) >= 100 ||
-                (eventConfig.ticketTiers.length > 0 && eventConfig.ticketTiers.every(t => t.soldOut))) && (
+              {citySoldOut && (
                 <div className="inline-flex items-center px-5 py-2 mb-6 rounded-full border border-[#c9a96e]/70 bg-[#722F37]/70 text-[#f3e7cf] font-marcellus text-[11px] sm:text-xs tracking-[0.35em] uppercase shadow-[0_0_25px_rgba(114,47,55,0.6)]">
                   Sold out · No todos entran
                 </div>
@@ -225,6 +226,7 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
                 transition={{ duration: 0.6, delay: 0.2 }}
                 className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-xl"
               >
+                {!citySoldOut && (
                 <Magnetic strength={10} className="w-full sm:w-1/2">
                   <button
                     onClick={() => {
@@ -237,8 +239,9 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
                     <ScrambleText text="SOLICITAR ACCESO" duration={650} />
                   </button>
                 </Magnetic>
+                )}
 
-                <Magnetic strength={10} className="w-full sm:w-1/2">
+                <Magnetic strength={10} className={citySoldOut ? 'w-full' : 'w-full sm:w-1/2'}>
                   <button
                     onClick={() => {
                       sound.playPortalTransition();
