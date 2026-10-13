@@ -260,7 +260,11 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   const [availability, setAvailability] = useState<TierAvailability | null>(null);
   const [waitlistBusy, setWaitlistBusy] = useState(false);
   const seatsRequestedNow = isPalco ? groupSize : quantity;
-  const tierHasCapacity = !!(selectedTierForPalco?.capacity && selectedTierForPalco.capacity > 0);
+  // También se consulta si está marcada agotada: quien tiene un pase de
+  // compra de King puede comprarla igual.
+  const tierHasCapacity = !!(
+    (selectedTierForPalco?.capacity && selectedTierForPalco.capacity > 0) || selectedTierForPalco?.soldOut
+  );
   useEffect(() => {
     if (!isOpen || !eventId || !tierHasCapacity) {
       setAvailability(null);
@@ -275,10 +279,12 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     };
   }, [isOpen, eventId, tier, tierHasCapacity]);
   // Agotada a mano desde King (sin lista de espera).
-  const manualSoldOut = !!activeTiersForPalco.find(t => t.id === tier)?.soldOut;
+  const hasPass = (availability?.pass ?? 0) >= seatsRequestedNow;
+  const manualSoldOut = !!activeTiersForPalco.find(t => t.id === tier)?.soldOut && !hasPass;
   const soldOutForMe =
-    manualSoldOut ||
-    (!!availability && availability.available !== null && availability.available < seatsRequestedNow);
+    !hasPass &&
+    (manualSoldOut ||
+      (!!availability && availability.available !== null && availability.available < seatsRequestedNow));
 
   // Si la localidad elegida está agotada, arranca en la primera disponible.
   useEffect(() => {

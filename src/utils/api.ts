@@ -659,6 +659,7 @@ const mapAvailability = (d: any): TierAvailability => ({
   waitlistPosition: d?.waitlistPosition ?? null,
   holdUntil: d?.holdUntil ?? null,
   waitlistSeats: d?.waitlistSeats ?? null,
+  pass: Number(d?.pass ?? 0),
 });
 
 // Cupos disponibles para quien pregunta (descuenta lo reservado por la
