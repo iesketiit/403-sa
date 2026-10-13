@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { motion } from 'motion/react';
-import { Lock } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Lock, X } from 'lucide-react';
 import { ScrambleText } from '../components/ScrambleText';
 import { Magnetic } from '../components/Magnetic';
 import { PublicEventSummary } from '../types';
@@ -37,6 +37,9 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
     }
   }, []);
   const closeFlashlight = useCallback(() => setFlashlightCity(null), []);
+  // Ciudad SOLD OUT: no se entra directo; se avisa y solo quien ya tiene
+  // entrada sigue (para iniciar sesión y ver su QR).
+  const [soldOutCity, setSoldOutCity] = useState<{ city: string; slug: string } | null>(null);
 
   useEffect(() => {
     getPublicEvents().then(list => {
@@ -125,6 +128,12 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
                       setFlashlightCity(ev.city);
                       return;
                     }
+                    if (citySoldOut) {
+                      e.preventDefault();
+                      sound.playModalOpen();
+                      setSoldOutCity({ city: ev.city, slug: ev.slug });
+                      return;
+                    }
                     e.preventDefault();
                     sound.playPortalTransition();
                     onSelectEvent(ev.slug);
@@ -168,6 +177,51 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
 
       <SecretDoorReveal open={secretOpen} onClose={closeSecret} />
       <FlashlightReveal city={flashlightCity} onClose={closeFlashlight} />
+
+      <AnimatePresence>
+        {soldOutCity && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
+            onClick={() => setSoldOutCity(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 16 }}
+              onClick={e => e.stopPropagation()}
+              className="relative w-full max-w-sm p-7 rounded-2xl border border-[#c9a96e]/40 bg-gradient-to-b from-[#1a0609] via-[#0b0204] to-black text-center shadow-[0_0_60px_rgba(114,47,55,0.45)]"
+            >
+              <button
+                onClick={() => setSoldOutCity(null)}
+                aria-label="Cerrar"
+                className="absolute top-3 right-3 p-2 rounded-full text-slate-400 hover:text-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <p className="font-marcellus text-[11px] tracking-[0.4em] uppercase text-[#c9a96e]">{soldOutCity.city}</p>
+              <h2 className="font-marcellus text-3xl font-black tracking-[0.2em] text-[#f3e7cf] mt-3">SOLD OUT</h2>
+              <p className="font-marcellus text-[11px] tracking-[0.35em] uppercase text-[#c9a96e]/80 mt-2">No todos entran</p>
+              <p className="text-xs text-slate-400 mt-5 leading-relaxed">
+                Todas las entradas de {soldOutCity.city} se agotaron.
+              </p>
+              <button
+                onClick={() => {
+                  const slug = soldOutCity.slug;
+                  setSoldOutCity(null);
+                  sound.playPortalTransition();
+                  onSelectEvent(slug);
+                }}
+                className="mt-6 w-full py-3 rounded-xl border border-[#c9a96e]/60 bg-[#722F37]/50 hover:bg-[#722F37]/80 text-[#f3e7cf] font-marcellus text-[11px] tracking-[0.25em] uppercase transition-all"
+              >
+                Ya tengo mi entrada
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
