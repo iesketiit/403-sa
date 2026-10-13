@@ -94,6 +94,8 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
 
         {events.map((ev, idx) => {
           const isOpen = ev.status === 'open';
+          // Ciudad SOLD OUT: todas sus localidades marcadas agotadas en King.
+          const citySoldOut = isOpen && !!ev.tiers?.length && ev.tiers.every(t => t.soldOut);
           const IconComp = isOpen ? EVENT_ICON_COMPONENTS[ev.icon] ?? Lock : Lock;
           return (
             <motion.div
@@ -143,6 +145,11 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
                       {categoryLabel(ev.category) && (
                         <span className="text-[10px] tracking-wider opacity-70 normal-case">
                           ({categoryLabel(ev.category)})
+                        </span>
+                      )}
+                      {citySoldOut && (
+                        <span className="ml-1 px-2 py-0.5 rounded border border-[#c9a96e]/60 bg-[#722F37]/60 text-[9px] tracking-[0.25em] text-[#f3e7cf]">
+                          SOLD OUT
                         </span>
                       )}
                     </>

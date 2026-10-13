@@ -199,6 +199,13 @@ export const HomeViewCollab: React.FC<HomeViewCollabProps> = ({ eventConfig, onN
               <p className={`${fontClass} text-sm sm:text-base tracking-[0.25em] uppercase mb-8`} style={{ color: textColor, opacity: 0.9 }}>
                 {formattedDate}
               </p>
+              {/* Ciudad SOLD OUT (desde King). */}
+              {((eventConfig.soldOutPercent ?? 0) >= 100 ||
+                (eventConfig.ticketTiers.length > 0 && eventConfig.ticketTiers.every(t => t.soldOut))) && (
+                <div className="inline-flex items-center px-5 py-2 mb-6 rounded-full border border-[#c9a96e]/70 bg-[#722F37]/70 text-[#f3e7cf] font-marcellus text-[11px] sm:text-xs tracking-[0.35em] uppercase shadow-[0_0_25px_rgba(114,47,55,0.6)]">
+                  Sold out · No todos entran
+                </div>
+              )}
             </motion.div>
           </div>
 

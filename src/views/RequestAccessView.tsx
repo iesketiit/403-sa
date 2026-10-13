@@ -351,7 +351,9 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                     className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-red-700/50 bg-red-950/30 text-red-200 shadow-[0_0_15px_rgba(225,29,72,0.2)]"
                   >
                     <Flame className="w-3.5 h-3.5 text-red-400" />
-                    <span className="font-marcellus text-[11px] font-semibold tracking-[0.2em] uppercase">{soldOutPercent}% AGOTADO</span>
+                    <span className="font-marcellus text-[11px] font-semibold tracking-[0.2em] uppercase">
+                      {soldOutPercent >= 100 ? 'SOLD OUT · NO TODOS ENTRAN' : `${soldOutPercent}% AGOTADO`}
+                    </span>
                   </motion.div>
                 </div>
               )}

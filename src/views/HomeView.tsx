@@ -223,7 +223,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
           >
             <Flame className="w-3.5 h-3.5 text-red-400" />
             <span className="font-marcellus text-[11px] font-semibold tracking-[0.2em] uppercase">
-              {eventConfig.soldOutPercent}% AGOTADO
+              {eventConfig.soldOutPercent >= 100 ? 'SOLD OUT · NO TODOS ENTRAN' : `${eventConfig.soldOutPercent}% AGOTADO`}
             </span>
           </motion.div>
         )}
