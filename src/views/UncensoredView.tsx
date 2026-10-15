@@ -88,11 +88,19 @@ export const UncensoredView: React.FC<UncensoredViewProps> = ({ eventConfig, onN
     onNavigate('login');
   };
 
-  const formattedDate = new Date(eventConfig.targetDate).toLocaleDateString('es-ES', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  // "31 DE OCTUBRE", en la hora de la ciudad del evento.
+  const formattedDate = new Date(eventConfig.targetDate)
+    .toLocaleDateString('es-ES', {
+      day: 'numeric',
+      month: 'long',
+      timeZone: eventConfig.timezone || 'America/Guayaquil',
+    })
+    .toUpperCase();
+  // Lugar y precio de esta edición.
+  const VENUE = 'Centro Cultural El Cuartel';
+  const prices = (eventConfig.ticketTiers ?? []).filter(t => !t.soldOut).map(t => t.price);
+  const entryPrice = prices.length ? Math.min(...prices) : null;
+  const singleTier = (eventConfig.ticketTiers ?? []).length === 1;
 
   return (
     <div className="relative w-full bg-black text-[#FCF8F0] font-sans overflow-x-hidden">
@@ -249,10 +257,17 @@ export const UncensoredView: React.FC<UncensoredViewProps> = ({ eventConfig, onN
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs sm:text-sm tracking-[0.2em] text-[#FCF8F0]/80">
-            <span>{eventConfig.city.toUpperCase()}</span>
-            <span className="text-[#DC3A16]">·</span>
             <span>{formattedDate}</span>
+            <span className="text-[#DC3A16]">·</span>
+            <span>{VENUE.toUpperCase()}</span>
+            <span className="text-[#DC3A16]">·</span>
+            <span>{eventConfig.city.toUpperCase()}</span>
           </div>
+          {entryPrice != null && (
+            <p className="text-xs sm:text-sm tracking-[0.25em] text-[#EDC677]">
+              {singleTier ? 'ENTRADA ÚNICA' : 'ENTRADAS DESDE'} · ${entryPrice.toFixed(2).replace(/\.00$/, '')}
+            </p>
+          )}
 
           <p className="text-sm sm:text-base text-[#FCF8F0]/70 max-w-xl leading-relaxed">
             LO QUE PASE DESPUÉS DEL BEEP NO SE PUBLICA.
@@ -415,7 +430,8 @@ export const UncensoredView: React.FC<UncensoredViewProps> = ({ eventConfig, onN
             <div>
               <p className="text-[#FCF8F0] font-semibold mb-1">¿Dónde se realiza?</p>
               <p className="text-[#FCF8F0]/60">
-                DVOID, Quito. Los detalles finales se comunicarán a las personas aprobadas cuando corresponda.
+                {VENUE}, {eventConfig.city}. El {formattedDate.toLowerCase()}. Los detalles finales se comunicarán a las
+                personas aprobadas cuando corresponda.
               </p>
             </div>
             <div>
@@ -438,7 +454,7 @@ export const UncensoredView: React.FC<UncensoredViewProps> = ({ eventConfig, onN
           403 × {eventConfig.collabPartnerName || eventConfig.city}
         </p>
         <p className="text-xs tracking-[0.25em] text-[#FCF8F0]/60 mb-8">
-          {eventConfig.city.toUpperCase()} · {formattedDate}
+          {formattedDate} · {VENUE.toUpperCase()} · {eventConfig.city.toUpperCase()}
         </p>
         <button
           onClick={goRequest}
