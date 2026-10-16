@@ -29,7 +29,7 @@ const mapPromoterData = (pdata: any) =>
         commissionRate: pdata.commission_rate ?? 0.1,
         totalSalesCount: pdata.total_sales_count ?? 0,
         totalEarned: pdata.total_earned ?? 0,
-        maxCourtesies: pdata.max_courtesies ?? 4,
+        maxCourtesies: pdata.max_courtesies ?? 0,
         courtesiesSent: (pdata.courtesies_sent ?? []) as PromoterCourtesy[],
         raffleTickets: pdata.raffle_tickets ?? 1,
       }
@@ -660,6 +660,7 @@ const mapAvailability = (d: any): TierAvailability => ({
   waitlistPosition: d?.waitlistPosition ?? null,
   holdUntil: d?.holdUntil ?? null,
   waitlistSeats: d?.waitlistSeats ?? null,
+  pass: Number(d?.pass ?? 0),
 });
 
 // Cupos disponibles para quien pregunta (descuenta lo reservado por la
@@ -777,6 +778,29 @@ export const renameCompanionTicket = async (
   const { data, error } = await supabase.rpc('rename_companion_ticket', { p_ticket_id: ticketId, p_new_name: newName });
   if (error || typeof data !== 'string') return { error: rpcError(error, 'No se pudo cambiar el nombre.') };
   return { name: data };
+};
+
+// Nombre + Instagram de una persona del Palco / grupo (ver
+// sql/migrations/migration-datos-palco.sql). Llenar el nombre genérico
+// ("Acompañante 2 de …") no gasta el cambio de nombre.
+export const updateGroupGuest = async (
+  ticketId: string,
+  fullName: string,
+  instagram: string
+): Promise<{ name?: string; instagram?: string; holderNameChanges?: number; error?: string }> => {
+  const { data, error } = await supabase.rpc('update_group_guest', {
+    p_ticket_id: ticketId,
+    p_full_name: fullName,
+    p_instagram: instagram,
+  });
+  if (error || !data) {
+    if (error?.message?.includes('update_group_guest')) {
+      return { error: 'Esta opción todavía no está activa. Intenta más tarde.' };
+    }
+    return { error: rpcError(error, 'No se pudieron guardar los datos.') };
+  }
+  const d = data as { name: string; instagram: string; holderNameChanges: number };
+  return { name: d.name, instagram: d.instagram, holderNameChanges: d.holderNameChanges };
 };
 
 // Transferencia que ya pasó 48 h sin comprobante ni aprobación: el

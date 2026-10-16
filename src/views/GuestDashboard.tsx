@@ -38,6 +38,7 @@ import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { PalcoTicketsModal } from '../components/PalcoTicketsModal';
 import { TicketUpgradeModal } from '../components/TicketUpgradeModal';
 import { CompanionRenameModal } from '../components/CompanionRenameModal';
+import { GroupGuestsModal, isPlaceholderHolder } from '../components/GroupGuestsModal';
 import { CityBlogPostModal } from '../components/CityBlogPostModal';
 import { PurchaseUrgencyBanner } from '../components/PurchaseUrgencyBanner';
 import { UncensoredStyles, useUncensoredFont } from '../utils/uncensoredEffects';
@@ -251,6 +252,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // Palco: al tocar "Ver mis entradas de Palco" se abre esta pantalla con
   // las filas (una por persona) de ese grupo.
   const [palcoModalTickets, setPalcoModalTickets] = useState<PurchasedTicket[] | null>(null);
+  // Llenar nombre + Instagram de cada persona del Palco / grupo.
+  const [groupGuestsBatch, setGroupGuestsBatch] = useState<string | null>(null);
 
   useEffect(() => {
     setTicketsLoading(true);
@@ -346,6 +349,14 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     if (t.status !== 'valid' || t.checkedInAt) return false;
     const from = eventConfig.ticketTiers.find(x => x.id === t.ticketTier);
     if (!from || from.isGroupTier) return false;
+    // Compradas con promoción (2×1 o descuento): no se mejoran (el
+    // servidor también lo bloquea — migration-mejora-sin-promo.sql).
+    const buyRow = t.groupBatchId
+      ? userTickets.find(x => x.groupBatchId === t.groupBatchId && x.isGroupPrimary) ?? t
+      : t;
+    if ((buyRow.promoCodeUsed && (buyRow.promoDiscount ?? 0) > 0) || (t.promoCodeUsed && (t.promoDiscount ?? 0) > 0)) {
+      return false;
+    }
     return eventConfig.ticketTiers.some(x => !x.isGroupTier && x.price > from.price);
   };
 
@@ -852,7 +863,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                       sound.playClick();
                       setIsGatewayOpen(true);
                     }}
-                    className="px-6 py-3 bg-[#1f0509] hover:bg-[#320810] border border-red-900/80 hover:border-slate-300 text-slate-100 hover:text-white font-marcellus text-xs font-semibold tracking-[0.25em] uppercase rounded-md flex items-center gap-2 cursor-pointer transition-all duration-300 hover:shadow-[0_0_20px_rgba(155,59,70,0.3)]"
+                    className="px-6 py-3 bg-[#1f0509] hover:bg-[#320810] border border-red-900/80 hover:border-slate-300 text-slate-100 hover:text-white font-marcellus text-xs font-semibold tracking-[0.25em] uppercase rounded-md flex items-center gap-2 cursor-pointer transition-all duration-300 hover:shadow-[0_0_20px_rgba(225,29,72,0.3)]"
                   >
                     <CreditCard className="w-3.5 h-3.5 text-red-400" />
                     <span>{isBuyingCompanionTicket ? 'AGREGAR ACOMPAÑANTE' : 'COMPRAR ENTRADA'}</span>
@@ -1024,13 +1035,40 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         </div>
                       )}
 
+                      <div className="mt-auto" />
+                      {tickets.length > 1 &&
+                        primary.status !== 'rejected' &&
+                        !primary.expiredAt &&
+                        !isTransferStale(primary) && (() => {
+                          const pendingPeople = tickets.filter(t => t.id !== primary.id && isPlaceholderHolder(t)).length;
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setGroupGuestsBatch(primary.groupBatchId!);
+                              }}
+                              className={`mb-2 w-full py-2.5 px-4 rounded-lg border font-marcellus text-xs font-bold tracking-wide transition-all flex items-center justify-center gap-2 ${
+                                pendingPeople > 0
+                                  ? 'bg-[#722F37]/40 border-[#a08d6f]/70 text-[#f3e7cf] hover:bg-[#722F37]/70'
+                                  : 'bg-black/40 border-slate-700 text-slate-300 hover:border-slate-400'
+                              }`}
+                            >
+                              <Users className="w-4 h-4" />
+                              {pendingPeople > 0
+                                ? `Llenar personas · ${pendingPeople} sin nombre`
+                                : 'Personas: nombre e Instagram'}
+                            </button>
+                          );
+                        })()}
+
                       <button
                         type="button"
                         onClick={() => {
                           sound.playClick();
                           setPalcoModalTickets(tickets);
                         }}
-                        className="mt-auto w-full py-2.5 px-4 rounded-lg bg-amber-950/40 border border-amber-700/50 text-amber-100 font-marcellus text-xs font-bold tracking-wide hover:border-amber-400 transition-all flex items-center justify-center gap-2"
+                        className="w-full py-2.5 px-4 rounded-lg bg-amber-950/40 border border-amber-700/50 text-amber-100 font-marcellus text-xs font-bold tracking-wide hover:border-amber-400 transition-all flex items-center justify-center gap-2"
                       >
                         <QrCode className="w-4 h-4" />
                         {isPalcoGroup ? 'Ver mis entradas de Palco' : 'Ver las entradas (un QR por persona)'}
@@ -1042,7 +1080,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                   {singleTickets.map(ticket => (
                     <div
                       key={ticket.id}
-                      className="lift-card p-5 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-700 shadow-[0_0_25px_rgba(155,59,70,0.15)] relative overflow-hidden"
+                      className="lift-card p-5 rounded-2xl bg-gradient-to-b from-[#140407] to-black border border-slate-700 shadow-[0_0_25px_rgba(225,29,72,0.15)] relative overflow-hidden"
                     >
                       {/* Sello animado — se muestra una sola vez, la primera vez que este
                           pase se ve como válido, y luego queda marcado por navegador. */}
@@ -1995,6 +2033,23 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         pendingUpgrade={upgradeTicket ? pendingUpgradeFor(upgradeTicket.id) : undefined}
         onUpgradeChanged={handleUpgradeChanged}
         onUpgraded={handleUpgraded}
+      />
+
+      <GroupGuestsModal
+        isOpen={!!groupGuestsBatch}
+        onClose={() => setGroupGuestsBatch(null)}
+        tickets={groupGuestsBatch ? userTickets.filter(t => t.groupBatchId === groupGuestsBatch) : []}
+        editable={renameWindowOpen}
+        onSaved={(ticketId, name, instagram, holderNameChanges) =>
+          setUserTickets(prev =>
+            prev.map(t =>
+              t.id === ticketId
+                ? { ...t, groupHolderName: name, holderNameChanges, companion: { fullName: name, instagram } }
+                : t
+            )
+          )
+        }
+        onOpenPass={handleOpenPassModal}
       />
 
       <CompanionRenameModal

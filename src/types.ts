@@ -172,6 +172,8 @@ export interface TierAvailability {
   waitlistPosition: number | null;
   holdUntil: string | null;
   waitlistSeats: number | null;
+  /** Entradas que le quedan por un pase de compra que le dio King. */
+  pass: number;
 }
 
 export interface WaitlistEntry {
