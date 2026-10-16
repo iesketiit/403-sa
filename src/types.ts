@@ -147,6 +147,9 @@ export interface PurchasedTicket {
   expiredAt?: string;
   // Cambio de nombre del acompañante (máximo 1, hasta 48 h antes).
   holderNameChanges?: number;
+  // Entrada regalada (cortesía): el invitado puede poner su nombre o el de
+  // un acompañante (1 sola vez, hasta 48 h antes).
+  isAdminCourtesy?: boolean;
   checkedInAt?: string;
   // Palco (entrada tipo grupo): filas que comparten groupBatchId pertenecen
   // a la misma compra — cada una es la entrada individual (con su propio
@@ -169,8 +172,6 @@ export interface TierAvailability {
   waitlistPosition: number | null;
   holdUntil: string | null;
   waitlistSeats: number | null;
-  /** Entradas que le quedan por un pase de compra que le dio King. */
-  pass: number;
 }
 
 export interface WaitlistEntry {

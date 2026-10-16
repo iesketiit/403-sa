@@ -29,6 +29,7 @@ export const CompanionRenameModal: React.FC<CompanionRenameModalProps> = ({ isOp
   if (!isOpen || !ticket) return null;
 
   const currentName = ticket.groupHolderName || ticket.buyerName;
+  const isCourtesy = !!ticket.isAdminCourtesy || ticket.totalPrice === 0;
 
   const handleSave = async () => {
     setError('');
@@ -73,14 +74,17 @@ export const CompanionRenameModal: React.FC<CompanionRenameModalProps> = ({ isOp
 
           <div className="flex items-center gap-2 text-xs font-marcellus text-red-400 tracking-widest uppercase mb-1">
             <UserCog className="w-4 h-4" />
-            Cambiar acompañante
+            {isCourtesy ? 'Nombre del pase' : 'Cambiar acompañante'}
           </div>
           <p className="text-xs text-slate-400 mb-4 pr-8">
             Entrada de <strong className="text-slate-200">{currentName}</strong>. Puedes cambiar el nombre una sola vez, hasta
             48 horas antes del evento. El QR sigue siendo el mismo.
+            {isCourtesy && ' Puedes poner tu nombre o el de la persona que irá contigo.'}
           </p>
 
-          <label className="block text-[11px] font-mono-code text-slate-400 mb-1">Nombre y apellido de la nueva persona</label>
+          <label className="block text-[11px] font-mono-code text-slate-400 mb-1">
+            {isCourtesy ? 'Nombre y apellido de quien usará el pase' : 'Nombre y apellido de la nueva persona'}
+          </label>
           <input
             type="text"
             value={name}
