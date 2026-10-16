@@ -7,13 +7,13 @@ import { sound } from '../utils/soundEngine';
 
 // "Personas del palco": el titular llena el nombre y el Instagram de cada
 // persona de su Palco / grupo. Cada entrada tiene su propio QR con ese
-// nombre. El servidor valida todo (dueño, 48 h antes, 1 cambio de nombre).
+// nombre. El servidor valida todo (dueño, hasta 3 días antes, 1 cambio de nombre).
 
 interface GroupGuestsModalProps {
   isOpen: boolean;
   onClose: () => void;
   tickets: PurchasedTicket[];
-  /** false cuando ya faltan menos de 48 h para el evento. */
+  /** false cuando ya faltan menos de 3 días para el evento. */
   editable: boolean;
   onSaved: (ticketId: string, name: string, instagram: string, holderNameChanges: number) => void;
   onOpenPass?: (ticket: PurchasedTicket) => void;
@@ -212,7 +212,7 @@ export const GroupGuestsModal: React.FC<GroupGuestsModalProps> = ({
                         ) : nameLocked ? (
                           'Nombre ya cambiado · solo puedes editar el Instagram'
                         ) : !editable ? (
-                          'Los cambios cerraron 48 h antes del evento'
+                          'Los cambios cerraron 3 días antes del evento'
                         ) : placeholder ? (
                           ''
                         ) : (

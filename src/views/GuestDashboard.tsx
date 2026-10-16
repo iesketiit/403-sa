@@ -330,15 +330,15 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     )
   );
   const renameWindowOpen = Number.isNaN(eventDateMs) || Date.now() < eventDateMs - 48 * 3600 * 1000;
+  // Nombres de las personas del Palco / grupo: hasta 3 días antes.
+  const namesWindowOpen = Number.isNaN(eventDateMs) || Date.now() < eventDateMs - 72 * 3600 * 1000;
 
-  // Entrada regalada (cortesía): gratis o marcada como cortesía.
-  const isCourtesyTicket = (t: PurchasedTicket) => !!t.isAdminCourtesy || t.totalPrice === 0;
-
-  // Entrada de un acompañante (no la del titular) o de una cortesía, aún sin
-  // usar y sin su cambio de nombre gastado.
+  // Entrada de un acompañante (no la del titular), aún sin usar y sin su
+  // cambio de nombre gastado.
   const canRename = (t: PurchasedTicket) =>
     renameWindowOpen &&
-    (isCourtesyTicket(t) || (!t.isGroupPrimary && !!t.groupHolderName)) &&
+    !t.isGroupPrimary &&
+    !!t.groupHolderName &&
     (t.status === 'valid' || t.status === 'pending_verification') &&
     !t.checkedInAt &&
     (t.holderNameChanges ?? 0) < 1;
@@ -1298,7 +1298,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                               }}
                               className="flex-1 py-2 px-3 rounded-lg border border-slate-700 text-slate-300 hover:border-slate-400 font-marcellus text-[11px] font-bold tracking-wider uppercase transition-all"
                             >
-                              {isCourtesyTicket(ticket) ? 'Cambiar nombre' : 'Cambiar acompañante'}
+                              Cambiar acompañante
                             </button>
                           )}
                         </div>
@@ -2039,7 +2039,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         isOpen={!!groupGuestsBatch}
         onClose={() => setGroupGuestsBatch(null)}
         tickets={groupGuestsBatch ? userTickets.filter(t => t.groupBatchId === groupGuestsBatch) : []}
-        editable={renameWindowOpen}
+        editable={namesWindowOpen}
         onSaved={(ticketId, name, instagram, holderNameChanges) =>
           setUserTickets(prev =>
             prev.map(t =>

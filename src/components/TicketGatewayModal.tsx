@@ -317,11 +317,17 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Palco: los nombres son opcionales al comprar (se llenan después desde la
+  // cuenta, hasta 3 días antes del evento). Si escribe uno, que sea completo.
+  const palcoBadNameIdx = () => palcoNames.findIndex(n => !!n.trim() && n.trim().split(/\s+/).length < 2);
+  const palcoFinalNames = () =>
+    palcoNames.map((n, i) => n.trim().replace(/\s+/g, ' ') || `Acompañante ${i + 1} de ${currentUser.fullName}`);
+
   // Mismas reglas que al pagar, pero revisadas al pasar de paso.
   const validatePeople = (): string | null => {
     if (isPalco) {
-      const missingIdx = palcoNames.findIndex(n => !n.trim() || n.trim().split(/\s+/).length < 2);
-      if (missingIdx !== -1) return `Escribe el nombre completo de la persona ${missingIdx + 2} del Palco.`;
+      const badIdx = palcoBadNameIdx();
+      if (badIdx !== -1) return `Escribe nombre y apellido de la persona ${badIdx + 2}, o déjalo vacío y lo llenas después.`;
       return null;
     }
     if (requiresCompanionData && (!companion.fullName || !companion.instagram)) {
@@ -610,9 +616,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     }
 
     if (isPalco) {
-      const missingIdx = palcoNames.findIndex(n => !n.trim() || n.trim().split(/\s+/).length < 2);
-      if (missingIdx !== -1) {
-        setErrorMsg(`Escribe el nombre completo de la persona ${missingIdx + 2} del Palco.`);
+      const badIdx = palcoBadNameIdx();
+      if (badIdx !== -1) {
+        setErrorMsg(`Escribe nombre y apellido de la persona ${badIdx + 2}, o déjalo vacío y lo llenas después.`);
         sound.playGlitch();
         return;
       }
@@ -685,7 +691,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
       const { newTicket, groupTickets, error } = isPalco
         ? await (async () => {
-            const res = await savePalcoPurchase(primaryFields, palcoNames.map(n => n.trim()), eventId);
+            const res = await savePalcoPurchase(primaryFields, palcoFinalNames(), eventId);
             const primary = res.data?.find(t => t.isGroupPrimary) ?? res.data?.[0];
             return { newTicket: primary, groupTickets: res.data, error: res.error };
           })()
@@ -752,7 +758,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
       const { pendingTicket, groupTickets, pendingError } = isPalco
         ? await (async () => {
-            const res = await savePalcoPurchase(cardFields, palcoNames.map(n => n.trim()), eventId);
+            const res = await savePalcoPurchase(cardFields, palcoFinalNames(), eventId);
             const primary = res.data?.find(t => t.isGroupPrimary) ?? res.data?.[0];
             return { pendingTicket: primary, groupTickets: res.data, pendingError: res.error };
           })()
@@ -801,7 +807,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
     const { newTicket, groupTickets, error } = isPalco
       ? await (async () => {
-          const res = await savePalcoPurchase(transferFields, palcoNames.map(n => n.trim()), eventId);
+          const res = await savePalcoPurchase(transferFields, palcoFinalNames(), eventId);
           const primary = res.data?.find(t => t.isGroupPrimary) ?? res.data?.[0];
           return { newTicket: primary, groupTickets: res.data, error: res.error };
         })()
@@ -1221,15 +1227,18 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     <p className="text-[11px] text-slate-400 -mt-1">
                       Tú (<strong className="text-slate-200">{currentUser.fullName}</strong>) ya cuentas como la persona 1. Escribe el nombre completo de las {groupSize - 1} personas restantes.
                     </p>
+                    <p className="text-[11px] text-[#d8c7a3] -mt-1">
+                      ¿Aún no sabes quiénes van? Déjalos vacíos y compra igual: los llenas (nombre e Instagram) desde tu cuenta
+                      hasta <strong>3 días antes del evento</strong>.
+                    </p>
                     <div className="space-y-2.5">
                       {palcoNames.map((name, idx) => (
                         <div key={idx}>
                           <label className="block text-[11px] font-mono-code text-slate-400 mb-1">
-                            Persona {idx + 2} — Nombre completo *
+                            Persona {idx + 2} — Nombre completo (opcional)
                           </label>
                           <input
                             type="text"
-                            required
                             value={name}
                             onChange={e => {
                               const next = [...palcoNames];
@@ -2042,7 +2051,14 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   {completedTicket.groupBatchId && palcoNames.length > 0 && (
                     <div className="text-[11px] text-slate-300 bg-red-950/40 p-2 rounded border border-red-900/40">
                       <span className="text-slate-400 block mb-1">Personas del Palco:</span>
-                      <span className="font-bold">{[currentUser.fullName, ...palcoNames].join(' · ')}</span>
+                      <span className="font-bold">
+                        {[currentUser.fullName, ...palcoNames.map(n => n.trim()).filter(Boolean)].join(' · ')}
+                      </span>
+                      {palcoNames.some(n => !n.trim()) && (
+                        <span className="block mt-1 text-[#d8c7a3]">
+                          Te faltan {palcoNames.filter(n => !n.trim()).length} nombre(s): llénalos en tu cuenta → Llenar personas, hasta 3 días antes del evento.
+                        </span>
+                      )}
                     </div>
                   )}
                   {completedTicket.companion && (
