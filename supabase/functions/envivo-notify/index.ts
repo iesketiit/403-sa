@@ -9,15 +9,17 @@
 // el permiso "curador" de esa ciudad). La clave del bot vive solo aquí.
 //
 // Deploy: supabase functions deploy envivo-notify
-// Secretos (ya los usa send-whatsapp-nudge; son los mismos del proyecto):
-//   WHATSAPP_BOT_URL, WHATSAPP_BOT_API_KEY
+// Bot: el del 361 (Ibarra), el MISMO al que la persona le escribe desde
+// /envivo y el que usan los avisos de compra. Secretos que ya existen:
+//   WHATSAPP_BOT_URL_EC, WHATSAPP_BOT_API_KEY_EC
+// (No se usa WHATSAPP_BOT_URL: ese es el bot IA del 707.)
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-const WHATSAPP_BOT_URL = Deno.env.get("WHATSAPP_BOT_URL");
-const WHATSAPP_BOT_API_KEY = Deno.env.get("WHATSAPP_BOT_API_KEY");
+const WHATSAPP_BOT_URL = Deno.env.get("WHATSAPP_BOT_URL_EC");
+const WHATSAPP_BOT_API_KEY = Deno.env.get("WHATSAPP_BOT_API_KEY_EC");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,6 +32,30 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+// Estado del bot antes de mandar: si no está listo, se avisa en vez de decir
+// "enviado" cuando el mensaje se iba a quedar en cola.
+const BOT_PROBLEM: Record<string, string> = {
+  desconectado: "El bot de WhatsApp (361) está desconectado. Reconéctalo en Railway y vuelve a intentar.",
+  esperando_qr: "El bot de WhatsApp (361) pide escanear el QR otra vez.",
+  sin_entregar: "El bot (361) está conectado pero los mensajes no se están entregando. Hay que volver a vincularlo.",
+  caido: "El servidor del bot (361) no responde. Revisa Railway.",
+};
+
+async function botProblem(base: string, key: string): Promise<string | null> {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const resp = await fetch(`${base}/health`, { headers: { Authorization: `Bearer ${key}` }, signal: ctrl.signal });
+    clearTimeout(t);
+    if (!resp.ok) return null; // bot sin /health: se intenta igual
+    const data = await resp.json();
+    const h = String(data?.health ?? "ok");
+    return BOT_PROBLEM[h] ?? null;
+  } catch {
+    return BOT_PROBLEM.caido;
+  }
 }
 
 function firstName(full: string): string {
@@ -69,7 +95,7 @@ Deno.serve(async (req) => {
   }
 
   if (!WHATSAPP_BOT_URL || !WHATSAPP_BOT_API_KEY) {
-    return json({ error: "El bot de WhatsApp no está configurado." }, 500);
+    return json({ error: "El bot de WhatsApp (361) no está configurado: faltan WHATSAPP_BOT_URL_EC / WHATSAPP_BOT_API_KEY_EC." }, 500);
   }
 
   try {
@@ -105,7 +131,14 @@ Deno.serve(async (req) => {
       ? acceptedMessage(name, radicado)
       : rejectedMessage(name);
 
-    const botResp = await fetch(`${WHATSAPP_BOT_URL}/send-message`, {
+    const base = WHATSAPP_BOT_URL.replace(/\/+$/, "");
+    const problem = await botProblem(base, WHATSAPP_BOT_API_KEY);
+    if (problem) {
+      await caller.rpc("envivo_mark_notified", { p_id: id, p_error: problem });
+      return json({ error: problem }, 502);
+    }
+
+    const botResp = await fetch(`${base}/send-message`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
