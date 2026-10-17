@@ -55,6 +55,13 @@ Deno.serve(async (req: Request) => {
       return json({ error: 'requestId es obligatorio.' }, 400);
     }
 
+    // Correo de "solicitud recibida" APAGADO: por correo solo salen
+    // aprobación, rechazo, compra aprobada/rechazada y cortesías.
+    // Para volver a encenderlo: secreto CORREO_SOLICITUD_RECIBIDA=on.
+    if (Deno.env.get('CORREO_SOLICITUD_RECIBIDA') !== 'on') {
+      return json({ success: true, skipped: 'correo de solicitud recibida apagado' });
+    }
+
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
     const { data: reqRow, error: reqError } = await admin

@@ -24,7 +24,7 @@ export const TermsView: React.FC<Props> = ({ onNavigate }) => (
     <ul className="list-disc pl-5 space-y-1">
       <li>Solicitar acceso no garantiza tu aprobación.</li>
       <li>Ser aprobado no es lo mismo que tener una entrada — es el permiso para comprar una.</li>
-      <li>Si eres aprobado, tienes <strong className="text-slate-100">5 días desde tu aprobación para completar la compra</strong>, o hasta las 23:59 del día anterior al evento si esa fecha llega primero (en la zona horaria de la ciudad del evento).</li>
+      <li>Si eres aprobado, tienes <strong className="text-slate-100">24 horas desde tu aprobación para completar la compra</strong>, o hasta las 23:59 del día anterior al evento si esa fecha llega primero (en la zona horaria de la ciudad del evento).</li>
       <li>Una aprobación cuyo plazo ya venció puede liberar el cupo a otra persona.</li>
     </ul>
 

@@ -979,7 +979,7 @@ export const savePurchasedTicket = async (
     if (error?.message?.includes('PURCHASE_DEADLINE_PASSED')) {
       return {
         error:
-          'Tu plazo de compra ya venció (5 días desde tu aprobación, o el día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
+          'Tu plazo de compra ya venció (24 horas desde tu aprobación, o el día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
       };
     }
     if (error?.message?.includes('DUPLICATE_PURCHASE_DETECTED')) {
@@ -1090,7 +1090,7 @@ export const savePalcoPurchase = async (
     if (error?.message?.includes('PURCHASE_DEADLINE_PASSED')) {
       return {
         error:
-          'Tu plazo de compra ya venció (5 días desde tu aprobación, o el día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
+          'Tu plazo de compra ya venció (24 horas desde tu aprobación, o el día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
       };
     }
     if (error?.message?.includes('INSUFFICIENT_SALDO_403')) {

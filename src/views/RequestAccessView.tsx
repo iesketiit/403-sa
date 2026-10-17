@@ -761,7 +761,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
               <p className="text-xs text-slate-300 max-w-md mx-auto mt-2 leading-relaxed">
                 Tu solicitud será revisada por 403 Global y el equipo local de tu ciudad. Enviar una
                 solicitud no garantiza aprobación ni reserva una entrada. Si eres aprobado, tendrás
-                <strong className="text-white"> 5 días para comprar tu entrada</strong> (o hasta las 23:59 del
+                <strong className="text-white"> 24 horas para comprar tu entrada</strong> (o hasta las 23:59 del
                 día anterior al evento, lo que llegue primero). Si no compras a tiempo, tu cupo pasa a otra persona.
               </p>
               <p className="text-[11px] text-amber-200/70 max-w-md mx-auto mt-3 leading-relaxed flex items-start gap-1.5 justify-center">
