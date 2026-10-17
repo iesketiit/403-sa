@@ -144,7 +144,9 @@ Deno.serve(async (req) => {
         "Content-Type": "application/json",
         Authorization: `Bearer ${WHATSAPP_BOT_API_KEY}`,
       },
-      body: JSON.stringify({ phone, message }),
+      // kind="envivo": respuesta 1 a 1 a quien pidió entrar desde /envivo.
+      // El bot (modo seguro) debe tenerlo en IMPORTANT_KINDS.
+      body: JSON.stringify({ phone, message, kind: "envivo" }),
     });
 
     let botData: { error?: string } = {};
