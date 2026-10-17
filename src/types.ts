@@ -247,6 +247,15 @@ export interface TicketTier {
   groupSize?: number;
   // Marcada como agotada a mano desde King: no se puede comprar.
   soldOut?: boolean;
+  // Exclusiva: solo la ve y compra quien tiene un pase de King.
+  exclusive?: boolean;
+}
+
+// Pase de compra activo de la persona (King → "Habilitar compra").
+export interface MyPurchasePass {
+  tierId: string;
+  seatsLeft: number;
+  expiresAt: string;
 }
 
 export const EVENT_ICONS = [
@@ -333,6 +342,9 @@ export interface EventConfig {
   // Sala de espera (lista de espera) — la activa King por ciudad. Mientras
   // está activa, "Solicitar acceso" muestra la sala en vez del formulario.
   waitingRoom?: WaitingRoom;
+  // Localidades exclusivas: NO van en ticketTiers (nadie las ve); solo se
+  // le muestran a quien tiene un pase de King para ellas.
+  exclusiveTiers?: TicketTier[];
 }
 
 // "Uncensored [Ciudad]" — posts tipo blog, propios de cada evento/ciudad,

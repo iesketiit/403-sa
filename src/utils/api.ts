@@ -17,6 +17,8 @@ import {
   MapLevelsState,
   ContestState,
   WaitingRoom,
+  TicketTier,
+  MyPurchasePass,
 } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -677,6 +679,16 @@ const mapAvailability = (d: any): TierAvailability => ({
 
 // Cupos disponibles para quien pregunta (descuenta lo reservado por la
 // lista de espera para otros). null si el SQL aún no se corrió.
+// Mis pases de compra activos en este evento (King → "Habilitar compra").
+// [] si no tengo o si el SQL aún no se corrió.
+export const getMyPurchasePasses = async (eventId: string): Promise<MyPurchasePass[]> => {
+  const { data, error } = await supabase.rpc('my_purchase_passes', { p_event_id: eventId });
+  if (error || !Array.isArray(data)) return [];
+  return data
+    .map((d: any) => ({ tierId: String(d.tierId), seatsLeft: Number(d.seatsLeft) || 0, expiresAt: String(d.expiresAt) }))
+    .filter(p => p.seatsLeft > 0);
+};
+
 export const getTierAvailability = async (eventId: string, tierId: string): Promise<TierAvailability | null> => {
   const { data, error } = await supabase.rpc('tier_availability', { p_event_id: eventId, p_tier: tierId });
   if (error || !data) return null;
@@ -1003,6 +1015,9 @@ export const savePurchasedTicket = async (
     if (error?.message?.includes('TIER_SOLD_OUT')) {
       return { error: 'Esa localidad se acaba de agotar. Puedes unirte a la lista de espera y te avisamos si se libera un cupo.' };
     }
+    if (error?.message?.includes('TIER_EXCLUSIVE')) {
+      return { error: 'Tu acceso a esta localidad exclusiva venció o ya lo usaste. Escríbenos por WhatsApp.' };
+    }
     const promoErr = promoErrorMessage(error?.message);
     if (promoErr) return { error: promoErr };
     if (error?.message?.includes('PRICE_MISMATCH') || error?.message?.includes('INVALID_TIER')) {
@@ -1108,6 +1123,9 @@ export const savePalcoPurchase = async (
     if (error?.message?.includes('TIER_SOLD_OUT')) {
       return { error: 'Esa localidad se acaba de agotar. Puedes unirte a la lista de espera y te avisamos si se libera un cupo.' };
     }
+    if (error?.message?.includes('TIER_EXCLUSIVE')) {
+      return { error: 'Tu acceso a esta localidad exclusiva venció o ya lo usaste. Escríbenos por WhatsApp.' };
+    }
     const promoErr = promoErrorMessage(error?.message);
     if (promoErr) return { error: promoErr };
     if (error?.message?.includes('PRICE_MISMATCH') || error?.message?.includes('INVALID_TIER')) {
@@ -1139,6 +1157,23 @@ export const savePalcoPurchase = async (
 // ---------------------------------------------------------------------------
 // Eventos (multi-ciudad). Lectura pública; escritura solo desde king403.
 // ---------------------------------------------------------------------------
+
+const mapTiers = (raw: any): TicketTier[] =>
+  (Array.isArray(raw) ? raw : []).map((t: any) => ({
+    id: t.id,
+    name: t.name,
+    price: t.price ?? t.priceUsd ?? 0,
+    description: t.description ?? undefined,
+    phaseLabel: t.phaseLabel ?? undefined,
+    phaseStartDate: t.phaseStartDate ?? undefined,
+    phaseEndDate: t.phaseEndDate ?? undefined,
+    capacity: t.capacity ?? undefined,
+    perks: Array.isArray(t.perks) ? t.perks : [],
+    isGroupTier: t.isGroupTier ?? false,
+    soldOut: t.soldOut === true,
+    groupSize: t.groupSize ?? undefined,
+    exclusive: t.exclusive === true,
+  }));
 
 const mapEvent = (data: any): EventConfig => ({
   id: data.id,
@@ -1175,20 +1210,8 @@ const mapEvent = (data: any): EventConfig => ({
   secretHints: data.secret_hints ?? [],
   whatToFindItems: data.what_to_find_items ?? [],
   lineup: data.lineup ?? [],
-  ticketTiers: (data.ticket_tiers ?? []).map((t: any) => ({
-    id: t.id,
-    name: t.name,
-    price: t.price ?? t.priceUsd ?? 0,
-    description: t.description ?? undefined,
-    phaseLabel: t.phaseLabel ?? undefined,
-    phaseStartDate: t.phaseStartDate ?? undefined,
-    phaseEndDate: t.phaseEndDate ?? undefined,
-    capacity: t.capacity ?? undefined,
-    perks: Array.isArray(t.perks) ? t.perks : [],
-    isGroupTier: t.isGroupTier ?? false,
-    soldOut: t.soldOut === true,
-    groupSize: t.groupSize ?? undefined,
-  })),
+  ticketTiers: mapTiers(data.ticket_tiers).filter(t => !t.exclusive),
+  exclusiveTiers: mapTiers(data.ticket_tiers).filter(t => t.exclusive),
   soldOutPercent: data.sold_out_percent ?? undefined,
   waitingRoom: mapWaitingRoom(data.waiting_room),
 });
@@ -1234,7 +1257,7 @@ export const getPublicEvents = async (): Promise<PublicEventSummary[]> => {
     targetDate: row.status === 'open' ? row.target_date ?? undefined : undefined,
     currency: row.status === 'open' ? row.currency ?? 'USD' : undefined,
     tiers: row.status === 'open'
-      ? (row.ticket_tiers ?? []).map((t: any) => ({
+      ? (row.ticket_tiers ?? []).filter((t: any) => t.exclusive !== true).map((t: any) => ({
           id: t.id,
           name: t.name,
           price: t.price ?? t.priceUsd ?? 0,

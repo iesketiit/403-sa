@@ -41,6 +41,7 @@ import {
   getPromoterCourtesies,
   refreshUser,
   getBankAccounts,
+  getMyPurchasePasses,
 } from '../utils/api';
 import { sound } from '../utils/soundEngine';
 import { useEventLocation } from '../utils/useEventLocation';
@@ -93,6 +94,12 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
   const eventConfig = useEventLocation(rawEventConfig, currentUser.id);
   // Cuentas bancarias de este evento — igual que en GuestDashboard.
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  // Localidades exclusivas en las que King le dio pase de compra.
+  const [passTierIds, setPassTierIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!eventConfig.id) return;
+    getMyPurchasePasses(eventConfig.id).then(ps => setPassTierIds(ps.map(p => p.tierId)));
+  }, [eventConfig.id, currentUser.id]);
 
   useEffect(() => {
     getBankAccounts(eventConfig.id).then(setBankAccounts);
@@ -1240,7 +1247,10 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
             return [...tickets, ...prev.filter(t => !ids.has(t.id))];
           })
         }
-        ticketTiers={eventConfig.ticketTiers}
+        ticketTiers={[
+          ...eventConfig.ticketTiers,
+          ...(eventConfig.exclusiveTiers ?? []).filter(t => passTierIds.includes(t.id)),
+        ]}
         eventId={eventConfig.id}
         currency={eventConfig.currency}
         cardFeePercent={eventConfig.cardFeePercent}

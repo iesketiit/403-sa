@@ -45,8 +45,8 @@ import { UncensoredStyles, useUncensoredFont } from '../utils/uncensoredEffects'
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { buildGoogleMapsUrl, buildAppleMapsUrl } from '../utils/maps';
-import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CityBlogPost, TicketUpgrade, WaitlistEntry, TierAvailability, EventCharacter } from '../types';
-import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts, isTransferStale, getMyUpgrades, getMyWaitlist, getTierAvailability, leaveWaitlist, getEventCharacters, getMyCharacterId } from '../utils/api';
+import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CityBlogPost, TicketUpgrade, WaitlistEntry, TierAvailability, EventCharacter, MyPurchasePass } from '../types';
+import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts, isTransferStale, getMyUpgrades, getMyWaitlist, getTierAvailability, leaveWaitlist, getEventCharacters, getMyCharacterId, getMyPurchasePasses } from '../utils/api';
 import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
 import { formatMoney } from '../utils/money';
 import { sound } from '../utils/soundEngine';
@@ -288,6 +288,24 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     loadWaitlist();
   }, [loadWaitlist, currentUser.id]);
 
+  // Pases de compra que King le dio (más entradas o localidad exclusiva).
+  const [myPasses, setMyPasses] = useState<MyPurchasePass[]>([]);
+  const loadPasses = React.useCallback(async () => {
+    if (!eventConfig.id) return;
+    setMyPasses(await getMyPurchasePasses(eventConfig.id));
+  }, [eventConfig.id]);
+
+  useEffect(() => {
+    loadPasses();
+  }, [loadPasses, currentUser.id]);
+
+  // Todas las localidades (también las exclusivas) — para reconocer
+  // entradas ya compradas. Para COMPRAR solo se suman las exclusivas en
+  // las que tiene pase.
+  const allTiers = [...eventConfig.ticketTiers, ...(eventConfig.exclusiveTiers ?? [])];
+  const passExclusiveTiers = (eventConfig.exclusiveTiers ?? []).filter(t => myPasses.some(p => p.tierId === t.id));
+  const hasPurchasePass = myPasses.length > 0;
+
   const pendingUpgradeFor = (ticketId: string) =>
     upgrades.find(u => u.ticketId === ticketId && u.status === 'pending' && u.method === 'transfer');
 
@@ -347,7 +365,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // disponible para subir.
   const canUpgrade = (t: PurchasedTicket) => {
     if (t.status !== 'valid' || t.checkedInAt) return false;
-    const from = eventConfig.ticketTiers.find(x => x.id === t.ticketTier);
+    const from = allTiers.find(x => x.id === t.ticketTier);
     if (!from || from.isGroupTier) return false;
     // Compradas con promoción (2×1 o descuento): no se mejoran (el
     // servidor también lo bloquea — migration-mejora-sin-promo.sql).
@@ -384,6 +402,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // (varias filas de una sola vez) — y de nuevo cuando dLocal Go aprueba el
   // pago, para reflejar el nuevo estado sin recargar la página.
   const handleGroupPurchased = (tickets: PurchasedTicket[]) => {
+    loadPasses();
     setUserTickets(prev => {
       const ids = new Set(tickets.map(t => t.id));
       return [...tickets, ...prev.filter(t => !ids.has(t.id))];
@@ -494,6 +513,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   };
 
   const handleTicketPurchased = (newTicket: PurchasedTicket) => {
+    loadPasses();
     setUserTickets(prev => [newTicket, ...prev]);
     if (newTicket.companion) {
       setCompanionData(newTicket.companion);
@@ -523,7 +543,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
       (t.status === 'pending_verification' && !!t.bankAccountId && !isTransferStale(t))
   );
   const totalTicketsBought = activeTickets.reduce((acc, t) => acc + t.quantity, 0);
-  const hasReachedTicketLimit = totalTicketsBought >= 3;
+  // Con pase de King puede seguir comprando aunque ya tenga 3.
+  const hasReachedTicketLimit = totalTicketsBought >= 3 && !hasPurchasePass;
 
   // Un intento de pago con tarjeta que nunca se completó no debe ni
   // aparecer en la lista de pases — para quien lo ve, es como si nunca
@@ -536,7 +557,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
       (t.status !== 'pending_verification' || !!t.bankAccountId) &&
       !(t.status === 'rejected' && !t.bankAccountId && !t.saldo403Applied)
   );
-  const isBuyingCompanionTicket = totalTicketsBought >= 1 && totalTicketsBought < 3;
+  const isBuyingCompanionTicket = totalTicketsBought >= 1 && totalTicketsBought < 3 && !hasPurchasePass;
 
   // Transferencia registrada sin comprobante: se muestra arriba de todo,
   // bien visible, para que lo suba en un toque.
@@ -841,6 +862,47 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
               />
             )}
 
+            {/* Acceso habilitado por King: más entradas o localidad exclusiva */}
+            {myPasses.map(p => {
+              const t = allTiers.find(x => x.id === p.tierId);
+              if (!t) return null;
+              const size = t.isGroupTier && t.groupSize ? t.groupSize : 0;
+              const amount = size ? Math.floor(p.seatsLeft / size) : p.seatsLeft;
+              if (amount < 1) return null;
+              const unit = size ? (amount === 1 ? 'palco' : 'palcos') : amount === 1 ? 'entrada' : 'entradas';
+              return (
+                <div
+                  key={p.tierId}
+                  className="p-5 rounded-2xl bg-gradient-to-r from-[#1c0a0c] via-black to-[#1c0a0c] border border-amber-500/40 shadow-[0_0_30px_rgba(212,175,55,0.15)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div>
+                    <p className="text-[10px] font-marcellus tracking-[0.3em] uppercase text-amber-300/80">
+                      {t.exclusive ? '🔓 Acceso exclusivo · Solo por invitación' : '🔓 Acceso habilitado'}
+                    </p>
+                    <p className="font-marcellus text-lg text-slate-100 mt-1">
+                      {t.name} · ${t.price}
+                      {size ? ` por palco (${size} personas)` : ''}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Puedes comprar {amount} {unit} hasta el{' '}
+                      {new Date(p.expiresAt).toLocaleString('es-EC', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      setSelectedTier(t.id);
+                      setSelectedQty(1);
+                      setIsGatewayOpen(true);
+                    }}
+                    className="px-6 py-3 bg-[#1f0509] hover:bg-[#320810] border border-amber-500/60 text-amber-100 font-marcellus text-xs font-semibold tracking-[0.25em] uppercase rounded-md shrink-0"
+                  >
+                    Comprar
+                  </button>
+                </div>
+              );
+            })}
+
             {/* Purchase CTA Card */}
             <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-[#140407] via-[#090103] to-[#040102] border border-slate-800 shadow-[0_0_50px_rgba(160,141,111,0.2)]">
               <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-6 border-b border-slate-800">
@@ -881,7 +943,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             {waitlist.length > 0 && (
               <div className="space-y-2">
                 {waitlist.map(w => {
-                  const tierName = eventConfig.ticketTiers.find(t => t.id === w.tierId)?.name ?? w.tierId;
+                  const tierName = allTiers.find(t => t.id === w.tierId)?.name ?? w.tierId;
                   const offered =
                     w.status === 'offered' && w.holdUntil && new Date(w.holdUntil).getTime() > Date.now();
                   return offered ? (
@@ -966,7 +1028,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                   {palcoCards.map(({ primary, tickets }) => {
                     // Mismo formato de grupo para Palco y para "tú + acompañantes"
                     // (cada persona con su QR) — solo cambia cómo se nombra.
-                    const isPalcoGroup = !!eventConfig.ticketTiers.find(t => t.id === primary.ticketTier)?.isGroupTier;
+                    const isPalcoGroup = !!allTiers.find(t => t.id === primary.ticketTier)?.isGroupTier;
                     return (
                     <div
                       key={primary.groupBatchId}
@@ -1989,7 +2051,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         onGroupPurchased={handleGroupPurchased}
         initialTier={selectedTier}
         initialQuantity={selectedQty}
-        ticketTiers={eventConfig.ticketTiers}
+        ticketTiers={[...eventConfig.ticketTiers, ...passExclusiveTiers]}
         eventId={eventConfig.id}
         currency={eventConfig.currency}
         forceCompanionMode={isBuyingCompanionTicket}
