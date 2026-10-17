@@ -261,8 +261,8 @@ export interface WaitingRoom {
   message: string;
   position: number;
   total: number;
-  // Con código de Arconte/Referido se puede solicitar igual.
-  allowCodes: boolean;
+  // Segundos que dura la espera antes de dar acceso (máx. 60).
+  seconds: number;
 }
 
 export interface EventConfig {

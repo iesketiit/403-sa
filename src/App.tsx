@@ -58,9 +58,6 @@ export default function App() {
   const [isBooting, setIsBooting] = useState(true);
   const [currentScreen, setCurrentScreen] = useState<ScreenView>('select-event');
   const [blogSlug, setBlogSlug] = useState<string>('');
-  // Sala de espera: la persona eligió "Tengo código" — ve el formulario
-  // (con código obligatorio). Se reinicia al salir de Solicitar acceso.
-  const [waitingWithCode, setWaitingWithCode] = useState(false);
 
   // Carga el evento correspondiente al slug actual de la URL (o el selector
   // de ciudades si no hay slug / el evento no existe / no está habilitado).
@@ -283,10 +280,6 @@ export default function App() {
     if (currentScreen === 'request-access' && isCitySoldOut(eventConfig)) setCurrentScreen('login');
   }, [currentScreen, eventConfig]);
 
-  useEffect(() => {
-    if (currentScreen !== 'request-access') setWaitingWithCode(false);
-  }, [currentScreen]);
-
   const waitingRoomOn = !!eventConfig?.waitingRoom?.enabled;
 
   const handleNavigate = (screen: ScreenView) => {
@@ -434,16 +427,14 @@ export default function App() {
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                {waitingRoomOn && eventConfig.waitingRoom && !waitingWithCode ? (
+                {/* Sala de espera (King → Lista de espera): animación de
+                   máx. 1 min y luego el formulario. Se espera una sola vez
+                   por visita. */}
+                {waitingRoomOn && eventConfig.waitingRoom ? (
                   <WaitingRoomView
-                    eventId={eventConfig.id}
                     city={eventConfig.city}
                     room={eventConfig.waitingRoom}
                     onNavigate={handleNavigate}
-                    onUseCode={() => {
-                      setWaitingWithCode(true);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
                     onOpen={() =>
                       setEventConfig(c =>
                         c && c.waitingRoom ? { ...c, waitingRoom: { ...c.waitingRoom, enabled: false } } : c
@@ -458,7 +449,6 @@ export default function App() {
                     minAge={eventConfig.minAge}
                     isUncensored={eventConfig.slug === 'uncensored'}
                     soldOutPercent={eventConfig.soldOutPercent}
-                    requireCode={waitingRoomOn}
                   />
                 )}
               </motion.div>

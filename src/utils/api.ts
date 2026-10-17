@@ -389,7 +389,7 @@ export const saveAccessRequest = async (
       return { error: 'Debes aceptar la Política de Privacidad y autorizar la revisión de tus redes para continuar.' };
     }
     if (msg.includes('WAITING_ROOM')) {
-      return { error: 'Las solicitudes de esta ciudad aún no están abiertas. Quédate en la sala de espera: pronto podrás solicitar acceso.' };
+      return { error: 'Las solicitudes de esta ciudad aún no están abiertas. Intenta de nuevo en un momento.' };
     }
     if (msg.includes('BIRTHDATE_REQUIRED')) {
       return { error: 'Tu fecha de nacimiento es obligatoria.' };
@@ -1194,17 +1194,10 @@ export const mapWaitingRoom = (raw: any): WaitingRoom | undefined => {
     message: typeof raw.message === 'string' ? raw.message : '',
     position: Math.min(total, Math.max(1, Number(raw.position) || 1)),
     total,
-    allowCodes: raw.allowCodes !== false,
+    seconds: Math.min(60, Math.max(5, Number(raw.seconds) || 45)),
   };
 };
 
-// Solo la sala de espera de un evento — la sala la vuelve a leer cada
-// poco para que el puesto y el on/off que cambia King se vean sin recargar.
-export const getWaitingRoom = async (eventId: string): Promise<WaitingRoom | undefined | null> => {
-  const { data, error } = await supabase.from('events').select('waiting_room').eq('id', eventId).maybeSingle();
-  if (error || !data) return null; // null = no se pudo leer (se ignora)
-  return mapWaitingRoom((data as any).waiting_room);
-};
 
 // Lista ligera para la home multi-evento (botones por ciudad). Trae todos
 // los eventos (abiertos y "próximamente") para poder pintar ambos estados.
