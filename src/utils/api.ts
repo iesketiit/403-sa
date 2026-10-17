@@ -382,6 +382,9 @@ export const saveAccessRequest = async (
     if (msg.includes('INVALID_REFERRAL_CODE')) {
       return { error: 'El código de Referido que ingresaste no es válido. Corrígelo o déjalo vacío para continuar.' };
     }
+    if (msg.includes('OWN_REFERRAL_CODE')) {
+      return { error: 'No puedes usar tu propio código de Referido. Bórralo para continuar.' };
+    }
     if (msg.includes('REFERRAL_CODE_EXHAUSTED')) {
       return { error: 'Ese código de Referido ya llegó a su límite de usos. Corrígelo o déjalo vacío para continuar.' };
     }
@@ -536,12 +539,17 @@ export const validatePromoterCode = async (code: string): Promise<boolean> => {
 // Referido, y el servidor detecta cuál es de los dos.
 export const validateAccessCode = async (
   code: string
-): Promise<{ valid: boolean; type: 'promoter' | 'referral' | null }> => {
+): Promise<{ valid: boolean; type: 'promoter' | 'referral' | null; ownCode?: boolean }> => {
   if (!code.trim()) return { valid: false, type: null };
   const { data, error } = await supabase.rpc('validate_access_code', { p_code: code.trim() });
   if (error || !data) return { valid: false, type: null };
+  // Su propio código de Referido: no se puede usar en uno mismo.
+  if (data.reason === 'OWN_CODE') return { valid: false, type: null, ownCode: true };
   return { valid: !!data.valid, type: data.type ?? null };
 };
+
+export const OWN_REFERRAL_MESSAGE =
+  'No puedes usar tu propio código de Referido. Compártelo: tus amigos tienen 5% de descuento y tú ganas Saldo 403.';
 
 // Genera (o recupera, si ya existe) el código de Referido propio del
 // invitado actual. Solo funciona para aprobados que NO son Arconte — el
@@ -853,6 +861,7 @@ const PROMO_MESSAGES: Record<string, string> = {
   PROMO_NOT_COMBINABLE: 'El código de premio no se combina con el de Arconte o Referido. Usa solo uno.',
   PROMO_NEEDS_TWO: 'El 2×1 necesita 2 entradas: agrega a tu acompañante (pagas solo 1).',
   PROMO_NOT_SALDO: 'Ese código se usa al comprar tu entrada, no como saldo.',
+  OWN_REFERRAL_CODE: 'No puedes usar tu propio código de Referido. Compártelo: tus amigos tienen 5% de descuento y tú ganas Saldo 403.',
 };
 
 export const promoErrorMessage = (msg?: string): string | null => {

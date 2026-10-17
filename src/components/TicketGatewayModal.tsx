@@ -29,6 +29,7 @@ import {
   getTierSoldQuantity,
   getBankAccounts,
   validateAccessCode,
+  OWN_REFERRAL_MESSAGE,
   getMyPaymentReference,
   getTierAvailability,
   joinWaitlist,
@@ -533,6 +534,15 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     setCheckingPromo(true);
     setRedeemMsg('');
     const result = await validateAccessCode(code);
+    if (result.ownCode) {
+      setCheckingPromo(false);
+      setPromoApplied(false);
+      setPromoCodeType(null);
+      setPrize(null);
+      setErrorMsg(OWN_REFERRAL_MESSAGE);
+      sound.playGlitch();
+      return;
+    }
     if (result.valid) {
       setCheckingPromo(false);
       setPrize(null);
