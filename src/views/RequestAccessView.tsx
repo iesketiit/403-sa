@@ -37,6 +37,9 @@ interface RequestAccessViewProps {
   minAge?: number;
   isUncensored?: boolean;
   soldOutPercent?: number;
+  // Sala de espera activa: solo se puede solicitar con código de
+  // Arconte o Referido.
+  requireCode?: boolean;
 }
 
 export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
@@ -46,6 +49,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
   minAge = 18,
   isUncensored = false,
   soldOutPercent,
+  requireCode = false,
 }) => {
   const [activeTab, setActiveTab] = useState<'new' | 'lookup'>('new');
   const [formData, setFormData] = useState({
@@ -171,6 +175,12 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
 
     if (!privacyConsent || !socialReviewConsent) {
       setErrorMsg('Debes aceptar la Política de Privacidad y autorizar la revisión de tus redes para continuar.');
+      sound.playGlitch();
+      return;
+    }
+
+    if (requireCode && !formData.accessCode.trim()) {
+      setErrorMsg('Ahora mismo solo se puede solicitar acceso con un código de Arconte o Referido.');
       sound.playGlitch();
       return;
     }
@@ -522,7 +532,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
                     Código de Arconte o Referido
                   </label>
                   <span className="text-[10px] font-mono-code text-slate-500 uppercase">
-                    (OPCIONAL)
+                    {requireCode ? '(OBLIGATORIO)' : '(OPCIONAL)'}
                   </span>
                 </div>
                 <p className="text-[11px] text-amber-200/60 mb-2">

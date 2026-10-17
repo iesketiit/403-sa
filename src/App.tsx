@@ -20,6 +20,7 @@ const UncensoredView = lazy(() => import('./views/UncensoredView').then(m => ({ 
 // primera pantalla) — se difieren igual que los dashboards y el blog,
 // para que el paquete que sí hay que descargar de entrada sea más chico.
 const RequestAccessView = lazy(() => import('./views/RequestAccessView').then(m => ({ default: m.RequestAccessView })));
+const WaitingRoomView = lazy(() => import('./views/WaitingRoomView').then(m => ({ default: m.WaitingRoomView })));
 const DlocalGoConfirmView = lazy(() => import('./views/DlocalGoConfirmView').then(m => ({ default: m.DlocalGoConfirmView })));
 const LoginView = lazy(() => import('./views/LoginView').then(m => ({ default: m.LoginView })));
 const ForgotPasswordView = lazy(() => import('./views/ForgotPasswordView').then(m => ({ default: m.ForgotPasswordView })));
@@ -57,6 +58,9 @@ export default function App() {
   const [isBooting, setIsBooting] = useState(true);
   const [currentScreen, setCurrentScreen] = useState<ScreenView>('select-event');
   const [blogSlug, setBlogSlug] = useState<string>('');
+  // Sala de espera: la persona eligió "Tengo código" — ve el formulario
+  // (con código obligatorio). Se reinicia al salir de Solicitar acceso.
+  const [waitingWithCode, setWaitingWithCode] = useState(false);
 
   // Carga el evento correspondiente al slug actual de la URL (o el selector
   // de ciudades si no hay slug / el evento no existe / no está habilitado).
@@ -279,6 +283,12 @@ export default function App() {
     if (currentScreen === 'request-access' && isCitySoldOut(eventConfig)) setCurrentScreen('login');
   }, [currentScreen, eventConfig]);
 
+  useEffect(() => {
+    if (currentScreen !== 'request-access') setWaitingWithCode(false);
+  }, [currentScreen]);
+
+  const waitingRoomOn = !!eventConfig?.waitingRoom?.enabled;
+
   const handleNavigate = (screen: ScreenView) => {
     // Empuja un escalón en el historial del navegador por cada cambio de
     // pantalla (Inicio -> Solicitar acceso -> Login, etc.), sin cambiar la
@@ -424,14 +434,33 @@ export default function App() {
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <RequestAccessView
-                  onNavigate={handleNavigate}
-                  defaultCity={eventConfig.city}
-                  eventId={eventConfig.id}
-                  minAge={eventConfig.minAge}
-                  isUncensored={eventConfig.slug === 'uncensored'}
-                  soldOutPercent={eventConfig.soldOutPercent}
-                />
+                {waitingRoomOn && eventConfig.waitingRoom && !waitingWithCode ? (
+                  <WaitingRoomView
+                    eventId={eventConfig.id}
+                    city={eventConfig.city}
+                    room={eventConfig.waitingRoom}
+                    onNavigate={handleNavigate}
+                    onUseCode={() => {
+                      setWaitingWithCode(true);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onOpen={() =>
+                      setEventConfig(c =>
+                        c && c.waitingRoom ? { ...c, waitingRoom: { ...c.waitingRoom, enabled: false } } : c
+                      )
+                    }
+                  />
+                ) : (
+                  <RequestAccessView
+                    onNavigate={handleNavigate}
+                    defaultCity={eventConfig.city}
+                    eventId={eventConfig.id}
+                    minAge={eventConfig.minAge}
+                    isUncensored={eventConfig.slug === 'uncensored'}
+                    soldOutPercent={eventConfig.soldOutPercent}
+                    requireCode={waitingRoomOn}
+                  />
+                )}
               </motion.div>
             )}
 

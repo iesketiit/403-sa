@@ -255,6 +255,16 @@ export const EVENT_ICONS = [
 ] as const;
 export type EventIcon = typeof EVENT_ICONS[number];
 
+export interface WaitingRoom {
+  enabled: boolean;
+  title: string;
+  message: string;
+  position: number;
+  total: number;
+  // Con código de Arconte/Referido se puede solicitar igual.
+  allowCodes: boolean;
+}
+
 export interface EventConfig {
   id: string;
   slug: string;
@@ -320,6 +330,9 @@ export interface EventConfig {
   // Aviso manual tipo "50% AGOTADO" (lo escribe el equipo en King, no se
   // calcula solo) — undefined/null = no se muestra ningún aviso.
   soldOutPercent?: number;
+  // Sala de espera (lista de espera) — la activa King por ciudad. Mientras
+  // está activa, "Solicitar acceso" muestra la sala en vez del formulario.
+  waitingRoom?: WaitingRoom;
 }
 
 // "Uncensored [Ciudad]" — posts tipo blog, propios de cada evento/ciudad,

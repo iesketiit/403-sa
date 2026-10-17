@@ -16,6 +16,7 @@ import {
   EventCharacter,
   MapLevelsState,
   ContestState,
+  WaitingRoom,
 } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -386,6 +387,9 @@ export const saveAccessRequest = async (
     }
     if (msg.includes('CONSENT_REQUIRED')) {
       return { error: 'Debes aceptar la Política de Privacidad y autorizar la revisión de tus redes para continuar.' };
+    }
+    if (msg.includes('WAITING_ROOM')) {
+      return { error: 'Las solicitudes de esta ciudad aún no están abiertas. Quédate en la sala de espera: pronto podrás solicitar acceso.' };
     }
     if (msg.includes('BIRTHDATE_REQUIRED')) {
       return { error: 'Tu fecha de nacimiento es obligatoria.' };
@@ -1177,7 +1181,30 @@ const mapEvent = (data: any): EventConfig => ({
     groupSize: t.groupSize ?? undefined,
   })),
   soldOutPercent: data.sold_out_percent ?? undefined,
+  waitingRoom: mapWaitingRoom(data.waiting_room),
 });
+
+// Sala de espera — null/ausente = desactivada.
+export const mapWaitingRoom = (raw: any): WaitingRoom | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const total = Math.max(1, Number(raw.total) || 100);
+  return {
+    enabled: raw.enabled === true,
+    title: typeof raw.title === 'string' ? raw.title : '',
+    message: typeof raw.message === 'string' ? raw.message : '',
+    position: Math.min(total, Math.max(1, Number(raw.position) || 1)),
+    total,
+    allowCodes: raw.allowCodes !== false,
+  };
+};
+
+// Solo la sala de espera de un evento — la sala la vuelve a leer cada
+// poco para que el puesto y el on/off que cambia King se vean sin recargar.
+export const getWaitingRoom = async (eventId: string): Promise<WaitingRoom | undefined | null> => {
+  const { data, error } = await supabase.from('events').select('waiting_room').eq('id', eventId).maybeSingle();
+  if (error || !data) return null; // null = no se pudo leer (se ignora)
+  return mapWaitingRoom((data as any).waiting_room);
+};
 
 // Lista ligera para la home multi-evento (botones por ciudad). Trae todos
 // los eventos (abiertos y "próximamente") para poder pintar ambos estados.
