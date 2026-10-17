@@ -172,13 +172,23 @@ export const EnvivoView: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center px-5 py-10"
+      className="envivo-root min-h-screen flex flex-col items-center px-5 py-10"
       style={{
         background: `radial-gradient(120% 70% at 50% -10%, ${WINE}55 0%, ${BG} 60%)`,
         color: CREAM,
         fontFamily: "'Poppins', system-ui, sans-serif",
       }}
     >
+      {/* Esta página no carga el cursor decorativo del resto de la web, así que
+          se devuelve el cursor normal del sistema (si no, en computadora no se
+          ve dónde se hace clic). */}
+      <style>{`
+        .envivo-root, .envivo-root * { cursor: auto !important; }
+        .envivo-root button, .envivo-root a, .envivo-root label, .envivo-root select,
+        .envivo-root input[type='checkbox'], .envivo-root input[type='submit'] { cursor: pointer !important; }
+        .envivo-root input:not([type='checkbox']), .envivo-root textarea { cursor: text !important; }
+        .envivo-root button:disabled { cursor: not-allowed !important; }
+      `}</style>
       <img src="/logo-403.png" alt="403" className="h-10 w-auto mb-8 opacity-95" />
 
       <div className="w-full max-w-md">
