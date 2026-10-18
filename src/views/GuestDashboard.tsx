@@ -536,11 +536,16 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // tarjeta falló quedaría bloqueado para siempre sin poder reintentar.
   // Una transferencia pendiente real (con cuenta bancaria elegida) SÍ
   // cuenta, porque ahí sí hay un compromiso de pago en revisión.
+  // Los Palcos no cuentan para el límite de 3 (igual que en el servidor:
+  // migration-palcos-sin-limite-persona.sql), y solo cuentan las entradas
+  // de esta ciudad.
   const activeTickets = userTickets.filter(
     t =>
-      t.status === 'valid' ||
-      t.status === 'used' ||
-      (t.status === 'pending_verification' && !!t.bankAccountId && !isTransferStale(t))
+      (!t.eventId || t.eventId === eventConfig.id) &&
+      !allTiers.find(x => x.id === t.ticketTier)?.isGroupTier &&
+      (t.status === 'valid' ||
+        t.status === 'used' ||
+        (t.status === 'pending_verification' && !!t.bankAccountId && !isTransferStale(t)))
   );
   const totalTicketsBought = activeTickets.reduce((acc, t) => acc + t.quantity, 0);
   // Con pase de King puede seguir comprando aunque ya tenga 3.
@@ -2038,6 +2043,9 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
       </AnimatePresence>
 
       {/* Ticket Payment Gateway Modal */}
+      {/* Se monta solo al abrir: así cada compra empieza limpia (sin la
+         pantalla de éxito ni el pago con tarjeta de la compra anterior). */}
+      {isGatewayOpen && (
       <TicketGatewayModal
         isOpen={isGatewayOpen}
         onClose={() => {
@@ -2051,12 +2059,16 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         onGroupPurchased={handleGroupPurchased}
         initialTier={selectedTier}
         initialQuantity={selectedQty}
-        ticketTiers={[...eventConfig.ticketTiers, ...passExclusiveTiers]}
+        ticketTiers={[...eventConfig.ticketTiers, ...passExclusiveTiers].filter(
+          // Agregar acompañante: es 1 entrada suelta, no un Palco.
+          t => !(isBuyingCompanionTicket && t.isGroupTier)
+        )}
         eventId={eventConfig.id}
         currency={eventConfig.currency}
         forceCompanionMode={isBuyingCompanionTicket}
         cardFeePercent={eventConfig.cardFeePercent}
       />
+      )}
 
       {/* Official Digital Pass Modal */}
       <DigitalPassModal

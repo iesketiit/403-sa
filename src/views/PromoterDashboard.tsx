@@ -1236,6 +1236,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
       </AnimatePresence>
 
       {/* Ticket Payment Gateway Modal */}
+      {isGatewayOpen && (
       <TicketGatewayModal
         isOpen={isGatewayOpen}
         onClose={() => setIsGatewayOpen(false)}
@@ -1255,6 +1256,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
         currency={eventConfig.currency}
         cardFeePercent={eventConfig.cardFeePercent}
       />
+      )}
 
       {/* Official Digital Pass Modal */}
       <GroupGuestsModal

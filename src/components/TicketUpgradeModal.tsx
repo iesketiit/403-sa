@@ -46,7 +46,8 @@ export const TicketUpgradeModal: React.FC<TicketUpgradeModalProps> = ({
 }) => {
   const tiers = eventConfig.ticketTiers;
   const currency = eventConfig.currency || 'USD';
-  const fromTier = tiers.find(t => t.id === ticket?.ticketTier);
+  // La entrada actual puede ser de una localidad exclusiva.
+  const fromTier = [...tiers, ...(eventConfig.exclusiveTiers ?? [])].find(t => t.id === ticket?.ticketTier);
   const fromPrice = fromTier?.price ?? 0;
 
   const options = useMemo(

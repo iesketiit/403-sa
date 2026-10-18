@@ -289,7 +289,9 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
   // Si la localidad elegida está agotada, arranca en la primera disponible.
   useEffect(() => {
-    if (!isOpen || !manualSoldOut) return;
+    // Si se abrió para una localidad concreta (pase de King, lista de
+    // espera), no se cambia: el pase puede permitirla aunque esté agotada.
+    if (!isOpen || !manualSoldOut || initialTier) return;
     const firstOpen = activeTiersForPalco.find(t => !t.soldOut);
     if (firstOpen) setTier(firstOpen.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1542,7 +1544,13 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => { sound.playClick(); setPaymentMethod('transfer'); }}
+                      onClick={() => {
+                        // Ya se inició un pago con tarjeta: no se cambia a
+                        // mitad (quedaría sin botón para continuar).
+                        if (cardPendingTicket) return;
+                        sound.playClick();
+                        setPaymentMethod('transfer');
+                      }}
                       className={`py-3 rounded-lg border text-xs font-marcellus tracking-wide transition-all ${
                         paymentMethod === 'transfer'
                           ? 'bg-red-950/60 border-red-600/60 text-red-100'
@@ -2053,9 +2061,12 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <div className="flex justify-between">
                     <span className="text-slate-400 font-mono-code">CANTIDAD:</span>
                     <span className="font-mono-code font-bold text-slate-200">
-                      {completedTicket.groupBatchId
-                        ? `Palco · ${groupSize} personas`
-                        : `${completedTicket.quantity} ${completedTicket.quantity === 1 ? 'Entrada' : `Entradas (Tú + ${completedTicket.quantity === 3 ? 'Acompañantes' : 'Acompañante'})`}`}
+                      {(() => {
+                        if (completedTicket.groupBatchId && isPalco) return `Palco · ${groupSize} personas`;
+                        // 2–3 personas juntas también llegan como grupo (una fila por persona).
+                        const n = completedTicket.groupBatchId ? quantity : completedTicket.quantity;
+                        return `${n} ${n === 1 ? 'Entrada' : `Entradas (Tú + ${n === 3 ? 'Acompañantes' : 'Acompañante'})`}`;
+                      })()}
                     </span>
                   </div>
                   {completedTicket.groupBatchId && palcoNames.length > 0 && (

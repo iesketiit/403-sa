@@ -39,7 +39,7 @@ const TermsView = lazy(() => import('./views/TermsView').then(m => ({ default: m
 const RefundsView = lazy(() => import('./views/RefundsView').then(m => ({ default: m.RefundsView })));
 import { LegalFooterBar } from './components/LegalFooterBar';
 import { UserAccount, ScreenView, EventConfig } from './types';
-import { getCurrentUser, getEventConfig, signOutUser } from './utils/api';
+import { getCurrentUser, getEventConfig, getEventConfigById, signOutUser } from './utils/api';
 import { applyCitySeo, applyHomeSeo, applyAboutSeo, applyBlogListSeo, applyBlogPostSeo } from './utils/seo';
 import { supabase } from './utils/supabaseClient';
 import { sound } from './utils/soundEngine';
@@ -85,6 +85,12 @@ export default function App() {
       setCurrentScreen('blog-post');
       window.history.replaceState({ screen: 'blog-post', blogSlug: segments[1] }, '', `/blog/${segments[1]}`);
       applyBlogPostSeo(segments[1]);
+      return null;
+    }
+    // Regreso del pago con tarjeta (dLocal Go): no es una ciudad. Se deja la
+    // URL tal cual (trae ?purchaseId=…) y la pantalla la pone el arranque.
+    if (cleanPath === 'pago-confirmado') {
+      setCurrentScreen('dlocalgo-confirm');
       return null;
     }
     // Páginas legales — también fijas, sin relación a ninguna ciudad.
@@ -190,6 +196,14 @@ export default function App() {
         // con tarjeta (autenticación 3DS) — sin importar en qué pantalla
         // estabas antes, hay que mostrar la confirmación del pago.
         if (window.location.pathname.replace(/\/+$/, '') === '/pago-confirmado') {
+          // Carga la ciudad de la cuenta para que "Ir a mi cuenta" funcione.
+          if (user?.eventId) {
+            const cfg = await getEventConfigById(user.eventId);
+            if (isMounted && cfg) {
+              setEventConfig(cfg);
+              applyCitySeo(cfg);
+            }
+          }
           setCurrentScreen('dlocalgo-confirm');
         }
       } catch (e) {
@@ -612,7 +626,13 @@ export default function App() {
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <DlocalGoConfirmView onNavigate={handleNavigate} />
+                <DlocalGoConfirmView
+                  onNavigate={screen => {
+                    // Sale de /pago-confirmado a la URL de su ciudad.
+                    if (eventConfig) window.history.replaceState({ screen, slug: eventConfig.slug }, '', `/${eventConfig.slug}`);
+                    handleNavigate(screen);
+                  }}
+                />
               </motion.div>
             )}
           </AnimatePresence>

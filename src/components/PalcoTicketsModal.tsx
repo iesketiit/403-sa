@@ -74,6 +74,7 @@ export const PalcoTicketsModal: React.FC<PalcoTicketsModalProps> = ({
               {[primary, ...others].map((ticket, idx) => {
                 const holderName = ticket.groupHolderName || ticket.buyerName;
                 const isPending = ticket.status === 'pending_verification';
+                const isUsable = ticket.status === 'valid' || ticket.status === 'used';
                 const showRename = !!onRename && !!canRename?.(ticket);
                 const pendingUpgradeName = pendingUpgradeFor?.(ticket.id);
                 const showUpgrade = !!onUpgrade && (!!pendingUpgradeName || !!canUpgrade?.(ticket));
@@ -82,6 +83,7 @@ export const PalcoTicketsModal: React.FC<PalcoTicketsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      if (!isUsable && !isPending) return;
                       sound.playClick();
                       onOpenPass(ticket);
                     }}
@@ -104,10 +106,14 @@ export const PalcoTicketsModal: React.FC<PalcoTicketsModalProps> = ({
                         <Clock className="w-3 h-3" />
                         EN VERIFICACIÓN
                       </span>
-                    ) : (
+                    ) : isUsable ? (
                       <span className="shrink-0 flex items-center gap-1 px-2 py-0.5 rounded bg-green-950 border border-green-700/60 text-green-300 text-[10px] font-mono-code font-bold">
                         <ShieldCheck className="w-3 h-3" />
-                        ACTIVO
+                        {ticket.status === 'used' ? 'USADO' : 'ACTIVO'}
+                      </span>
+                    ) : (
+                      <span className="shrink-0 px-2 py-0.5 rounded bg-red-950 border border-red-700/60 text-red-300 text-[10px] font-mono-code font-bold">
+                        {ticket.status === 'rejected' ? 'RECHAZADO' : 'NO VÁLIDO'}
                       </span>
                     )}
                   </button>

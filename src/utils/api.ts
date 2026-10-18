@@ -396,6 +396,9 @@ export const saveAccessRequest = async (
     if (msg.includes('WAITING_ROOM')) {
       return { error: 'Las solicitudes de esta ciudad aún no están abiertas. Intenta de nuevo en un momento.' };
     }
+    if (msg.includes('FUTURE_BIRTHDATE') || msg.includes('INVALID_BIRTHDATE')) {
+      return { error: 'Revisa tu fecha de nacimiento: no parece válida.' };
+    }
     if (msg.includes('BIRTHDATE_REQUIRED')) {
       return { error: 'Tu fecha de nacimiento es obligatoria.' };
     }
@@ -1117,6 +1120,9 @@ export const savePalcoPurchase = async (
           'Tu plazo de compra ya venció (24 horas desde tu aprobación, o el día anterior al evento). Contacta al equipo de 403 por WhatsApp si crees que esto es un error.',
       };
     }
+    if (error?.message?.includes('DUPLICATE_PURCHASE_DETECTED')) {
+      return { error: 'Ya registramos una compra igual hace un momento — evita hacer doble click. Revisa "Tus Pases" antes de intentar de nuevo.' };
+    }
     if (error?.message?.includes('INSUFFICIENT_SALDO_403')) {
       return { error: 'Tu Saldo 403 ya no alcanza para esto — actualiza la página e intenta de nuevo.' };
     }
@@ -1266,6 +1272,14 @@ export const getPublicEvents = async (): Promise<PublicEventSummary[]> => {
         }))
       : undefined,
   }));
+};
+
+// Config de un evento por su id (al volver del pago con tarjeta la URL es
+// /pago-confirmado, sin ciudad: se usa la ciudad de la cuenta).
+export const getEventConfigById = async (id: string): Promise<EventConfig | null> => {
+  const { data, error } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
+  if (error || !data) return null;
+  return mapEvent(data);
 };
 
 // Config completa de UN evento por su slug (para la página propia de esa ciudad)
