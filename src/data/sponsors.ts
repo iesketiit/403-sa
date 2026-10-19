@@ -17,6 +17,7 @@ export const SPONSORS: Sponsor[] = [
   { name: 'Smirnoff', logo: '/patrocinadores/smirnoff.webp', aspect: 774 / 240 },
   { name: 'Arrecho', logo: '/patrocinadores/arrecho.webp', aspect: 198 / 240 },
   { name: 'MANIAK', logo: '/patrocinadores/maniak.webp', aspect: 700 / 240 },
+  { name: 'Guacharaca Aguardiente', logo: '/patrocinadores/guacharaca.webp', aspect: 273 / 240 },
   // Abajo: otras marcas
   { name: 'deuna!', logo: '/patrocinadores/deuna.webp', aspect: 904 / 240 },
   { name: 'MIRR', logo: '/patrocinadores/mirr.webp', aspect: 637 / 240 },
