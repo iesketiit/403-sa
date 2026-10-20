@@ -9,6 +9,7 @@ import {
   PromoterCourtesy,
   PublicEventSummary,
   BankAccount,
+  CashPoint,
   CityBlogPost,
   TierAvailability,
   WaitlistEntry,
@@ -104,6 +105,7 @@ const mapTicket = (row: any): PurchasedTicket => ({
   status: row.status,
   transferBank: row.transfer_bank ?? undefined,
   bankAccountId: row.bank_account_id ?? undefined,
+  cashPointId: row.cash_point_id ?? undefined,
   paymentReference: row.payment_reference ?? undefined,
   receiptPath: row.receipt_path ?? undefined,
   receiptUploadedAt: row.receipt_uploaded_at ?? undefined,
@@ -836,9 +838,20 @@ export const updateGroupGuest = async (
 export const TRANSFER_EXPIRY_HOURS = 48;
 export const isTransferStale = (t: PurchasedTicket): boolean =>
   t.status === 'pending_verification' &&
-  !!t.bankAccountId &&
-  !t.receiptPath &&
-  Date.now() - new Date(t.purchaseDate).getTime() > TRANSFER_EXPIRY_HOURS * 3600 * 1000;
+  ((!!t.bankAccountId &&
+    !t.receiptPath &&
+    Date.now() - new Date(t.purchaseDate).getTime() > TRANSFER_EXPIRY_HOURS * 3600 * 1000) ||
+    (!t.bankAccountId &&
+      !!t.cashPointId &&
+      Date.now() - new Date(t.purchaseDate).getTime() > CASH_EXPIRY_HOURS * 3600 * 1000));
+
+// Reserva para pagar en efectivo: 24 h para pagar en el local.
+export const CASH_EXPIRY_HOURS = 24;
+export const cashDeadline = (t: PurchasedTicket): Date =>
+  new Date(new Date(t.purchaseDate).getTime() + CASH_EXPIRY_HOURS * 3600 * 1000);
+/** Compra "en firme" esperando pago: transferencia enviada o reserva en efectivo. */
+export const isCommittedPending = (t: PurchasedTicket): boolean =>
+  t.status === 'pending_verification' && (!!t.bankAccountId || !!t.cashPointId);
 
 const mapBankAccount = (row: any): BankAccount => ({
   id: row.id,
@@ -861,6 +874,29 @@ export const getBankAccounts = async (eventId: string): Promise<BankAccount[]> =
     .order('display_order', { ascending: true });
   if (error || !data) return [];
   return data.map(mapBankAccount);
+};
+
+// Locales habilitados para pagar en efectivo en este evento (King → Eventos).
+// Si el SQL aún no se corrió o no hay locales, devuelve [] y la web no
+// muestra el botón de efectivo.
+export const getCashPoints = async (eventId: string): Promise<CashPoint[]> => {
+  const { data, error } = await supabase
+    .from('cash_points')
+    .select('id, event_id, name, address, hours, maps_url, display_order')
+    .eq('event_id', eventId)
+    .eq('active', true)
+    .order('display_order', { ascending: true })
+    .order('name', { ascending: true });
+  if (error || !data) return [];
+  return data.map((r: any) => ({
+    id: r.id,
+    eventId: r.event_id,
+    name: r.name,
+    address: r.address ?? undefined,
+    hours: r.hours ?? undefined,
+    mapsUrl: r.maps_url ?? undefined,
+    displayOrder: r.display_order ?? 0,
+  }));
 };
 
 // Mensajes de los códigos de premio (2×1, descuento, Saldo 403).
@@ -989,6 +1025,7 @@ export const savePurchasedTicket = async (
       status: ticket.status,
       transfer_bank: ticket.transferBank ?? null,
       bank_account_id: ticket.bankAccountId ?? null,
+      ...(ticket.cashPointId ? { cash_point_id: ticket.cashPointId } : {}),
       event_id: eventId ?? null,
       // Entrada comprada DESPUÉS para un acompañante (1 sola entrada con
       // sus datos): el QR es de esa persona, así que el pase y la puerta
@@ -1025,6 +1062,9 @@ export const savePurchasedTicket = async (
     if (promoErr) return { error: promoErr };
     if (error?.message?.includes('PRICE_MISMATCH') || error?.message?.includes('INVALID_TIER')) {
       return { error: 'El precio de esta localidad cambió o el código ya no es válido. Actualiza la página e intenta de nuevo.' };
+    }
+    if (error?.message?.includes('CASH_POINT_UNAVAILABLE')) {
+      return { error: 'Ese local ya no recibe pagos en efectivo. Actualiza la página y elige otro.' };
     }
     if (error?.message?.includes('INVALID_PURCHASE')) {
       return { error: 'No pudimos registrar esta compra. Actualiza la página e intenta de nuevo.' };
@@ -1077,6 +1117,7 @@ export const savePalcoPurchase = async (
     status: primary.status,
     transfer_bank: primary.transferBank ?? null,
     bank_account_id: primary.bankAccountId ?? null,
+    ...(primary.cashPointId ? { cash_point_id: primary.cashPointId } : {}),
     event_id: eventId ?? null,
     group_batch_id: groupBatchId,
   };
@@ -1136,6 +1177,9 @@ export const savePalcoPurchase = async (
     if (promoErr) return { error: promoErr };
     if (error?.message?.includes('PRICE_MISMATCH') || error?.message?.includes('INVALID_TIER')) {
       return { error: 'El precio de esta localidad cambió o el código ya no es válido. Actualiza la página e intenta de nuevo.' };
+    }
+    if (error?.message?.includes('CASH_POINT_UNAVAILABLE')) {
+      return { error: 'Ese local ya no recibe pagos en efectivo. Actualiza la página y elige otro.' };
     }
     if (error?.message?.includes('INVALID_PURCHASE')) {
       return { error: 'No pudimos registrar esta compra. Actualiza la página e intenta de nuevo.' };

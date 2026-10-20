@@ -14,9 +14,8 @@ const H2: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 export const PrivacyView: React.FC<Props> = ({ onNavigate }) => (
   <LegalLayout title="Política de Privacidad" lastUpdated={PRIVACY_POLICY_VERSION} onNavigate={onNavigate}>
     <p>
-      <strong className="text-slate-100">Responsable:</strong> CUATROCIENTOSTRES 403 EVENTS S.A.S. (RUC
-      0491535057001) y 403 Events LLC (New York City, New York, United States) — ambas entidades operan la
-      marca 403 de forma conjunta. Contacto general:{' '}
+      <strong className="text-slate-100">Responsable:</strong> 403 Events LLC (New York City, New York,
+      United States), que opera la marca 403. Contacto general:{' '}
       <a href="mailto:info@403events.com" className="text-slate-200 underline">info@403events.com</a>{' '}
       · Contacto de privacidad:{' '}
       <a href="mailto:privacy@403events.com" className="text-slate-200 underline">privacy@403events.com</a>{' '}
@@ -51,8 +50,8 @@ export const PrivacyView: React.FC<Props> = ({ onNavigate }) => (
 
     <H2>4. Transferencias internacionales</H2>
     <p>
-      403 Events LLC está constituida en Estados Unidos y CUATROCIENTOSTRES 403 EVENTS S.A.S. opera
-      localmente donde 403 organiza sus eventos (Ecuador, Colombia y Brasil), por lo que tus datos
+      403 Events LLC está constituida en Estados Unidos y 403 organiza sus eventos en Ecuador,
+      Colombia y Brasil, por lo que tus datos
       pueden tratarse desde distintos países y a través de proveedores internacionales (como los
       mencionados arriba).
     </p>

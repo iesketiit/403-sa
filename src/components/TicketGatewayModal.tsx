@@ -19,15 +19,20 @@ import {
   Hourglass,
   Gift,
   Coins,
-  Zap
+  Zap,
+  Banknote,
+  MapPin
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount, TierAvailability } from '../types';
+import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount, CashPoint, TierAvailability } from '../types';
 import {
   savePurchasedTicket,
   savePalcoPurchase,
   getTierSoldQuantity,
   getBankAccounts,
+  getCashPoints,
+  CASH_EXPIRY_HOURS,
+  cashDeadline,
   validateAccessCode,
   OWN_REFERRAL_MESSAGE,
   getMyPaymentReference,
@@ -222,6 +227,10 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   // cuál le facilita más (ya no es una sola cuenta fija para todos).
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>('');
+  // Locales donde se puede pagar en efectivo (King → Eventos). Sin locales
+  // activos, el botón "Efectivo" no aparece.
+  const [cashPoints, setCashPoints] = useState<CashPoint[]>([]);
+  const [selectedCashPointId, setSelectedCashPointId] = useState<string>('');
   const [loadingAccounts, setLoadingAccounts] = useState(false);
   const [copied, setCopied] = useState(false);
   // Banco DESDE el que transfiere el comprador (Pichincha se acredita más
@@ -234,7 +243,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [completedTicket, setCompletedTicket] = useState<PurchasedTicket | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'transfer' | 'card'>('transfer');
+  const [paymentMethod, setPaymentMethod] = useState<'transfer' | 'card' | 'cash'>('transfer');
   // Pago con tarjeta solo en compras de 2 o más entradas juntas (o Palco).
   // Una sola entrada — incluida la del acompañante comprada aparte — va
   // solo por transferencia. El servidor (dlocalgo-create-payment) aplica
@@ -410,7 +419,15 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       setSelectedBankAccountId(prev => prev || accounts[0]?.id || '');
       setLoadingAccounts(false);
     });
+    getCashPoints(eventId).then(points => {
+      setCashPoints(points);
+      setSelectedCashPointId(prev => (points.some(p => p.id === prev) ? prev : points[0]?.id || ''));
+    });
   }, [isOpen, eventId]);
+  // Si el evento se queda sin locales, vuelve a transferencia.
+  useEffect(() => {
+    if (cashPoints.length === 0 && paymentMethod === 'cash') setPaymentMethod('transfer');
+  }, [cashPoints.length, paymentMethod]);
 
   useEffect(() => {
     if (!isOpen || paymentReference) return;
@@ -457,6 +474,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   }, [isOpen, currentUser.referredByPromoterCode, currentUser.referredByReferralCode]);
 
   const selectedBankAccount = bankAccounts.find(a => a.id === selectedBankAccountId);
+  const selectedCashPoint = cashPoints.find(p => p.id === selectedCashPointId);
 
   const handleCopyAccount = () => {
     if (!selectedBankAccount) return;
@@ -789,6 +807,64 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
       setCardPendingTicket(pendingTicket);
       setCardPendingGroupTickets(groupTickets);
+      return;
+    }
+
+    // Efectivo: la compra queda reservada (aparta el cupo) y se paga en uno
+    // de los locales habilitados dentro de 24 h. Se activa cuando el local
+    // o King la aprueban.
+    if (paymentMethod === 'cash') {
+      if (!selectedCashPoint) {
+        setErrorMsg('Elige el local donde vas a pagar en efectivo.');
+        sound.playGlitch();
+        return;
+      }
+      sound.playClick();
+      setIsProcessing(true);
+
+      const cashFields = {
+        userId: currentUser.id,
+        buyerName: currentUser.fullName,
+        buyerEmail: currentUser.email,
+        ticketTier: tier,
+        tierName: currentTierInfo.name,
+        quantity: isPalco ? 1 : quantity,
+        unitPrice: currentTierInfo.price,
+        discountApplied: discountAmount,
+        totalPrice: amountDue,
+        currency,
+        ...codeUsedFields,
+        qrPayload: 'PENDING_SERVER_QR',
+        companion: requiresCompanionData && !isPalco ? companion : undefined,
+        companion2: requiresCompanion2Data && !isPalco ? companion2 : undefined,
+        status: 'pending_verification' as const,
+        cashPointId: selectedCashPoint.id,
+      };
+
+      const { newTicket, groupTickets, error } = isPalco
+        ? await (async () => {
+            const res = await savePalcoPurchase(cashFields, palcoFinalNames(), eventId);
+            const primary = res.data?.find(t => t.isGroupPrimary) ?? res.data?.[0];
+            return { newTicket: primary, groupTickets: res.data, error: res.error };
+          })()
+        : await (async () => {
+            const res = await savePurchasedTicket(cashFields, eventId);
+            return { newTicket: res.data, groupTickets: res.groupTickets, error: res.error };
+          })();
+
+      setIsProcessing(false);
+
+      if (!newTicket) {
+        sound.playGlitch();
+        setErrorMsg(error || 'No se pudo registrar tu reserva. Intenta de nuevo.');
+        return;
+      }
+
+      sound.playSuccess();
+      onTicketPurchased(newTicket);
+      if (groupTickets && onGroupPurchased) onGroupPurchased(groupTickets);
+      setCompletedTicket(newTicket);
+      if (newTicket.paymentReference) setPaymentReference(newTicket.paymentReference);
       return;
     }
 
@@ -1541,7 +1617,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
                     Método de pago
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className={`grid gap-2 ${cashPoints.length > 0 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`}>
                     <button
                       type="button"
                       onClick={() => {
@@ -1576,6 +1652,24 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                         </span>
                       )}
                     </button>
+                    {cashPoints.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (cardPendingTicket) return;
+                          sound.playClick();
+                          setPaymentMethod('cash');
+                        }}
+                        className={`col-span-2 sm:col-span-1 py-3 rounded-lg border text-xs font-marcellus tracking-wide transition-all flex items-center justify-center gap-1.5 ${
+                          paymentMethod === 'cash'
+                            ? 'bg-red-950/60 border-red-600/60 text-red-100'
+                            : 'border-slate-800 text-slate-400 hover:border-slate-600'
+                        }`}
+                      >
+                        <Banknote className="w-3.5 h-3.5" />
+                        Efectivo en local
+                      </button>
+                    )}
                   </div>
                   {!cardAllowed && (
                     <p className="mt-2 text-[11px] text-slate-400 font-mono-code">
@@ -1716,6 +1810,57 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                         </p>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* Pago en efectivo en un local habilitado */}
+                {paymentMethod === 'cash' && (
+                  <div>
+                    <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2">
+                      Paga en efectivo en un local habilitado
+                    </label>
+                    <div className="space-y-2">
+                      {cashPoints.map(pt => (
+                        <div key={pt.id} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            setSelectedCashPointId(pt.id);
+                          }}
+                          className={`w-full text-left p-3 rounded-xl border transition-all ${
+                            selectedCashPointId === pt.id
+                              ? 'border-gold/60 bg-gradient-to-b from-[#140407] to-black'
+                              : 'border-slate-800 bg-black/40 hover:border-slate-600'
+                          } ${pt.mapsUrl ? 'pr-14' : ''}`}
+                        >
+                          <span className="flex items-start gap-2.5">
+                            <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${selectedCashPointId === pt.id ? 'text-gold' : 'text-slate-500'}`} />
+                            <span className="min-w-0">
+                              <span className="block font-marcellus text-sm text-cream">{pt.name}</span>
+                              {pt.address && <span className="block text-[11px] text-slate-400 mt-0.5">{pt.address}</span>}
+                              {pt.hours && <span className="block text-[11px] text-slate-500 mt-0.5">{pt.hours}</span>}
+                            </span>
+                          </span>
+                        </button>
+                        {pt.mapsUrl && (
+                          <a
+                            href={pt.mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="absolute right-3 top-3 text-[11px] text-gold/80 underline underline-offset-2 hover:text-gold"
+                          >
+                            Maps
+                          </a>
+                        )}
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-[11px] text-slate-300 p-2.5 rounded-lg bg-black/40 border border-slate-800">
+                      Tu entrada queda <strong className="text-cream">reservada {CASH_EXPIRY_HOURS} horas</strong>. Acércate al local con tu cédula,
+                      paga <strong className="text-cream">{formatMoney(amountDue, currency)}</strong> en efectivo y se activa con su QR. Si no pagas
+                      a tiempo, la reserva se libera.
+                    </p>
                   </div>
                 )}
 
@@ -1913,14 +2058,14 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <button
                     type="submit"
                     id="ticket-submit-payment-btn"
-                    disabled={isProcessing || soldOutForMe || (!fullyCoveredBySaldo && paymentMethod === 'transfer' && bankAccounts.length === 0) || !!cardPendingTicket}
+                    disabled={isProcessing || soldOutForMe || (!fullyCoveredBySaldo && paymentMethod === 'transfer' && bankAccounts.length === 0) || (!fullyCoveredBySaldo && paymentMethod === 'cash' && !selectedCashPoint) || !!cardPendingTicket}
                     className={`w-full sm:w-auto px-8 py-3.5 bg-[#1f0509] hover:bg-[#320810] border border-red-900 hover:border-slate-300 text-slate-100 font-marcellus text-xs font-extrabold uppercase tracking-widest rounded-xl flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 ${cardPendingTicket ? 'hidden' : ''}`}
                   >
                     {isProcessing ? (
                       <>
                         <div className="w-4 h-4 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" />
                         <span>
-                          {fullyCoveredBySaldo ? 'Registrando tu compra...' : paymentMethod === 'card' ? 'Preparando pago...' : 'Registrando tu compra...'}
+                          {fullyCoveredBySaldo ? 'Registrando tu compra...' : paymentMethod === 'card' ? 'Preparando pago...' : paymentMethod === 'cash' ? 'Reservando...' : 'Registrando tu compra...'}
                         </span>
                       </>
                     ) : (
@@ -1931,6 +2076,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                             ? 'Confirmar Compra con Saldo 403'
                             : paymentMethod === 'card'
                             ? 'Continuar al Pago'
+                            : paymentMethod === 'cash'
+                            ? 'Reservar · Pagar en efectivo'
                             : 'Ya Transferí, Confirmar Compra'}
                         </span>
                       </>
@@ -2001,11 +2148,13 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
               <div>
                 <span className="text-xs font-marcellus text-red-400 uppercase tracking-widest block mb-1">
-                  {cardApproved ? '// PAGO APROBADO' : '// COMPRA EN VERIFICACIÓN'}
+                  {cardApproved ? '// PAGO APROBADO' : completedTicket.cashPointId ? '// RESERVA EN EFECTIVO' : '// COMPRA EN VERIFICACIÓN'}
                 </span>
                 <h3 className="font-marcellus text-2xl sm:text-3xl font-black text-slate-100">
                   {cardApproved
                     ? '¡Tu entrada ya está activa!'
+                    : completedTicket.cashPointId
+                    ? 'Paga en efectivo en el local'
                     : 'Envía tu comprobante'}
                 </h3>
                 <p className="text-xs text-slate-400 max-w-md mx-auto mt-2">
@@ -2013,6 +2162,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     ? 'Tu Saldo 403 cubrió el total de esta compra — tu pase digital ya está listo, con su código y QR activos.'
                     : cardApproved
                     ? 'Tu pago con tarjeta fue aprobado por dLocal Go — tu pase digital ya está listo, con su código y QR activos.'
+                    : completedTicket.cashPointId
+                    ? `Tu entrada quedó reservada. Paga ${formatMoney(completedTicket.totalPrice, completedTicket.currency)} en efectivo antes del ${cashDeadline(completedTicket).toLocaleString('es-EC', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} y se activa al instante.`
                     : 'Tu compra quedó registrada. Envía la captura de tu transferencia por WhatsApp y activamos tu entrada apenas la revisemos.'}
                 </p>
               </div>
@@ -2024,7 +2175,32 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
               {/* Envío del comprobante por WhatsApp — acelera la verificación.
                  No aplica a pagos con tarjeta: esos ya quedaron aprobados
                  directamente por dLocal Go, no hay nada que verificar. */}
-              {!cardApproved && (
+              {!cardApproved && completedTicket.cashPointId && (() => {
+                const pt = cashPoints.find(p => p.id === completedTicket.cashPointId);
+                if (!pt) return null;
+                return (
+                  <div className="max-w-md mx-auto text-left p-4 rounded-xl border border-gold/30 bg-gradient-to-b from-[#140407] to-black">
+                    <p className="text-[10px] uppercase tracking-[0.3em] text-gold/80 mb-1.5">Dónde pagar</p>
+                    <p className="font-marcellus text-base text-cream flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-gold" /> {pt.name}
+                    </p>
+                    {pt.address && <p className="text-xs text-slate-400 mt-1 ml-6">{pt.address}</p>}
+                    {pt.hours && <p className="text-xs text-slate-500 mt-0.5 ml-6">{pt.hours}</p>}
+                    {pt.mapsUrl && (
+                      <a
+                        href={pt.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 ml-6 inline-block text-xs text-gold/80 underline underline-offset-2 hover:text-gold"
+                      >
+                        Ver en Google Maps
+                      </a>
+                    )}
+                    <p className="text-[11px] text-slate-400 mt-3">Lleva tu cédula. Di tu nombre en caja y listo.</p>
+                  </div>
+                );
+              })()}
+              {!cardApproved && !completedTicket.cashPointId && (
                 <div className="max-w-md mx-auto">
                   <a
                     href={buildWhatsAppProofLink(completedTicket, selectedBankAccount?.bankName)}
@@ -2105,7 +2281,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   <div className="absolute inset-0 bg-gradient-to-r from-red-600/10 via-slate-500/10 to-red-600/10 animate-pulse" />
                   <QrCode className="w-28 h-28 text-slate-500 opacity-40 drop-shadow-[0_0_12px_rgba(232,207,143,0.3)]" />
                   <span className="mt-2 text-[9px] font-mono-code text-slate-400 tracking-widest uppercase">
-                    {cardApproved ? 'ACTIVO' : 'SE ACTIVA AL APROBAR TU TRANSFERENCIA'}
+                    {cardApproved ? 'ACTIVO' : completedTicket.cashPointId ? 'SE ACTIVA AL PAGAR EN EL LOCAL' : 'SE ACTIVA AL APROBAR TU TRANSFERENCIA'}
                   </span>
                 </div>
 

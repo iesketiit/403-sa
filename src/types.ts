@@ -138,6 +138,8 @@ export interface PurchasedTicket {
   status: 'pending_verification' | 'valid' | 'used' | 'rejected';
   transferBank?: 'pichincha' | 'otro';
   bankAccountId?: string;
+  /** Reserva para pagar en efectivo en este local (24 h para pagar). */
+  cashPointId?: string;
   // Referencia de pago del comprador (ej. 403-K7M2) — la pone el servidor.
   paymentReference?: string;
   // Comprobante de transferencia subido desde la web (bucket privado).
@@ -208,6 +210,17 @@ export interface TicketUpgrade {
   receiptUploadedAt?: string;
   expiredAt?: string;
   createdAt: string;
+}
+
+/** Local habilitado para pagar en efectivo (se configura en King). */
+export interface CashPoint {
+  id: string;
+  eventId: string;
+  name: string;
+  address?: string;
+  hours?: string;
+  mapsUrl?: string;
+  displayOrder: number;
 }
 
 export interface BankAccount {

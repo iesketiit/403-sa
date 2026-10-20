@@ -79,7 +79,7 @@ export const LegalFooterBar: React.FC<LegalFooterBarProps> = ({ onNavigate }) =>
           </a>
         </div>
         <p className="text-slate-600 text-center">
-          CUATROCIENTOSTRES 403 EVENTS S.A.S. (RUC 0491535057001) · 403 Events LLC — New York City, New York,
+          403 Events LLC — New York City, New York,
           United States
         </p>
       </div>

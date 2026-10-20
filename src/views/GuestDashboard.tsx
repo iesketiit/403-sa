@@ -45,9 +45,10 @@ import { UncensoredStyles, useUncensoredFont } from '../utils/uncensoredEffects'
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
 import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { buildGoogleMapsUrl, buildAppleMapsUrl } from '../utils/maps';
-import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CityBlogPost, TicketUpgrade, WaitlistEntry, TierAvailability, EventCharacter, MyPurchasePass } from '../types';
-import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, generateReferralCode, refreshUser, getCityBlogPosts, isTransferStale, getMyUpgrades, getMyWaitlist, getTierAvailability, leaveWaitlist, getEventCharacters, getMyCharacterId, getMyPurchasePasses } from '../utils/api';
+import { UserAccount, EventConfig, PurchasedTicket, CompanionData, ScreenView, BankAccount, CashPoint, CityBlogPost, TicketUpgrade, WaitlistEntry, TierAvailability, EventCharacter, MyPurchasePass } from '../types';
+import { getPurchasedTickets, updateProfile, changePassword, getBankAccounts, getCashPoints, generateReferralCode, refreshUser, getCityBlogPosts, isTransferStale, getMyUpgrades, getMyWaitlist, getTierAvailability, leaveWaitlist, getEventCharacters, getMyCharacterId, getMyPurchasePasses } from '../utils/api';
 import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
+import { CashReservationInfo } from '../components/CashReservationInfo';
 import { formatMoney } from '../utils/money';
 import { sound } from '../utils/soundEngine';
 import { useEventLocation } from '../utils/useEventLocation';
@@ -107,6 +108,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // "en verificación" (antes era una sola cuenta fija para todos los
   // eventos, sin importar cuál eligió el comprador al pagar).
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [cashPoints, setCashPoints] = useState<CashPoint[]>([]);
 
   // Pases que ya mostraron su animación de "sello de aprobado" — se
   // guardan por navegador para que solo se vea una vez por pase.
@@ -123,6 +125,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
 
   useEffect(() => {
     getBankAccounts(eventConfig.id).then(setBankAccounts);
+    getCashPoints(eventConfig.id).then(setCashPoints);
   }, [eventConfig.id]);
 
   // Blog propio de esta ciudad — posts administrados desde King, con la
@@ -545,7 +548,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
       !allTiers.find(x => x.id === t.ticketTier)?.isGroupTier &&
       (t.status === 'valid' ||
         t.status === 'used' ||
-        (t.status === 'pending_verification' && !!t.bankAccountId && !isTransferStale(t)))
+        (t.status === 'pending_verification' && (!!t.bankAccountId || !!t.cashPointId) && !isTransferStale(t)))
   );
   const totalTicketsBought = activeTickets.reduce((acc, t) => acc + t.quantity, 0);
   // Con pase de King puede seguir comprando aunque ya tenga 3.
@@ -559,8 +562,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // una compra, solo una tarjeta que no pasó.
   const visibleTickets = userTickets.filter(
     t =>
-      (t.status !== 'pending_verification' || !!t.bankAccountId) &&
-      !(t.status === 'rejected' && !t.bankAccountId && !t.saldo403Applied)
+      (t.status !== 'pending_verification' || !!t.bankAccountId || !!t.cashPointId) &&
+      !(t.status === 'rejected' && !t.bankAccountId && !t.cashPointId && !t.saldo403Applied)
   );
   const isBuyingCompanionTicket = totalTicketsBought >= 1 && totalTicketsBought < 3 && !hasPurchasePass;
 
@@ -1085,6 +1088,14 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                           {primary.paymentReference ? ` ${primary.paymentReference}` : ''}.
                         </p>
                       )}
+                      {!primary.bankAccountId && primary.cashPointId && (primary.expiredAt || isTransferStale(primary)) && (
+                        <p className="mb-3 p-3 rounded-lg bg-red-950/30 border border-red-900/40 text-[11px] text-red-200">
+                          Esta reserva en efectivo venció: pasaron 24 horas sin pagar en el local. Puedes volver a comprar si aún hay cupos.
+                        </p>
+                      )}
+                      {primary.status === 'pending_verification' && !primary.bankAccountId && primary.cashPointId && !isTransferStale(primary) && (
+                        <CashReservationInfo ticket={primary} cashPoints={cashPoints} people={tickets.length} />
+                      )}
 
                       {primary.status === 'pending_verification' && primary.bankAccountId && !isTransferStale(primary) && (
                         <div className="mb-3 space-y-2">
@@ -1226,9 +1237,15 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                           transferiste, escríbenos por WhatsApp con tu referencia
                           {ticket.paymentReference ? ` ${ticket.paymentReference}` : ''}.
                         </p>
+                      ) : ticket.cashPointId && (ticket.expiredAt || isTransferStale(ticket)) ? (
+                        <p className="p-3 rounded-lg bg-red-950/30 border border-red-900/40 text-[11px] text-red-200">
+                          Esta reserva en efectivo venció: pasaron 24 horas sin pagar en el local. Puedes volver a comprar si aún hay cupos.
+                        </p>
                       ) : ticket.status === 'pending_verification' ? (
                         <>
-                          {ticket.bankAccountId ? (
+                          {ticket.cashPointId && !ticket.bankAccountId ? (
+                            <CashReservationInfo ticket={ticket} cashPoints={cashPoints} people={ticket.quantity} />
+                          ) : ticket.bankAccountId ? (
                             /* Compra por transferencia — muestra los datos de
                                la cuenta que el comprador eligió al pagar. */
                             (() => {

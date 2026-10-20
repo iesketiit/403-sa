@@ -30,17 +30,20 @@ import confetti from 'canvas-confetti';
 import { Countdown } from '../components/Countdown';
 import { TicketGatewayModal } from '../components/TicketGatewayModal';
 import { TransferReceiptUploader } from '../components/TransferReceiptUploader';
+import { CashReservationInfo } from '../components/CashReservationInfo';
 import { TicketCardSkeleton } from '../components/Skeleton';
 import { DigitalPassModal, PassData } from '../components/DigitalPassModal';
 import { GroupGuestsModal, isPlaceholderHolder } from '../components/GroupGuestsModal';
 import { generateGoogleCalendarUrl, downloadIcsFile } from '../utils/calendar';
-import { UserAccount, EventConfig, PurchasedTicket, PromoterCourtesy, ScreenView, BankAccount } from '../types';
+import { UserAccount, EventConfig, PurchasedTicket, PromoterCourtesy, ScreenView, BankAccount, CashPoint } from '../types';
 import { 
   getPurchasedTickets, 
   addPromoterCourtesy, 
   getPromoterCourtesies,
   refreshUser,
   getBankAccounts,
+  getCashPoints,
+  isTransferStale,
   getMyPurchasePasses,
 } from '../utils/api';
 import { sound } from '../utils/soundEngine';
@@ -94,6 +97,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
   const eventConfig = useEventLocation(rawEventConfig, currentUser.id);
   // Cuentas bancarias de este evento — igual que en GuestDashboard.
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [cashPoints, setCashPoints] = useState<CashPoint[]>([]);
   // Localidades exclusivas en las que King le dio pase de compra.
   const [passTierIds, setPassTierIds] = useState<string[]>([]);
   useEffect(() => {
@@ -103,6 +107,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
 
   useEffect(() => {
     getBankAccounts(eventConfig.id).then(setBankAccounts);
+    getCashPoints(eventConfig.id).then(setCashPoints);
   }, [eventConfig.id]);
 
   // Navigation tabs: Guest tabs + Arcontes panel
@@ -1029,7 +1034,16 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           ? `${group.length} personas`
           : `${ticket.quantity} ${ticket.quantity === 1 ? 'entrada' : 'entradas'}`}
       </p>
-      {ticket.status === 'pending_verification' && (() => {
+      {ticket.status === 'pending_verification' && ticket.cashPointId && !ticket.bankAccountId && (
+        isTransferStale(ticket) ? (
+          <p className="p-3 rounded-lg bg-red-950/30 border border-red-900/40 text-[11px] text-red-200">
+            Esta reserva en efectivo venció: pasaron 24 horas sin pagar en el local.
+          </p>
+        ) : (
+          <CashReservationInfo ticket={ticket} cashPoints={cashPoints} people={isGroup ? group.length : ticket.quantity} />
+        )
+      )}
+      {ticket.status === 'pending_verification' && !(ticket.cashPointId && !ticket.bankAccountId) && (() => {
         const acc = bankAccounts.find(a => a.id === ticket.bankAccountId) ?? bankAccounts[0];
         if (!acc) return null;
         return (

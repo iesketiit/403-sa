@@ -36,7 +36,7 @@ export const LegalLayout: React.FC<LegalLayoutProps> = ({ title, lastUpdated, on
 
         <div className="mt-14 pt-6 border-t border-slate-800 text-[11px] text-slate-500 space-y-1">
           <p className="font-marcellus text-slate-400">
-            CUATROCIENTOSTRES 403 EVENTS S.A.S. (RUC 0491535057001) · 403 Events LLC — New York City, New York,
+            403 Events LLC — New York City, New York,
             United States
           </p>
           <p className="flex flex-wrap items-center gap-x-1">

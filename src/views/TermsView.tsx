@@ -15,9 +15,8 @@ export const TermsView: React.FC<Props> = ({ onNavigate }) => (
   <LegalLayout title="Términos de Solicitud y Compra" lastUpdated={TERMS_VERSION} onNavigate={onNavigate}>
     <p>
       <strong className="text-slate-100">Identificación legal:</strong> estos Términos y Condiciones son
-      emitidos por <strong className="text-slate-100">CUATROCIENTOSTRES 403 EVENTS S.A.S.</strong>, RUC{' '}
-      <strong className="text-slate-100">0491535057001</strong>, en conjunto con 403 Events LLC (New York
-      City, New York, United States) — ambas entidades operan la marca 403 de forma conjunta.
+      emitidos por <strong className="text-slate-100">403 Events LLC</strong> (New York City, New York,
+      United States), que opera la marca 403.
     </p>
 
     <H2>Solicitud y aprobación</H2>
