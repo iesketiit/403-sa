@@ -6,6 +6,10 @@ import { sound } from '../utils/soundEngine';
 // Si la persona le escribe PRIMERO, los avisos que le lleguen después ya
 // no son "chats nuevos" para WhatsApp y el número no se restringe.
 export const WA_NOTICES_NUMBER = '13613197482';
+// El número de avisos fue bloqueado por WhatsApp: el botón se oculta en toda
+// la web. Para volver a mostrarlo (con un número nuevo): poner false y
+// cambiar WA_NOTICES_NUMBER.
+const WHATSAPP_OFF = true;
 
 export const buildOptInLink = (firstName?: string) =>
   `https://wa.me/${WA_NOTICES_NUMBER}?text=${encodeURIComponent(
@@ -30,7 +34,7 @@ export const WhatsAppOptIn: React.FC<WhatsAppOptInProps> = ({ firstName, variant
     }
   });
 
-  if (hidden) return null;
+  if (WHATSAPP_OFF || hidden) return null;
 
   const done = () => {
     try {

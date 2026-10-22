@@ -3,13 +3,11 @@ import { supabase } from '../utils/supabaseClient';
 
 // Acceso en vivo (el día del evento): la persona deja nombre, Instagram y
 // número, acepta que es mayor de edad y manda la solicitud. El curador la ve
-// al instante; si la acepta, el bot le escribe por WhatsApp con su radicado.
+// al instante; si la acepta, su radicado aparece AQUÍ MISMO en la pantalla
+// (la página revisa sola cada pocos segundos). Ya no se manda por WhatsApp.
 // Página aparte y liviana (sin animaciones ni sonido) para que abra rápido
 // con poca señal.
 
-// Mismo número que manda los avisos automáticos de 403. Si la persona le
-// escribe primero, la respuesta le llega como chat ya abierto.
-const WA_BOT_NUMBER = '13613197482';
 
 const BG = '#050203';
 const WINE = '#722F37';
@@ -40,7 +38,7 @@ const ERRORS: Record<string, string> = {
   ADULT_REQUIRED: 'Debes confirmar que eres mayor de edad.',
   INVALID_NAME: 'Escribe tu nombre completo.',
   INVALID_INSTAGRAM: 'Escribe tu usuario de Instagram (solo letras, números, punto y guion bajo).',
-  INVALID_PHONE: 'Revisa tu número de WhatsApp.',
+  INVALID_PHONE: 'Revisa tu número de celular.',
   BUSY: 'Hay muchas solicitudes en este momento. Intenta de nuevo en un minuto.',
 };
 
@@ -57,7 +55,9 @@ interface Sent {
   id: string;
   status: 'pending' | 'accepted' | 'rejected' | 'paid';
   existing: boolean;
-  waLink: string;
+  /** Código secreto de esta solicitud: solo con él se ve el radicado. */
+  token?: string;
+  radicado?: string | null;
 }
 
 export const EnvivoView: React.FC = () => {
@@ -80,6 +80,32 @@ export const EnvivoView: React.FC = () => {
     }
   });
   const startedAt = useRef(Date.now());
+
+  // Mientras espera, se revisa sola cada 8 s: al aceptarla aparece el
+  // radicado en pantalla.
+  useEffect(() => {
+    if (!sent?.token || sent.status === 'rejected' || sent.status === 'paid') return;
+    let alive = true;
+    const check = async () => {
+      const { data, error: err } = await supabase.rpc('envivo_my_status', { p_id: sent.id, p_token: sent.token });
+      if (!alive || err || !data) return;
+      const d = data as { status: Sent['status']; radicado: string | null };
+      if (d.status === sent.status && (d.radicado ?? null) === (sent.radicado ?? null)) return;
+      const next: Sent = { ...sent, status: d.status, radicado: d.radicado };
+      setSent(next);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* sin almacenamiento */
+      }
+    };
+    check();
+    const t = setInterval(check, 8000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [sent]);
 
   useEffect(() => {
     document.title = 'Acceso en vivo · 403';
@@ -143,18 +169,14 @@ export const EnvivoView: React.FC = () => {
     setBusy(false);
     if (err || !data) return setError(errorText(err));
 
-    const res = data as { id: string; status: Sent['status']; existing: boolean };
-    const text = `Hola 403, mi nombre es ${name.trim()} y quiero recibir mi respuesta por aquí 🖤`;
-    const waLink = `https://wa.me/${WA_BOT_NUMBER}?text=${encodeURIComponent(text)}`;
-    const next: Sent = { id: res.id, status: res.status, existing: res.existing, waLink };
+    const res = data as { id: string; status: Sent['status']; existing: boolean; token?: string };
+    const next: Sent = { id: res.id, status: res.status, existing: res.existing, token: res.token, radicado: null };
     setSent(next);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {
       /* sin almacenamiento: no pasa nada */
     }
-    // Abre WhatsApp ya escrito. Si el navegador lo bloquea, queda el botón.
-    if (!res.existing || res.status === 'pending') window.location.href = waLink;
   };
 
   const startOver = () => {
@@ -210,25 +232,48 @@ export const EnvivoView: React.FC = () => {
                 <p className="text-lg" style={{ color: GOLD }}>
                   {sent.existing ? 'Tu solicitud ya está en revisión' : 'Solicitud enviada'}
                 </p>
-                <p className="text-sm mt-3 leading-relaxed" style={{ color: `${CREAM}b3` }}>
-                  Envía el mensaje de WhatsApp para recibir tu respuesta por ahí. Si te aceptan, te llegará un{' '}
-                  <strong style={{ color: CREAM }}>radicado</strong>: sin ese número no puedes comprar tu entrada.
-                </p>
-                <a
-                  href={sent.waLink}
-                  className="mt-6 block w-full rounded-lg py-3.5 text-sm font-semibold tracking-[0.25em] uppercase"
-                  style={{ background: WINE, color: CREAM }}
-                >
-                  Abrir WhatsApp
-                </a>
+                {sent.token ? (
+                  <>
+                    <p className="text-sm mt-3 leading-relaxed" style={{ color: `${CREAM}b3` }}>
+                      <strong style={{ color: CREAM }}>No cierres esta página.</strong> Si te aceptan, aquí mismo aparecerá tu{' '}
+                      <strong style={{ color: CREAM }}>radicado</strong>: sin ese número no puedes comprar tu entrada.
+                    </p>
+                    <p className="text-[11px] mt-5 tracking-[0.3em] uppercase animate-pulse" style={{ color: `${GOLD}aa` }}>
+                      Esperando respuesta…
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm mt-3 leading-relaxed" style={{ color: `${CREAM}b3` }}>
+                    Ya habías enviado tu solicitud desde otro celular o navegador. Tu radicado aparece solo en la pantalla
+                    donde la enviaste: ábrela ahí.
+                  </p>
+                )}
               </>
             )}
             {sent.status === 'accepted' && (
               <>
-                <p className="text-lg" style={{ color: GOLD }}>Ya fuiste aceptado</p>
-                <p className="text-sm mt-3 leading-relaxed" style={{ color: `${CREAM}b3` }}>
-                  Revisa tu WhatsApp: ahí está tu radicado. Acércate a caja y compra tu entrada en efectivo.
-                </p>
+                <p className="text-lg" style={{ color: GOLD }}>Fuiste aceptado</p>
+                {sent.radicado ? (
+                  <>
+                    <p className="text-[11px] mt-5 tracking-[0.35em] uppercase" style={{ color: `${CREAM}99` }}>
+                      Tu radicado
+                    </p>
+                    <p
+                      className="mt-2 text-5xl tracking-[0.25em]"
+                      style={{ fontFamily: "'Cinzel', serif", color: CREAM }}
+                    >
+                      {sent.radicado}
+                    </p>
+                    <p className="text-sm mt-5 leading-relaxed" style={{ color: `${CREAM}b3` }}>
+                      Toma captura de esta pantalla. Acércate a caja, muestra tu radicado y compra tu entrada en efectivo.
+                      No se lo compartas a nadie.
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm mt-3 leading-relaxed" style={{ color: `${CREAM}b3` }}>
+                    Tu radicado aparece solo en la pantalla donde enviaste la solicitud. Ábrela desde ese celular.
+                  </p>
+                )}
               </>
             )}
             {sent.status === 'paid' && (
@@ -321,7 +366,7 @@ export const EnvivoView: React.FC = () => {
 
             <div>
               <label className="block text-[11px] tracking-[0.25em] uppercase mb-2" style={{ color: `${CREAM}99` }}>
-                Tu WhatsApp
+                Tu celular
               </label>
               <div className="flex gap-2">
                 <select
@@ -393,7 +438,7 @@ export const EnvivoView: React.FC = () => {
               {busy ? 'Enviando…' : 'Enviar solicitud'}
             </button>
             <p className="text-center text-[11px] leading-relaxed pt-1" style={{ color: `${CREAM}66` }}>
-              Al enviar se abrirá WhatsApp con un mensaje listo. Solo tienes que enviarlo.
+              Después de enviar, deja esta página abierta: tu respuesta aparece aquí.
             </p>
           </form>
         )}

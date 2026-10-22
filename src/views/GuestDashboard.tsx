@@ -984,7 +984,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                     >
                       <p className="text-[11px] text-[#d8c7a3] font-mono-code">
                         Lista de espera · {tierName}
-                        {w.availability?.waitlistPosition ? ` · eres el #${w.availability.waitlistPosition}` : ''}. Te avisamos por WhatsApp si se libera un cupo.
+                        {w.availability?.waitlistPosition ? ` · eres el #${w.availability.waitlistPosition}` : ''}. Te avisamos por correo si se libera un cupo.
                       </p>
                       <button
                         onClick={async () => {

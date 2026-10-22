@@ -666,7 +666,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
         if (av.available < seatsRequested) {
           setErrorMsg(
             av.available === 0
-              ? `La localidad "${currentTierInfo.name}" está agotada. Únete a la lista de espera y te avisamos por WhatsApp si se libera un cupo.`
+              ? `La localidad "${currentTierInfo.name}" está agotada. Únete a la lista de espera y te avisamos por correo si se libera un cupo.`
               : `Solo quedan ${av.available} entrada${av.available === 1 ? '' : 's'} de "${currentTierInfo.name}".`
           );
           sound.playGlitch();
@@ -1180,7 +1180,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                               {availability.waitlistStatus === 'waiting' ? (
                                 <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-black/50 border border-[#a08d6f]/40">
                                   <span className="text-[11px] text-[#d8c7a3] font-mono-code">
-                                    Estás #{availability.waitlistPosition ?? '—'} en la lista de espera. Te avisamos por WhatsApp.
+                                    Estás #{availability.waitlistPosition ?? '—'} en la lista de espera. Te avisamos por correo.
                                   </span>
                                   <button
                                     type="button"
