@@ -1,4 +1,35 @@
-import { supabase } from './supabaseClient';
+import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabaseClient';
+
+// Lectura pública con plan B: si el cliente de Supabase tarda (a veces se
+// queda esperando la sesión, sobre todo en celulares con poca señal o justo
+// después de cambiar la contraseña), se pide directo a la API pública, sin
+// sesión. Solo para tablas que cualquiera puede leer.
+async function publicSelect<T>(
+  viaClient: () => PromiseLike<{ data: T[] | null; error: unknown }>,
+  restPath: string,
+  ms = 5000
+): Promise<T[] | null> {
+  const timeout = new Promise<'timeout'>(r => setTimeout(() => r('timeout'), ms));
+  try {
+    const res = await Promise.race([viaClient(), timeout]);
+    if (res !== 'timeout' && !res.error && res.data) return res.data;
+  } catch {
+    // sigue al plan B
+  }
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 10000);
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/${restPath}`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+      signal: ctrl.signal,
+    });
+    clearTimeout(t);
+    if (!resp.ok) return null;
+    return (await resp.json()) as T[];
+  } catch {
+    return null;
+  }
+}
 import { formatMoney } from './money';
 import { stripSpaces } from './sanitize';
 import {
@@ -867,27 +898,29 @@ const mapBankAccount = (row: any): BankAccount => ({
 // Cuentas bancarias configuradas para este evento — el comprador elige cuál
 // le facilita más. Ya no es una sola cuenta fija para todos los eventos.
 export const getBankAccounts = async (eventId: string): Promise<BankAccount[]> => {
-  const { data, error } = await supabase
-    .from('event_bank_accounts')
-    .select('*')
-    .eq('event_id', eventId)
-    .order('display_order', { ascending: true });
-  if (error || !data) return [];
-  return data.map(mapBankAccount);
+  const data = await publicSelect<any>(
+    () => supabase.from('event_bank_accounts').select('*').eq('event_id', eventId).order('display_order', { ascending: true }),
+    `event_bank_accounts?select=*&event_id=eq.${encodeURIComponent(eventId)}&order=display_order.asc`
+  );
+  return (data ?? []).map(mapBankAccount);
 };
 
 // Locales habilitados para pagar en efectivo en este evento (King → Eventos).
 // Si el SQL aún no se corrió o no hay locales, devuelve [] y la web no
 // muestra el botón de efectivo.
 export const getCashPoints = async (eventId: string): Promise<CashPoint[]> => {
-  const { data, error } = await supabase
-    .from('cash_points')
-    .select('id, event_id, name, address, hours, maps_url, display_order')
-    .eq('event_id', eventId)
-    .eq('active', true)
-    .order('display_order', { ascending: true })
-    .order('name', { ascending: true });
-  if (error || !data) return [];
+  const data = await publicSelect<any>(
+    () =>
+      supabase
+        .from('cash_points')
+        .select('id, event_id, name, address, hours, maps_url, display_order')
+        .eq('event_id', eventId)
+        .eq('active', true)
+        .order('display_order', { ascending: true })
+        .order('name', { ascending: true }),
+    `cash_points?select=id,event_id,name,address,hours,maps_url,display_order&event_id=eq.${encodeURIComponent(eventId)}&active=eq.true&order=display_order.asc,name.asc`
+  );
+  if (!data) return [];
   return data.map((r: any) => ({
     id: r.id,
     eventId: r.event_id,

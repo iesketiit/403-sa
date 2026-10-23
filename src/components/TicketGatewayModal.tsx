@@ -227,6 +227,8 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   // cuál le facilita más (ya no es una sola cuenta fija para todos).
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>('');
+  // Para volver a pedir las cuentas si no cargaron (botón "Reintentar").
+  const [accountsRetry, setAccountsRetry] = useState(0);
   // Locales donde se puede pagar en efectivo (King → Eventos). Sin locales
   // activos, el botón "Efectivo" no aparece.
   const [cashPoints, setCashPoints] = useState<CashPoint[]>([]);
@@ -413,17 +415,29 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || !eventId) return;
+    let alive = true;
     setLoadingAccounts(true);
-    getBankAccounts(eventId).then(accounts => {
-      setBankAccounts(accounts);
-      setSelectedBankAccountId(prev => prev || accounts[0]?.id || '');
-      setLoadingAccounts(false);
-    });
-    getCashPoints(eventId).then(points => {
-      setCashPoints(points);
-      setSelectedCashPointId(prev => (points.some(p => p.id === prev) ? prev : points[0]?.id || ''));
-    });
-  }, [isOpen, eventId]);
+    getBankAccounts(eventId)
+      .then(accounts => {
+        if (!alive) return;
+        setBankAccounts(accounts);
+        setSelectedBankAccountId(prev => prev || accounts[0]?.id || '');
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setLoadingAccounts(false);
+      });
+    getCashPoints(eventId)
+      .then(points => {
+        if (!alive) return;
+        setCashPoints(points);
+        setSelectedCashPointId(prev => (points.some(p => p.id === prev) ? prev : points[0]?.id || ''));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isOpen, eventId, accountsRetry]);
   // Si el evento se queda sin locales, vuelve a transferencia.
   useEffect(() => {
     if (cashPoints.length === 0 && paymentMethod === 'cash') setPaymentMethod('transfer');
@@ -1879,9 +1893,16 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   )}
 
                   {!loadingAccounts && bankAccounts.length === 0 && (
-                    <p className="text-xs text-red-400 font-mono-code p-3 rounded-lg bg-red-950/30 border border-red-900/40">
-                      Este evento todavía no tiene cuentas bancarias configuradas. Contacta al equipo de 403.
-                    </p>
+                    <div className="text-xs text-red-300 font-mono-code p-3 rounded-lg bg-red-950/30 border border-red-900/40 space-y-2">
+                      <p>No pudimos cargar las cuentas para transferir. Revisa tu señal y vuelve a intentar.</p>
+                      <button
+                        type="button"
+                        onClick={() => setAccountsRetry(n => n + 1)}
+                        className="px-3 py-1.5 rounded-md border border-red-700/60 text-red-100 hover:bg-red-900/40"
+                      >
+                        Reintentar
+                      </button>
+                    </div>
                   )}
 
                   {!loadingAccounts && bankAccounts.length > 1 && (
