@@ -78,7 +78,8 @@ export const SecretSessionLanding: React.FC<Props> = ({ eventConfig, onNavigate 
   usePoppinsFont();
   const reduce = useReducedMotion();
   const d = getCityLandingData(eventConfig);
-  const tiers = eventConfig.ticketTiers ?? [];
+  // Las agotadas (marcadas en King) van al final.
+  const tiers = [...(eventConfig.ticketTiers ?? [])].sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut));
   const hasLineup = eventConfig.lineup.length > 0;
 
   const goRequest = () => {
@@ -386,8 +387,18 @@ export const SecretSessionLanding: React.FC<Props> = ({ eventConfig, onNavigate 
               </h3>
               <div className="grid sm:grid-cols-2 gap-4">
                 {tiers.map((tier, i) => (
-                  <motion.div key={tier.id} {...fadeUp(i * 0.1)} className="p-5 border border-white/10 bg-black">
-                    <p className="uncensored-headline text-2xl sm:text-3xl text-[#FCF8F0]">{tier.name.toUpperCase()}</p>
+                  <motion.div
+                    key={tier.id}
+                    {...fadeUp(i * 0.1)}
+                    className={`p-5 border ${tier.soldOut ? 'border-[#722F37] bg-[#722F37]/25' : 'border-white/10 bg-black'}`}
+                  >
+                    <p
+                      className={`uncensored-headline text-2xl sm:text-3xl ${
+                        tier.soldOut ? 'text-[#c25a66] line-through decoration-[#722F37] decoration-2' : 'text-[#FCF8F0]'
+                      }`}
+                    >
+                      {tier.name.toUpperCase()}
+                    </p>
                     {tier.soldOut && (
                       <p className="landing-body text-[10px] font-bold tracking-[0.3em] text-[#FCF8F0] bg-[#722F37] inline-block px-2 py-1 mt-2 uppercase">
                         Agotado

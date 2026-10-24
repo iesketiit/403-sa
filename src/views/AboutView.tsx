@@ -130,13 +130,22 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate, onSelectEvent 
                       )}
                       {ev.tiers && ev.tiers.length > 0 && (
                         <div className="grid gap-1.5">
-                          {ev.tiers.map(t => (
+                          {[...ev.tiers].sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut)).map(t => (
                             <div
                               key={t.id}
-                              className="flex items-start justify-between gap-3 text-[11px] p-2 rounded-lg bg-black/40 border border-slate-900"
+                              className={`flex items-start justify-between gap-3 text-[11px] p-2 rounded-lg border ${
+                                t.soldOut ? 'bg-[#722F37]/25 border-[#722F37]' : 'bg-black/40 border-slate-900'
+                              }`}
                             >
                               <div>
-                                <span className="text-slate-300 font-marcellus">{t.name}</span>
+                                <span className={`font-marcellus ${t.soldOut ? 'text-[#c25a66] line-through' : 'text-slate-300'}`}>
+                                  {t.name}
+                                </span>
+                                {t.soldOut && (
+                                  <span className="ml-2 px-1.5 py-0.5 rounded bg-[#722F37] text-[9px] tracking-widest uppercase text-[#f6efe2]">
+                                    Agotado
+                                  </span>
+                                )}
                                 {t.perks && t.perks.length > 0 && (
                                   <ul className="mt-1 space-y-0.5">
                                     {t.perks.map((perk, i) => (

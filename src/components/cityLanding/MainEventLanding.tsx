@@ -48,7 +48,8 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
     transition: { duration: 0.6, delay: reduce ? 0 : delay },
   });
 
-  const tiers = eventConfig.ticketTiers ?? [];
+  // Las agotadas (marcadas en King) van al final.
+  const tiers = [...(eventConfig.ticketTiers ?? [])].sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut));
 
   const faq: { q: string; a: string }[] = [
     {
@@ -347,9 +348,19 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
                   <motion.div
                     key={tier.id}
                     {...fadeUp(i * 0.1)}
-                    className="p-5 sm:p-6 border border-[#722F37]/50 bg-black/60 hover:border-[#EDC677]/50 transition-colors"
+                    className={`p-5 sm:p-6 border transition-colors ${
+                      tier.soldOut
+                        ? 'border-[#722F37] bg-[#722F37]/25'
+                        : 'border-[#722F37]/50 bg-black/60 hover:border-[#EDC677]/50'
+                    }`}
                   >
-                    <p className="uncensored-headline text-2xl sm:text-3xl text-[#EDC677]">{tier.name.toUpperCase()}</p>
+                    <p
+                      className={`uncensored-headline text-2xl sm:text-3xl ${
+                        tier.soldOut ? 'text-[#c25a66] line-through decoration-[#722F37] decoration-2' : 'text-[#EDC677]'
+                      }`}
+                    >
+                      {tier.name.toUpperCase()}
+                    </p>
                     {tier.soldOut && (
                       <p className="landing-body text-[10px] font-bold tracking-[0.3em] text-[#FCF8F0] bg-[#722F37] inline-block px-2 py-1 mt-2 uppercase">
                         Agotado

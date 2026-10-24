@@ -1083,10 +1083,15 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     }}
                     className="w-full px-4 py-3.5 bg-black/70 border border-slate-700 focus:border-slate-400 rounded-xl text-sm text-slate-100 outline-none transition-all cursor-pointer"
                   >
-                    {activeTiers.map(t => {
+                    {/* Las agotadas (marcadas en King) van al final y en vino. */}
+                    {[...activeTiers].sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut)).map(t => {
                       const promo = autoPromos.find(p => autoPromoApplies(p, t.id));
                       return (
-                        <option key={t.id} value={t.id}>
+                        <option
+                          key={t.id}
+                          value={t.id}
+                          style={t.soldOut ? { color: '#c25a66', backgroundColor: '#2a0b10' } : undefined}
+                        >
                           {t.name} — {t.soldOut ? 'AGOTADO' : formatMoney(t.price, currency)}
                           {promo && !t.soldOut ? ` · ${autoPromoLabel(promo)}` : ''}
                         </option>
