@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { CreditCard, Lock, AlertTriangle } from 'lucide-react';
+import { CreditCard, Lock, AlertTriangle, MessageCircle } from 'lucide-react';
 import { EventConfig } from '../types';
 import { getMyPurchaseDeadline } from '../utils/api';
 import { formatMoney, formatPhaseDate } from '../utils/money';
@@ -135,12 +135,26 @@ export const PurchaseUrgencyBanner: React.FC<Props> = ({ eventConfig, onBuy }) =
           )}
 
           {expired ? (
-            <div className="p-4 rounded-xl border border-red-800 bg-red-950/40 text-sm text-red-200 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                Tu plazo para comprar venció. Si todavía quieres entrar, escríbenos al WhatsApp +1 707 380 6872 o por
-                Instagram @events.403.
-              </span>
+            <div className="p-4 rounded-xl border border-red-800 bg-red-950/40 text-sm text-red-200">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  Tu plazo para comprar venció. Si todavía quieres entrar, escríbenos al WhatsApp +1 707 380 6872 o por
+                  Instagram @events.403.
+                </span>
+              </div>
+              <a
+                href={`https://wa.me/17073806872?text=${encodeURIComponent(
+                  `Hola, mi plazo para comprar en 403${eventConfig.city ? ' ' + eventConfig.city : ''} venció y todavía quiero entrar.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => sound.playClick()}
+                className="mt-4 w-full min-h-[48px] px-6 py-3.5 rounded-md bg-[#722F37] hover:bg-[#8a3942] border border-red-400/40 text-white font-marcellus text-xs sm:text-sm font-bold tracking-[0.25em] uppercase flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(225,29,72,0.35)] transition-all"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Escribir por WhatsApp
+              </a>
             </div>
           ) : (
             <button
