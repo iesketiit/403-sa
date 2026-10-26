@@ -63,6 +63,7 @@ import { PrizeCodeBox } from '../components/PrizeCodeBox';
 import { AutoPromoBanner } from '../components/AutoPromoBanner';
 import { WhatsAppOptIn } from '../components/WhatsAppOptIn';
 import { PushOptIn } from '../components/PushOptIn';
+import { groupTitle, groupUnit, isGrupal } from '../utils/groupKind';
 
 // Registro local (por navegador) de qué pases ya mostraron la animación de
 // "sello" al pasar a válidos, para no repetirla en cada recarga de página.
@@ -876,7 +877,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
               const size = t.isGroupTier && t.groupSize ? t.groupSize : 0;
               const amount = size ? Math.floor(p.seatsLeft / size) : p.seatsLeft;
               if (amount < 1) return null;
-              const unit = size ? (amount === 1 ? 'palco' : 'palcos') : amount === 1 ? 'entrada' : 'entradas';
+              const unit = size ? groupUnit(t, amount) : amount === 1 ? 'entrada' : 'entradas';
               return (
                 <div
                   key={p.tierId}
@@ -888,7 +889,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                     </p>
                     <p className="font-marcellus text-lg text-slate-100 mt-1">
                       {t.name} · ${t.price}
-                      {size ? ` por palco (${size} personas)` : ''}
+                      {size ? ` por ${groupUnit(t)} (${size} personas)` : ''}
                     </p>
                     <p className="text-xs text-slate-400 mt-1">
                       Puedes comprar {amount} {unit} hasta el{' '}
@@ -1035,7 +1036,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                   {palcoCards.map(({ primary, tickets }) => {
                     // Mismo formato de grupo para Palco y para "tú + acompañantes"
                     // (cada persona con su QR) — solo cambia cómo se nombra.
-                    const isPalcoGroup = !!allTiers.find(t => t.id === primary.ticketTier)?.isGroupTier;
+                    const groupTier = allTiers.find(t => t.id === primary.ticketTier);
+                    const isPalcoGroup = !!groupTier?.isGroupTier;
                     return (
                     <div
                       key={primary.groupBatchId}
@@ -1045,7 +1047,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         <div>
                           <span className="flex items-center gap-1.5 font-marcellus font-bold text-amber-100 text-sm">
                             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                            {primary.tierName} — {isPalcoGroup ? 'Palco' : 'Tú + acompañantes'}
+                            {primary.tierName} — {isPalcoGroup ? groupTitle(groupTier) : 'Tú + acompañantes'}
                           </span>
                           <span className="text-[10px] font-mono-code text-slate-400">
                             {tickets.length} {tickets.length === 1 ? 'persona' : 'personas'}
@@ -1074,7 +1076,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         Titular: <strong className="text-white">{primary.buyerName}</strong>
                       </p>
                       <p className="text-xs text-slate-300 mb-3">
-                        {isPalcoGroup ? 'Total del palco' : 'Total pagado'}: <strong className="text-slate-100">{formatMoney(primary.totalPrice, primary.currency)}</strong>
+                        {isPalcoGroup ? (isGrupal(groupTier) ? 'Total del grupo' : 'Total del palco') : 'Total pagado'}: <strong className="text-slate-100">{formatMoney(primary.totalPrice, primary.currency)}</strong>
                       </p>
                       <p className="text-[10px] font-mono-code text-slate-500 mb-4">
                         Comprado el: {new Date(primary.purchaseDate).toLocaleDateString()}
@@ -1148,7 +1150,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         className="w-full py-2.5 px-4 rounded-lg bg-amber-950/40 border border-amber-700/50 text-amber-100 font-marcellus text-xs font-bold tracking-wide hover:border-amber-400 transition-all flex items-center justify-center gap-2"
                       >
                         <QrCode className="w-4 h-4" />
-                        {isPalcoGroup ? 'Ver mis entradas de Palco' : 'Ver las entradas (un QR por persona)'}
+                        {isPalcoGroup ? `Ver mis entradas de ${groupTitle(groupTier)}` : 'Ver las entradas (un QR por persona)'}
                       </button>
                     </div>
                     );

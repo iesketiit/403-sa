@@ -258,6 +258,8 @@ export interface TicketTier {
   // personas juntas — cada una recibe su propia entrada/QR al comprar.
   isGroupTier?: boolean;
   groupSize?: number;
+  // 'grupal' = se muestra como "Entrada grupal" en vez de "Palco" (funciona igual).
+  groupKind?: 'palco' | 'grupal';
   // Marcada como agotada a mano desde King: no se puede comprar.
   soldOut?: boolean;
   // Exclusiva: solo la ve y compra quien tiene un pase de King.

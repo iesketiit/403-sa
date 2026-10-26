@@ -1255,6 +1255,7 @@ const mapTiers = (raw: any): TicketTier[] =>
     isGroupTier: t.isGroupTier ?? false,
     soldOut: t.soldOut === true,
     groupSize: t.groupSize ?? undefined,
+    groupKind: t.groupKind === 'grupal' ? 'grupal' : undefined,
     exclusive: t.exclusive === true,
   }));
 

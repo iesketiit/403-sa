@@ -51,6 +51,7 @@ import { buildWhatsAppProofLink } from '../utils/whatsapp';
 import { formatMoney, formatPhaseDate } from '../utils/money';
 import { DlocalGoWidget, DocumentType } from './DlocalGoWidget';
 import { Skeleton } from './Skeleton';
+import { groupTitle, isGrupal } from '../utils/groupKind';
 
 const DOCUMENT_TYPE_OPTIONS: { value: DocumentType; label: string }[] = [
   { value: 'CI', label: 'Cédula' },
@@ -1234,7 +1235,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       )}
                       {isPalco && (
                         <p className="mt-2 pt-2 border-t border-slate-800/60 text-[11px] text-amber-300/90 font-mono-code">
-                          Palco para {groupSize} personas — precio fijo por el paquete completo. Cada quien recibe su propia entrada y su propio QR.
+                          {groupTitle(selectedTierForPalco)} para {groupSize} personas — precio fijo por el paquete completo. Cada quien recibe su propia entrada y su propio QR.
                         </p>
                       )}
                     </div>
@@ -1329,7 +1330,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   >
                     <div className="flex items-center gap-2 text-xs font-marcellus font-bold text-slate-200 pb-1 border-b border-slate-800">
                       <UserCheck className="w-4 h-4 text-red-400" />
-                      Personas del Palco ({groupSize})
+                      Personas {isGrupal(selectedTierForPalco) ? 'del grupo' : 'del Palco'} ({groupSize})
                     </div>
                     <p className="text-[11px] text-slate-400 -mt-1">
                       Tú (<strong className="text-slate-200">{currentUser.fullName}</strong>) ya cuentas como la persona 1. Escribe el nombre completo de las {groupSize - 1} personas restantes.
@@ -1555,7 +1556,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                             <p className="text-[11px] text-amber-300 font-mono-code flex items-start gap-1.5">
                               <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                               {prize.kind === 'two_for_one' && (isPalco || forceCompanionMode)
-                                ? 'El 2×1 no aplica a Palco ni a entradas compradas aparte.'
+                                ? 'El 2×1 no aplica a Palco, Entrada grupal ni a entradas compradas aparte.'
                                 : 'Este código no aplica a la localidad elegida. Cambia de localidad en el paso "Entrada".'}
                             </p>
                           ) : prizeNeedsSecond ? (
@@ -2273,7 +2274,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                   </div>
                   {completedTicket.groupBatchId && palcoNames.length > 0 && (
                     <div className="text-[11px] text-slate-300 bg-red-950/40 p-2 rounded border border-red-900/40">
-                      <span className="text-slate-400 block mb-1">Personas del Palco:</span>
+                      <span className="text-slate-400 block mb-1">Personas {isGrupal(selectedTierForPalco) ? 'del grupo' : 'del Palco'}:</span>
                       <span className="font-bold">
                         {[currentUser.fullName, ...palcoNames.map(n => n.trim()).filter(Boolean)].join(' · ')}
                       </span>
