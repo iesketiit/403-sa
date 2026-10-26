@@ -21,6 +21,9 @@ interface GroupGuestsModalProps {
 
 const PLACEHOLDER = /^Acompañante \d+ de /;
 
+// Nombre que sale en el QR del titular (si lo cambió, el nuevo; si no, el del comprador).
+const primaryName = (t: PurchasedTicket) => t.groupHolderName || t.buyerName;
+
 export const isPlaceholderHolder = (t: PurchasedTicket) =>
   !t.groupHolderName || (PLACEHOLDER.test(t.groupHolderName) && (t.holderNameChanges ?? 0) === 0);
 
@@ -42,6 +45,9 @@ export const GroupGuestsModal: React.FC<GroupGuestsModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const next: Record<string, RowState> = {};
+    if (primary) {
+      next[primary.id] = { name: primaryName(primary), ig: '', busy: false, msg: null };
+    }
     for (const t of guests) {
       next[t.id] = {
         name: isPlaceholderHolder(t) ? '' : t.groupHolderName || '',
@@ -69,12 +75,19 @@ export const GroupGuestsModal: React.FC<GroupGuestsModalProps> = ({
       patch(t.id, { msg: { ok: false, text: 'Escribe nombre y apellido.' } });
       return;
     }
-    const placeholder = isPlaceholderHolder(t);
-    const nameChanges = !placeholder && name.toLowerCase() !== (t.groupHolderName || '').toLowerCase();
+    const isPrimary = t.id === primary?.id;
+    const current = isPrimary ? primaryName(t) : t.groupHolderName || '';
+    const placeholder = !isPrimary && isPlaceholderHolder(t);
+    const nameChanges = !placeholder && name.toLowerCase() !== current.toLowerCase();
+    if (isPrimary && !nameChanges) {
+      patch(t.id, { msg: { ok: true, text: 'Sin cambios' } });
+      return;
+    }
     if (
       nameChanges &&
       !window.confirm(
-        `¿Cambiar "${t.groupHolderName}" por "${name}"?\n\nEl nombre solo se puede cambiar UNA vez. En la puerta se pedirá el documento de esta persona.`
+        `¿Cambiar "${current}" por "${name}"?\n\nEl nombre solo se puede cambiar UNA vez. En la puerta se pedirá el documento de esta persona.` +
+          (isPrimary ? '\n\nTu cuenta y tu compra siguen a tu nombre: solo cambia el nombre de esta entrada.' : '')
       )
     )
       return;
@@ -125,22 +138,74 @@ export const GroupGuestsModal: React.FC<GroupGuestsModalProps> = ({
               {filled} de {guests.length} personas listas
             </p>
 
-            <div className="mb-3 p-3 rounded-xl bg-black/50 border border-slate-800 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[10px] font-mono-code text-slate-500 uppercase tracking-widest">Persona 1 · Titular</p>
-                <p className="text-sm font-bold text-slate-100 truncate">{primary.buyerName}</p>
-              </div>
-              {onOpenPass && primary.status === 'valid' && (
-                <button
-                  type="button"
-                  onClick={() => onOpenPass(primary)}
-                  className="shrink-0 p-2 rounded-lg border border-slate-700 text-slate-300 hover:border-slate-400"
-                  aria-label="Ver QR del titular"
-                >
-                  <QrCode className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            {(() => {
+              const row = rows[primary.id];
+              if (!row) return null;
+              const nameLocked = (primary.holderNameChanges ?? 0) >= 1;
+              const used = !!primary.checkedInAt || primary.status === 'used';
+              const canEdit = editable && !used && (primary.status === 'valid' || primary.status === 'pending_verification');
+              return (
+                <div className="mb-3 p-3 rounded-xl bg-black/50 border border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-mono-code text-slate-500 uppercase tracking-widest">
+                      Persona 1 · Titular
+                      <span className="ml-2 text-slate-600 normal-case tracking-normal">· compró {primary.buyerName}</span>
+                    </p>
+                    {onOpenPass && primary.status === 'valid' && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPass(primary)}
+                        className="flex items-center gap-1 text-[10px] font-mono-code text-slate-400 hover:text-slate-100"
+                        aria-label="Ver QR del titular"
+                      >
+                        <QrCode className="w-3.5 h-3.5" /> Ver QR
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={row.name}
+                    onChange={e => patch(primary.id, { name: e.target.value, msg: null })}
+                    placeholder="Nombre y apellido"
+                    maxLength={80}
+                    disabled={!canEdit || nameLocked || row.busy}
+                    className="w-full px-3 py-2.5 bg-black/70 border border-slate-800 focus:border-slate-400 rounded-lg text-sm text-slate-100 placeholder-slate-600 outline-none disabled:opacity-50"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`flex items-center gap-1 text-[11px] ${
+                        row.msg ? (row.msg.ok ? 'text-green-300' : 'text-red-300') : 'text-slate-500'
+                      }`}
+                    >
+                      {row.msg ? (
+                        <>
+                          {row.msg.ok ? <Check className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                          {row.msg.text}
+                        </>
+                      ) : used ? (
+                        'Ya ingresó al evento'
+                      ) : nameLocked ? (
+                        'Nombre ya cambiado'
+                      ) : !editable ? (
+                        'Los cambios cerraron 3 días antes del evento'
+                      ) : (
+                        '¿Esta entrada es para otra persona? Cambia el nombre (1 vez)'
+                      )}
+                    </span>
+                    {canEdit && !nameLocked && (
+                      <button
+                        type="button"
+                        onClick={() => save(primary)}
+                        disabled={row.busy || !row.name.trim()}
+                        className="shrink-0 px-4 py-2 rounded-lg bg-[#722F37]/40 hover:bg-[#722F37]/70 border border-[#a08d6f]/60 text-[#f3e7cf] font-marcellus text-[11px] font-bold uppercase tracking-widest disabled:opacity-40 transition-all"
+                      >
+                        {row.busy ? 'Guardando…' : 'Guardar'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="space-y-3">
               {guests.map((t, i) => {

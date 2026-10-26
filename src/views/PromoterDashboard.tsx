@@ -1286,7 +1286,9 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           setUserTickets(prev =>
             prev.map(t =>
               t.id === ticketId
-                ? { ...t, groupHolderName: name, holderNameChanges, companion: { fullName: name, instagram } }
+                ? t.isGroupPrimary
+                  ? { ...t, groupHolderName: name, holderNameChanges }
+                  : { ...t, groupHolderName: name, holderNameChanges, companion: { fullName: name, instagram } }
                 : t
             )
           )
