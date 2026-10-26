@@ -354,12 +354,11 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   // Nombres de las personas del Palco / grupo: hasta 3 días antes.
   const namesWindowOpen = Number.isNaN(eventDateMs) || Date.now() < eventDateMs - 72 * 3600 * 1000;
 
-  // Entrada de un acompañante (no la del titular), aún sin usar y sin su
-  // cambio de nombre gastado.
+  // Cualquier entrada (propia, de acompañante o cortesía), aún sin usar y
+  // sin su cambio de nombre gastado. Las de Palco/grupo se cambian en
+  // "Personas del grupo".
   const canRename = (t: PurchasedTicket) =>
     renameWindowOpen &&
-    !t.isGroupPrimary &&
-    !!t.groupHolderName &&
     (t.status === 'valid' || t.status === 'pending_verification') &&
     !t.checkedInAt &&
     (t.holderNameChanges ?? 0) < 1;
@@ -1382,7 +1381,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                               }}
                               className="flex-1 py-2 px-3 rounded-lg border border-slate-700 text-slate-300 hover:border-slate-400 font-marcellus text-[11px] font-bold tracking-wider uppercase transition-all"
                             >
-                              Cambiar acompañante
+                              Cambiar nombre
                             </button>
                           )}
                         </div>
