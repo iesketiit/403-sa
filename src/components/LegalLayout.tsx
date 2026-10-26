@@ -49,7 +49,7 @@ export const LegalLayout: React.FC<LegalLayoutProps> = ({ title, lastUpdated, on
             <MailLink email="legal@403events.com" className="hover:text-slate-300" />
           </p>
           <p>
-            <a href="tel:+17073806872" className="hover:text-slate-300">+1 (707) 380-6872</a>
+            <a href="tel:+593997378787" className="hover:text-slate-300">+593 99 737 8787</a>
           </p>
         </div>
       </motion.div>

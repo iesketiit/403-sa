@@ -615,7 +615,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
                     <span className="text-green-400 font-bold">✓ Saldo al día</span>
                   </div>
                   <a
-                    href={`https://wa.me/17073806872?text=${encodeURIComponent(
+                    href={`https://wa.me/593997378787?text=${encodeURIComponent(
                       `Hola, soy ${currentUser.fullName} (código ${promoterData.code}). Quiero retirar mis ganancias acumuladas: $${promoterData.totalEarned.toFixed(2).replace(/\.00$/, '')} USD.`
                     )}`}
                     target="_blank"

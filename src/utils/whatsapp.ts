@@ -8,7 +8,7 @@ import { PurchasedTicket } from '../types';
 
 // Número de WhatsApp del equipo 403 donde se reciben los comprobantes
 // (formato internacional, sin "+" ni espacios ni guiones).
-const PAYMENT_PROOF_WHATSAPP_NUMBER = '17073806872';
+const PAYMENT_PROOF_WHATSAPP_NUMBER = '593997378787';
 
 // Arma el link de wa.me con un mensaje pre-escrito con los datos de la
 // compra, para que el comprador solo tenga que adjuntar la foto/captura

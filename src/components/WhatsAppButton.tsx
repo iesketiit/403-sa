@@ -4,7 +4,7 @@ import { sound } from '../utils/soundEngine';
 
 // Número público único de soporte por WhatsApp — el mismo que responde el
 // asistente de IA (Eco) para preguntas frecuentes del evento.
-const WHATSAPP_NUMBER = '17073806872';
+const WHATSAPP_NUMBER = '593997378787';
 const WHATSAPP_MESSAGE = 'Hola, tengo un problema / duda con mi acceso a 403.';
 
 export const WhatsAppButton: React.FC<{ hideOnMobile?: boolean }> = ({ hideOnMobile = false }) => {

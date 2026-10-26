@@ -74,8 +74,8 @@ export const LegalFooterBar: React.FC<LegalFooterBarProps> = ({ onNavigate }) =>
           >
             info@403events.com{infoCopied && <span className="text-emerald-400"> (copiado)</span>}
           </a>
-          <a href="tel:+17073806872" className="hover:text-slate-300 transition-colors">
-            +1 (707) 380-6872
+          <a href="tel:+593997378787" className="hover:text-slate-300 transition-colors">
+            +593 99 737 8787
           </a>
         </div>
         <p className="text-slate-600 text-center">

@@ -19,7 +19,7 @@ export const PrivacyView: React.FC<Props> = ({ onNavigate }) => (
       <a href="mailto:info@403events.com" className="text-slate-200 underline">info@403events.com</a>{' '}
       · Contacto de privacidad:{' '}
       <a href="mailto:privacy@403events.com" className="text-slate-200 underline">privacy@403events.com</a>{' '}
-      · Teléfono: <a href="tel:+17073806872" className="text-slate-200 underline">+1 (707) 380-6872</a>.
+      · Teléfono: <a href="tel:+593997378787" className="text-slate-200 underline">+593 99 737 8787</a>.
     </p>
 
     <H2>1. Datos que recopilamos</H2>

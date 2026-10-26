@@ -139,12 +139,12 @@ export const PurchaseUrgencyBanner: React.FC<Props> = ({ eventConfig, onBuy }) =
               <div className="flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  Tu plazo para comprar venció. Si todavía quieres entrar, escríbenos al WhatsApp +1 707 380 6872 o por
+                  Tu plazo para comprar venció. Si todavía quieres entrar, escríbenos al WhatsApp +593 99 737 8787 o por
                   Instagram @events.403.
                 </span>
               </div>
               <a
-                href={`https://wa.me/17073806872?text=${encodeURIComponent(
+                href={`https://wa.me/593997378787?text=${encodeURIComponent(
                   `Hola, mi plazo para comprar en 403${eventConfig.city ? ' ' + eventConfig.city : ''} venció y todavía quiero entrar.`
                 )}`}
                 target="_blank"
