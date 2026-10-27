@@ -11,7 +11,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { ScreenView, UserAccount } from '../types';
-import { signIn } from '../utils/api';
+import { signIn, requestMagicLogin } from '../utils/api';
 import { sound } from '../utils/soundEngine';
 import { StatusLookupBox } from '../components/StatusLookupBox';
 
@@ -36,6 +36,25 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const [magicBusy, setMagicBusy] = useState(false);
+  const [magicMsg, setMagicMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleMagicLink = async () => {
+    setErrorMsg('');
+    setMagicMsg(null);
+    const clean = stripSpaces(email).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
+      setMagicMsg({ ok: false, text: 'Escribe arriba el correo con el que te registraste.' });
+      sound.playGlitch();
+      return;
+    }
+    sound.playClick();
+    setMagicBusy(true);
+    const res = await requestMagicLogin(clean);
+    setMagicBusy(false);
+    setMagicMsg(res.error ? { ok: false, text: res.error } : { ok: true, text: res.message ?? 'Revisa tu correo.' });
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -49,7 +68,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
     sound.playClick();
     setIsSubmitting(true);
 
-    const { user, error } = await signIn(email.trim(), password, eventId);
+    const { user, error, redirectSlug } = await signIn(email.trim(), password, eventId);
+
+    if (redirectSlug) {
+      // Su cuenta es de otra ciudad: la sesión ya quedó iniciada, se le lleva allá.
+      sound.playSuccess();
+      window.location.assign(`/${redirectSlug}`);
+      return;
+    }
     setIsSubmitting(false);
 
     if (user) {
@@ -218,6 +244,27 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
               </button>
             </div>
           </form>
+
+          {/* Entrar sin contraseña: enlace de un solo uso al correo. */}
+          <div className="mt-4 pt-4 border-t border-slate-800/70">
+            <button
+              type="button"
+              id="login-magic-link-btn"
+              onClick={handleMagicLink}
+              disabled={magicBusy}
+              onMouseEnter={() => sound.playButtonHover()}
+              className="w-full py-3 px-6 rounded-md bg-black/40 border border-[#a08d6f]/50 hover:border-[#d8c7a3] text-[#d8c7a3] hover:text-[#f3e7cf] font-marcellus text-[11px] font-semibold tracking-[0.2em] uppercase flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              {magicBusy ? 'Enviando…' : 'Entrar con enlace a mi correo'}
+            </button>
+            <p className="mt-2 text-[11px] text-slate-500 text-center">
+              ¿No recuerdas tu contraseña? Escribe tu correo arriba y te mandamos un botón para entrar sin ella.
+            </p>
+            {magicMsg && (
+              <p className={`mt-2 text-[11px] text-center ${magicMsg.ok ? 'text-green-300' : 'text-red-300'}`}>{magicMsg.text}</p>
+            )}
+          </div>
 
           {/* Prompt to request access if not registered */}
           <div className="mt-6 text-center">

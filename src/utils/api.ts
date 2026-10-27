@@ -172,13 +172,26 @@ export const signIn = async (
   email: string,
   password: string,
   eventId?: string
-): Promise<{ user?: UserAccount; error?: string }> => {
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: stripSpaces(email).toLowerCase(),
-    password: stripSpaces(password),
-  });
+): Promise<{ user?: UserAccount; error?: string; redirectSlug?: string }> => {
+  const cleanEmail = stripSpaces(email).toLowerCase();
+  const cleanPassword = stripSpaces(password);
+  let { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password: cleanPassword });
+  // Las contraseñas que generamos van en MAYÚSCULAS (ej. KTVR4821) y el
+  // celular a veces las escribe en minúsculas: se prueba también así.
+  // Confusiones típicas en nuestras claves (4 letras + 4 números, sin I ni O):
+  // O/o en vez de 0 e I/i/l en vez de 1 en la parte de números.
+  const fixedPassword = /^[a-z]{4}[0-9oil]{4}$/i.test(cleanPassword)
+    ? cleanPassword.slice(0, 4).toUpperCase() +
+      cleanPassword.slice(4).replace(/[oO]/g, '0').replace(/[iIlL]/g, '1')
+    : cleanPassword.toUpperCase();
+  if ((error || !data.user) && fixedPassword !== cleanPassword) {
+    ({ data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password: fixedPassword }));
+  }
   if (error || !data.user) {
-    return { error: 'Credenciales no autorizadas en el sistema 403. Verifica tus datos o solicita acceso.' };
+    return {
+      error:
+        'Correo o contraseña incorrectos. Usa la contraseña del ÚLTIMO correo o WhatsApp que te enviamos (cada envío nueva reemplaza la anterior), o toca "¿Olvidaste tu contraseña?" para crear una nueva.',
+    };
   }
 
   const { data: profile, error: profileError } = await supabase
@@ -195,6 +208,10 @@ export const signIn = async (
   // Tu cuenta pertenece a la ciudad para la que fuiste aprobado — no se
   // puede usar para entrar a la página de otra ciudad distinta.
   if (eventId && profile.event_id && profile.event_id !== eventId) {
+    // Entró desde la página de otra ciudad: se le lleva a la suya (con la
+    // sesión ya iniciada) en vez de mostrarle un error.
+    const { data: ev } = await supabase.from('events').select('slug').eq('id', profile.event_id).maybeSingle();
+    if (ev?.slug) return { redirectSlug: String(ev.slug) };
     await supabase.auth.signOut();
     return {
       error: 'Esta cuenta pertenece a otra ciudad de 403. Inicia sesión desde la página de esa ciudad.',
@@ -202,6 +219,23 @@ export const signIn = async (
   }
 
   return { user: mapProfile(profile) };
+};
+
+// "Entrar con enlace a mi correo" (Edge Function magic-login): manda un
+// botón de un solo uso al correo. Siempre responde lo mismo, exista o no.
+export const requestMagicLogin = async (email: string): Promise<{ message?: string; error?: string }> => {
+  const { data, error } = await supabase.functions.invoke('magic-login', { body: { email } });
+  if (error) {
+    try {
+      const ctx = (error as { context?: Response }).context;
+      const j = ctx ? await ctx.json() : null;
+      if (j?.error) return { error: String(j.error) };
+    } catch {
+      /* sin detalle */
+    }
+    return { error: 'No se pudo enviar el enlace. Intenta de nuevo en un momento.' };
+  }
+  return { message: (data as { message?: string })?.message };
 };
 
 export const signOutUser = async (): Promise<void> => {
