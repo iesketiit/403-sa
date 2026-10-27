@@ -21,7 +21,8 @@ import {
   Coins,
   Zap,
   Banknote,
-  MapPin
+  MapPin,
+  ChevronDown,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { UserAccount, PurchasedTicket, CompanionData, EventConfig, BankAccount, CashPoint, TierAvailability } from '../types';
@@ -1072,9 +1073,19 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                    entrada se muestra abajo todo su detalle (precio,
                    beneficios, fase de venta). */}
                 <div>
-                  <label className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-2.5">
+                  <label
+                    htmlFor="ticket-tier-select"
+                    className="block text-xs font-marcellus font-bold tracking-wider text-slate-300 uppercase mb-1"
+                  >
                     Selecciona tu tipo de entrada
                   </label>
+                  {activeTiers.length > 1 && (
+                    <p className="mb-2.5 text-[11px] text-[#d8c7a3] flex items-center gap-1.5">
+                      <ChevronDown className="w-3.5 h-3.5 animate-bounce" />
+                      Toca aquí para ver las {activeTiers.length} localidades disponibles
+                    </p>
+                  )}
+                  <div className="relative">
                   <select
                     id="ticket-tier-select"
                     value={tier}
@@ -1082,7 +1093,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       sound.playClick();
                       setTier(e.target.value);
                     }}
-                    className="w-full px-4 py-3.5 bg-black/70 border border-slate-700 focus:border-slate-400 rounded-xl text-sm text-slate-100 outline-none transition-all cursor-pointer"
+                    className="w-full appearance-none pl-4 pr-28 py-3.5 bg-black/70 border border-[#a08d6f]/60 focus:border-slate-400 rounded-xl text-sm text-slate-100 outline-none transition-all cursor-pointer"
                   >
                     {/* Las agotadas (marcadas en King) van al final y en vino. */}
                     {[...activeTiers].sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut)).map(t => {
@@ -1099,6 +1110,12 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       );
                     })}
                   </select>
+                  {/* Flecha visible: que se note que hay más localidades. */}
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[10px] font-marcellus uppercase tracking-wider text-[#d8c7a3]">
+                    {activeTiers.length > 1 ? `Ver ${activeTiers.length}` : ''}
+                    <ChevronDown className="w-4 h-4" />
+                  </span>
+                  </div>
 
                   {autoForTier && (
                     <div className="mt-3 p-3.5 rounded-xl border border-gold/60 bg-gradient-to-r from-gold/15 to-wine/20 flex items-start gap-2.5">
