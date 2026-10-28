@@ -83,7 +83,8 @@ export const PalcoTicketsModal: React.FC<PalcoTicketsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      if (!isUsable && !isPending) return;
+                      // Solo entradas aprobadas abren su QR (en verificación todavía no).
+                      if (!isUsable) return;
                       sound.playClick();
                       onOpenPass(ticket);
                     }}

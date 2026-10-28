@@ -1294,6 +1294,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
           )
         }
         onOpenPass={ticket => {
+          if (ticket.status !== 'valid' && ticket.status !== 'used') return;
           sound.playClick();
           setSelectedPassForModal({
             id: ticket.id,

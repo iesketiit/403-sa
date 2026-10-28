@@ -425,6 +425,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
   };
 
   const handleOpenPassModal = (ticket: PurchasedTicket) => {
+    // El QR solo existe cuando la compra está aprobada.
+    if (ticket.status !== 'valid' && ticket.status !== 'used') return;
     sound.playClick();
     setSelectedPassForModal({
       id: ticket.id,
