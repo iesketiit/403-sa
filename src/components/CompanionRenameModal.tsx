@@ -13,7 +13,7 @@ interface CompanionRenameModalProps {
 }
 
 // Cambiar el nombre de cualquier entrada: 1 sola vez y hasta
-// 48 horas antes del evento (el servidor valida todo).
+// que empiece el evento (el servidor valida todo).
 export const CompanionRenameModal: React.FC<CompanionRenameModalProps> = ({ isOpen, onClose, ticket, onRenamed }) => {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,7 +77,7 @@ export const CompanionRenameModal: React.FC<CompanionRenameModalProps> = ({ isOp
           </div>
           <p className="text-xs text-slate-400 mb-4 pr-8">
             Entrada de <strong className="text-slate-200">{currentName}</strong>. Puedes cambiar el nombre una sola vez, hasta
-            48 horas antes del evento. El QR sigue siendo el mismo.
+            que empiece el evento. El QR sigue siendo el mismo.
             {' Pon el nombre de la persona que va a usar esta entrada.'}
           </p>
 

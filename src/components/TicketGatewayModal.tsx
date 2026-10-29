@@ -334,7 +334,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
   };
 
   // Palco: los nombres son opcionales al comprar (se llenan después desde la
-  // cuenta, hasta 3 días antes del evento). Si escribe uno, que sea completo.
+  // cuenta, hasta que empiece el evento). Si escribe uno, que sea completo.
   const palcoBadNameIdx = () => palcoNames.findIndex(n => !!n.trim() && n.trim().split(/\s+/).length < 2);
   const palcoFinalNames = () =>
     palcoNames.map((n, i) => n.trim().replace(/\s+/g, ' ') || `Acompañante ${i + 1} de ${currentUser.fullName}`);
@@ -1354,7 +1354,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                     </p>
                     <p className="text-[11px] text-[#d8c7a3] -mt-1">
                       ¿Aún no sabes quiénes van? Déjalos vacíos y compra igual: los llenas (nombre e Instagram) desde tu cuenta
-                      hasta <strong>3 días antes del evento</strong>.
+                      hasta <strong>que empiece el evento</strong>.
                     </p>
                     <div className="space-y-2.5">
                       {palcoNames.map((name, idx) => (
@@ -2297,7 +2297,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
                       </span>
                       {palcoNames.some(n => !n.trim()) && (
                         <span className="block mt-1 text-[#d8c7a3]">
-                          Te faltan {palcoNames.filter(n => !n.trim()).length} nombre(s): llénalos en tu cuenta → Llenar personas, hasta 3 días antes del evento.
+                          Te faltan {palcoNames.filter(n => !n.trim()).length} nombre(s): llénalos en tu cuenta → Llenar personas, hasta que empiece el evento.
                         </span>
                       )}
                     </div>

@@ -1280,7 +1280,7 @@ export const PromoterDashboard: React.FC<PromoterDashboardProps> = ({
         editable={
           !eventConfig.targetDate ||
           Number.isNaN(new Date(eventConfig.targetDate).getTime()) ||
-          Date.now() < new Date(eventConfig.targetDate).getTime() - 72 * 3600 * 1000
+          Date.now() < new Date(eventConfig.targetDate).getTime()
         }
         onSaved={(ticketId, name, instagram, holderNameChanges) =>
           setUserTickets(prev =>

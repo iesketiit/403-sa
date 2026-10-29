@@ -351,9 +351,9 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         .filter(Boolean)
     )
   );
-  const renameWindowOpen = Number.isNaN(eventDateMs) || Date.now() < eventDateMs - 48 * 3600 * 1000;
-  // Nombres de las personas del Palco / grupo: hasta 3 días antes.
-  const namesWindowOpen = Number.isNaN(eventDateMs) || Date.now() < eventDateMs - 72 * 3600 * 1000;
+  // Cambio de nombre y nombres del Palco / grupo: abiertos hasta que empieza el evento.
+  const renameWindowOpen = Number.isNaN(eventDateMs) || Date.now() < eventDateMs;
+  const namesWindowOpen = renameWindowOpen;
 
   // Cualquier entrada (propia, de acompañante o cortesía), aún sin usar y
   // sin su cambio de nombre gastado. Las de Palco/grupo se cambian en
