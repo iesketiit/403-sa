@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, X, ArrowLeft } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, X, ArrowLeft, Instagram } from 'lucide-react';
 import { supabase } from '../utils/supabaseClient';
 
 // Galería pública: 403events.com/galeria (álbumes) y /galeria/<álbum>
@@ -16,6 +16,7 @@ interface Album {
   title: string;
   subtitle: string | null;
   cover_path: string | null;
+  photographer_ig?: string | null;
 }
 
 interface Photo {
@@ -109,7 +110,7 @@ const AlbumPhotos: React.FC<{ slug: string }> = ({ slug }) => {
     (async () => {
       const { data: a } = await supabase
         .from('gallery_albums')
-        .select('id, slug, title, subtitle, cover_path')
+        .select('*')
         .eq('slug', slug)
         .eq('published', true)
         .maybeSingle();
@@ -188,6 +189,17 @@ const AlbumPhotos: React.FC<{ slug: string }> = ({ slug }) => {
           <p className="text-[11px] text-[#d8c7a3]/50 mt-3">
             {photos.length} fotos · toca una para verla en grande y descargarla · etiquétanos en tus historias
           </p>
+          {album.photographer_ig && (
+            <a
+              href={`https://www.instagram.com/${encodeURIComponent(album.photographer_ig)}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex items-center gap-2 px-4 py-2 border border-[#d8c7a3]/40 hover:border-[#d8c7a3] hover:bg-[#722F37]/40 text-[11px] tracking-[0.15em] text-[#f6efe2] transition"
+            >
+              <Instagram className="w-3.5 h-3.5" />
+              Ph por @{album.photographer_ig}
+            </a>
+          )}
         </div>
 
         {/* Cuadrícula en el mismo orden que el visor (izquierda a derecha). */}

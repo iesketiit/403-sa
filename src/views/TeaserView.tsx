@@ -63,26 +63,26 @@ const Title: React.FC<{ desktop?: boolean }> = ({ desktop }) => (
     <h1 className="leading-none">
       <span
         className={`t403-rise block ${desktop ? "text-[min(7vw,14vh)] -ml-[3vw]" : "text-[19vw] -ml-[4vw]"}`}
-        style={{ ...script, animationDelay: ".2s" }}
+        style={{ ...script, animationDelay: ".05s" }}
       >
         Tu amante
       </span>
       <span
         className={`t403-rise block ${desktop ? "text-[min(3vw,6vh)] -mt-[1vh]" : "text-[9vw] -mt-[2vw]"}`}
-        style={{ ...serif, color: INK, animationDelay: ".55s" }}
+        style={{ ...serif, color: INK, animationDelay: ".25s" }}
       >
         o tu
       </span>
       <span
         className={`t403-rise block ${desktop ? "text-[min(7.8vw,15.5vh)] -mt-[2vh] ml-[5vw]" : "text-[21vw] -mt-[5vw] ml-[10vw]"}`}
-        style={{ ...script, animationDelay: ".9s" }}
+        style={{ ...script, animationDelay: ".45s" }}
       >
         amigo
       </span>
     </h1>
     <p
       className={`t403-fade uppercase ${desktop ? "mt-[3vh] text-base tracking-[0.7em]" : "mt-8 text-sm tracking-[0.55em]"}`}
-      style={{ ...serif, color: INK, animationDelay: "1.4s" }}
+      style={{ ...serif, color: INK, animationDelay: ".8s" }}
     >
       Próximamente
     </p>
@@ -168,7 +168,7 @@ const RitualRing: React.FC = () => (
 
 type Gate = "idle" | "shattering" | "revealed";
 const GATE_KEY = "403-teaser-revealed";
-const SHATTER_SECONDS = 3.2;
+const SHATTER_SECONDS = 2.4;
 
 export const TeaserView: React.FC = () => {
   const isDesktop = useIsDesktop();
@@ -299,8 +299,8 @@ export const TeaserView: React.FC = () => {
         .t403-root video::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none; }
         @keyframes t403-spinkf { to { transform: rotate(360deg) } }
         .t403-spin { animation: t403-spinkf 22s linear infinite; transform-origin: 50% 50% }
-        .t403-rise { animation: t403-rise 1.4s cubic-bezier(.2,.7,.2,1) both }
-        .t403-fade { animation: t403-fade 1.8s ease both }
+        .t403-rise { animation: t403-rise 1s cubic-bezier(.2,.7,.2,1) both }
+        .t403-fade { animation: t403-fade 1s ease both }
         .t403-pulse { animation: t403-pulse 2s ease-in-out infinite }
         @media (prefers-reduced-motion: reduce) { .t403-rise, .t403-fade, .t403-pulse { animation: none !important } }
       `}</style>
@@ -336,7 +336,8 @@ export const TeaserView: React.FC = () => {
           }}
         />
 
-        {gate === "revealed" && (
+        {/* El contenido entra apenas la máscara empieza a romperse (no al final). */}
+        {gate !== "idle" && (
           <>
             <div
               className={`relative z-10 px-4 ${isDesktop ? "pt-[3vh]" : "pt-6"}`}
@@ -355,11 +356,11 @@ export const TeaserView: React.FC = () => {
             >
               <p
                 className={`t403-fade font-marcellus tracking-[0.55em] uppercase ${isDesktop ? "text-base mb-6" : "text-sm mb-7"}`}
-                style={{ color: CREAM, animationDelay: "1.8s" }}
+                style={{ color: CREAM, animationDelay: "1s" }}
               >
                 No todos entran
               </p>
-              <div className="t403-fade" style={{ animationDelay: "2.1s" }}>
+              <div className="t403-fade" style={{ animationDelay: "1.2s" }}>
                 <GalleryButton />
                 <p
                   className="mt-3 text-[11px]"
@@ -382,7 +383,9 @@ export const TeaserView: React.FC = () => {
           className="fixed inset-0 z-30 flex flex-col items-center justify-center px-6 text-center select-none"
           style={{
             background: gate === "shattering" ? "transparent" : "#050203",
-            transition: "background 1.6s ease",
+            transition: "background .9s ease",
+            // Mientras se rompe, los clics pasan a la página de abajo.
+            pointerEvents: gate === "shattering" ? "none" : undefined,
           }}
         >
           <button
