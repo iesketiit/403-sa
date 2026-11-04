@@ -148,6 +148,20 @@
   }
 }
 
+/* Páginas sin el retículo dibujado (inicio Próximamente, galería, /envivo):
+   vuelve la flecha normal del mouse; si no, en compu el mouse "desaparece". */
+@media (hover: hover) and (pointer: fine) {
+  html.native-cursor,
+  html.native-cursor body {
+    cursor: auto !important;
+  }
+  html.native-cursor a,
+  html.native-cursor button,
+  html.native-cursor [role='button'] {
+    cursor: pointer !important;
+  }
+}
+
 /* =========================================================================
    Film Grain / Humo — textura cinematográfica muy sutil sobre todo el
    fondo. Ruido SVG (feTurbulence) repetido como imagen, con blend mode
