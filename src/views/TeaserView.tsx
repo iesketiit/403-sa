@@ -191,6 +191,12 @@ export const TeaserView: React.FC = () => {
   };
   const enter = () => {
     if (gate !== "idle") return;
+    // El toque de entrada también arranca el video (en iPhone con ahorro de
+    // batería no arranca solo y mostraba su propio botón de play encima).
+    document.querySelectorAll<HTMLVideoElement>(".t403-root video").forEach((v) => {
+      v.muted = true;
+      v.play().catch(() => undefined);
+    });
     if (isDesktop) setGate("shattering");
     else reveal();
   };
@@ -288,6 +294,9 @@ export const TeaserView: React.FC = () => {
         @keyframes t403-rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
         @keyframes t403-fade { from { opacity: 0 } to { opacity: 1 } }
         @keyframes t403-pulse { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
+        .t403-root video::-webkit-media-controls,
+        .t403-root video::-webkit-media-controls-start-playback-button,
+        .t403-root video::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none; }
         @keyframes t403-spinkf { to { transform: rotate(360deg) } }
         .t403-spin { animation: t403-spinkf 22s linear infinite; transform-origin: 50% 50% }
         .t403-rise { animation: t403-rise 1.4s cubic-bezier(.2,.7,.2,1) both }
@@ -309,6 +318,8 @@ export const TeaserView: React.FC = () => {
           muted
           loop
           playsInline
+          disablePictureInPicture
+          controls={false}
           preload="auto"
         />
         {/* Cielo más claro arriba (para el título) y pasto más oscuro abajo. */}

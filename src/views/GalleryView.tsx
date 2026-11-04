@@ -32,14 +32,17 @@ const slugFromPath = () => {
 };
 
 const Header: React.FC<{ back?: boolean }> = ({ back }) => (
-  <header className="px-4 sm:px-8 pt-8 pb-6 text-center">
-    {back && (
-      <a href="/galeria" className="inline-flex items-center gap-1.5 text-xs text-[#d8c7a3]/70 hover:text-[#f6efe2] mb-4">
-        <ArrowLeft className="w-3.5 h-3.5" /> Todas las galerías
-      </a>
-    )}
-    <a href="/" className="inline-block" aria-label="403 · Inicio">
-      <img src="/logo-403.png" alt="403" className="h-10 sm:h-14 w-auto mx-auto" />
+  <header className="px-4 sm:px-8 pt-6 pb-6 text-center">
+    {/* Volver arriba a la izquierda, en su propia fila; el logo centrado debajo. */}
+    <div className="h-6 mb-4 text-left">
+      {back && (
+        <a href="/galeria" className="inline-flex items-center gap-1.5 text-xs text-[#d8c7a3]/70 hover:text-[#f6efe2]">
+          <ArrowLeft className="w-3.5 h-3.5" /> Todas las galerías
+        </a>
+      )}
+    </div>
+    <a href="/" className="block w-fit mx-auto" aria-label="403 · Inicio">
+      <img src="/logo-403.png" alt="403" className="block h-10 sm:h-14 w-auto" />
     </a>
     <p className="mt-2 text-[10px] tracking-[0.5em] text-[#722F37] uppercase">No todos entran</p>
   </header>
@@ -187,12 +190,13 @@ const AlbumPhotos: React.FC<{ slug: string }> = ({ slug }) => {
           </p>
         </div>
 
-        <div className="columns-2 sm:columns-3 lg:columns-4 gap-2 sm:gap-3">
+        {/* Cuadrícula en el mismo orden que el visor (izquierda a derecha). */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
           {photos.map((p, i) => (
             <button
               key={p.id}
               onClick={() => setOpen(i)}
-              className="block w-full mb-2 sm:mb-3 break-inside-avoid overflow-hidden bg-black border border-[#722F37]/20 hover:border-[#d8c7a3]/50 transition"
+              className="block w-full aspect-[4/5] overflow-hidden bg-black border border-[#722F37]/20 hover:border-[#d8c7a3]/50 transition"
             >
               <img
                 src={url(p.view_path)}
@@ -200,7 +204,7 @@ const AlbumPhotos: React.FC<{ slug: string }> = ({ slug }) => {
                 loading="lazy"
                 width={p.width ?? undefined}
                 height={p.height ?? undefined}
-                className="w-full h-auto block"
+                className="w-full h-full object-cover block"
               />
             </button>
           ))}
