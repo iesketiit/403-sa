@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Images, Volume2, VolumeX } from "lucide-react";
+import { Images, Volume2, VolumeX, Play } from "lucide-react";
+import { ShatteringMask } from "../components/ShatteringMask";
+import { ScrambleText } from "../components/ScrambleText";
 
 // Inicio en modo "Próximamente": sin ciudades. "Tu amante o tu amigo ·
 // Próximamente · No todos entran", video de fondo, la canción de la campaña
@@ -137,8 +139,61 @@ const useIsDesktop = () => {
   return desk;
 };
 
+// Anillo de texto girando alrededor del botón de play (celular).
+const RitualRing: React.FC = () => (
+  <svg
+    viewBox="0 0 200 200"
+    className="absolute inset-0 w-full h-full pointer-events-none t403-spin"
+  >
+    <path
+      id="t403-ring"
+      d="M 100,100 m -82,0 a 82,82 0 1,1 164,0 a 82,82 0 1,1 -164,0"
+      fill="none"
+    />
+    <text
+      style={{
+        fill: "#ac9d84",
+        fontSize: "9.5px",
+        letterSpacing: "0.35em",
+        opacity: 0.75,
+        fontFamily: "Marcellus, serif",
+      }}
+    >
+      <textPath href="#t403-ring" startOffset="0%">
+        TU AMANTE · O TU AMIGO · NO TODOS ENTRAN ·
+      </textPath>
+    </text>
+  </svg>
+);
+
+type Gate = "idle" | "shattering" | "revealed";
+const GATE_KEY = "403-teaser-revealed";
+const SHATTER_SECONDS = 3.2;
+
 export const TeaserView: React.FC = () => {
   const isDesktop = useIsDesktop();
+  // Entrada: en compu se rompe la máscara; en celular, botón de play. Si ya
+  // entró en esta pestaña (ej. vuelve de la galería), no se repite.
+  const [gate, setGate] = useState<Gate>(() => {
+    try {
+      return sessionStorage.getItem(GATE_KEY) === "1" ? "revealed" : "idle";
+    } catch {
+      return "idle";
+    }
+  });
+  const reveal = () => {
+    setGate("revealed");
+    try {
+      sessionStorage.setItem(GATE_KEY, "1");
+    } catch {
+      /* sin almacenamiento: no pasa nada */
+    }
+  };
+  const enter = () => {
+    if (gate !== "idle") return;
+    if (isDesktop) setGate("shattering");
+    else reveal();
+  };
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -188,7 +243,6 @@ export const TeaserView: React.FC = () => {
     events.forEach((ev) =>
       window.addEventListener(ev, start, { passive: true }),
     );
-    start();
     return () => {
       off();
       audio.pause();
@@ -234,6 +288,8 @@ export const TeaserView: React.FC = () => {
         @keyframes t403-rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
         @keyframes t403-fade { from { opacity: 0 } to { opacity: 1 } }
         @keyframes t403-pulse { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
+        @keyframes t403-spinkf { to { transform: rotate(360deg) } }
+        .t403-spin { animation: t403-spinkf 22s linear infinite; transform-origin: 50% 50% }
         .t403-rise { animation: t403-rise 1.4s cubic-bezier(.2,.7,.2,1) both }
         .t403-fade { animation: t403-fade 1.8s ease both }
         .t403-pulse { animation: t403-pulse 2s ease-in-out infinite }
@@ -242,8 +298,7 @@ export const TeaserView: React.FC = () => {
 
       <audio ref={audioRef} src={SONG} loop preload="metadata" />
 
-      {/* Video a pantalla completa (vertical en celular, horizontal en compu),
-         difuminado para que no se vean los rostros. */}
+      {/* Video a pantalla completa (vertical en celular, horizontal en compu). */}
       <div className="relative min-h-[100svh] flex flex-col overflow-hidden">
         <video
           key={isDesktop ? "d" : "m"}
@@ -260,7 +315,7 @@ export const TeaserView: React.FC = () => {
         <div
           className="absolute inset-x-0 top-0 h-[55%] pointer-events-none"
           style={{
-            background: `linear-gradient(${SKY_LIGHT}d9 0%, ${SKY}99 55%, transparent 100%)`,
+            background: `linear-gradient(${SKY_LIGHT}a6 0%, ${SKY}59 50%, transparent 100%)`,
           }}
         />
         <div
@@ -270,52 +325,139 @@ export const TeaserView: React.FC = () => {
           }}
         />
 
-        <div className={`relative z-10 px-4 ${isDesktop ? "pt-[5vh]" : "pt-16"}`}>
-          <Title desktop={isDesktop} />
-        </div>
+        {gate === "revealed" && (
+          <>
+            <div
+              className={`relative z-10 px-4 ${isDesktop ? "pt-[3vh]" : "pt-6"}`}
+            >
+              <img
+                src="/logo-403.png"
+                alt="403"
+                className={`t403-fade mx-auto w-auto ${isDesktop ? "h-[min(5vh,2.6rem)] mb-[1.5vh]" : "h-8 mb-5"}`}
+                style={{ filter: "drop-shadow(0 1px 6px rgba(0,0,0,.25))" }}
+              />
+              <Title desktop={isDesktop} />
+            </div>
 
-        <div className={`relative z-10 mt-auto px-6 text-center ${isDesktop ? "pb-[4vh]" : "pb-8"}`}>
-          <p
-            className={`t403-fade font-marcellus tracking-[0.55em] uppercase ${isDesktop ? "text-base mb-6" : "text-sm mb-7"}`}
-            style={{ color: CREAM, animationDelay: "1.8s" }}
-          >
-            No todos entran
-          </p>
-          <div className="t403-fade" style={{ animationDelay: "2.1s" }}>
-            <GalleryButton />
-            <p className="mt-3 text-[11px]" style={{ color: `${CREAM}b3`, ...poppins }}>
-              Revive la última noche y descarga tus fotos
-            </p>
-          </div>
-          <div className={isDesktop ? "mt-5" : "mt-7"}>
-            <Legal color={`${CREAM}66`} />
-          </div>
-        </div>
+            <div
+              className={`relative z-10 mt-auto px-6 text-center ${isDesktop ? "pb-[4vh]" : "pb-8"}`}
+            >
+              <p
+                className={`t403-fade font-marcellus tracking-[0.55em] uppercase ${isDesktop ? "text-base mb-6" : "text-sm mb-7"}`}
+                style={{ color: CREAM, animationDelay: "1.8s" }}
+              >
+                No todos entran
+              </p>
+              <div className="t403-fade" style={{ animationDelay: "2.1s" }}>
+                <GalleryButton />
+                <p
+                  className="mt-3 text-[11px]"
+                  style={{ color: `${CREAM}b3`, ...poppins }}
+                >
+                  Revive la última noche y descarga tus fotos
+                </p>
+              </div>
+              <div className={isDesktop ? "mt-5" : "mt-7"}>
+                <Legal color={`${CREAM}66`} />
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
+      {/* Entrada: máscara que se rompe (compu) o botón de play (celular). */}
+      {gate !== "revealed" && (
+        <div
+          className="fixed inset-0 z-30 flex flex-col items-center justify-center px-6 text-center select-none"
+          style={{
+            background: gate === "shattering" ? "transparent" : "#050203",
+            transition: "background 1.6s ease",
+          }}
+        >
+          <button
+            type="button"
+            onClick={enter}
+            disabled={gate !== "idle"}
+            aria-label="Entrar"
+            className={`relative transition-transform duration-500 ${
+              gate === "idle" ? "hover:scale-[1.03] active:scale-[0.98]" : ""
+            } ${isDesktop ? "w-[26rem]" : "w-44 h-44"}`}
+          >
+            {isDesktop ? (
+              <>
+                {gate === "idle" && (
+                  <div
+                    className="absolute inset-0 -z-10 blur-3xl rounded-full scale-75"
+                    style={{ background: `${WINE_BRAND}55` }}
+                  />
+                )}
+                <ShatteringMask
+                  phase={gate}
+                  duration={SHATTER_SECONDS}
+                  onDone={reveal}
+                />
+              </>
+            ) : (
+              <div className="relative w-44 h-44 mx-auto flex items-center justify-center">
+                <RitualRing />
+                <div
+                  className="relative w-28 h-28 rounded-full border flex items-center justify-center"
+                  style={{
+                    borderColor: `${CREAM}26`,
+                    background: "#0000008c",
+                    boxShadow: `0 0 40px ${WINE_BRAND}66`,
+                  }}
+                >
+                  <Play
+                    className="w-7 h-7 translate-x-0.5"
+                    style={{ color: `${CREAM}e6` }}
+                    fill="currentColor"
+                  />
+                </div>
+              </div>
+            )}
+          </button>
+          {gate === "idle" && (
+            <button
+              type="button"
+              onClick={enter}
+              className="mt-6 text-[10px] sm:text-xs font-marcellus tracking-[0.45em] uppercase"
+              style={{ color: "#ac9d84" }}
+            >
+              <ScrambleText
+                text={isDesktop ? "ROMPE LA MÁSCARA" : "TOCA PARA ENTRAR"}
+                duration={700}
+              />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Botón de sonido */}
-      <button
-        onClick={toggleSound}
-        className="fixed z-20 right-4 top-4 lg:right-6 lg:top-6 flex items-center gap-2 px-3 py-2 rounded-full border backdrop-blur-sm"
-        style={{
-          background: "#00000059",
-          borderColor: `${CREAM}40`,
-          color: CREAM,
-          ...poppins,
-        }}
-        aria-label={playing ? "Silenciar música" : "Activar música"}
-      >
-        {playing ? (
-          <Volume2 className="w-4 h-4" />
-        ) : (
-          <VolumeX className="w-4 h-4" />
-        )}
-        {!playing && !muted && (
-          <span className="t403-pulse text-[10px] tracking-[0.2em] uppercase">
-            Toca para escuchar
-          </span>
-        )}
-      </button>
+      {gate === "revealed" && (
+        <button
+          onClick={toggleSound}
+          className="fixed z-20 right-4 top-4 lg:right-6 lg:top-6 flex items-center gap-2 px-3 py-2 rounded-full border backdrop-blur-sm"
+          style={{
+            background: "#00000059",
+            borderColor: `${CREAM}40`,
+            color: CREAM,
+            ...poppins,
+          }}
+          aria-label={playing ? "Silenciar música" : "Activar música"}
+        >
+          {playing ? (
+            <Volume2 className="w-4 h-4" />
+          ) : (
+            <VolumeX className="w-4 h-4" />
+          )}
+          {!playing && !muted && (
+            <span className="t403-pulse text-[10px] tracking-[0.2em] uppercase">
+              Toca para escuchar
+            </span>
+          )}
+        </button>
+      )}
     </div>
   );
 };

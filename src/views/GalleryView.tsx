@@ -38,8 +38,8 @@ const Header: React.FC<{ back?: boolean }> = ({ back }) => (
         <ArrowLeft className="w-3.5 h-3.5" /> Todas las galerías
       </a>
     )}
-    <a href="/" className="block font-cinzel text-4xl sm:text-5xl tracking-[0.3em] text-[#f6efe2]">
-      403
+    <a href="/" className="inline-block" aria-label="403 · Inicio">
+      <img src="/logo-403.png" alt="403" className="h-10 sm:h-14 w-auto mx-auto" />
     </a>
     <p className="mt-2 text-[10px] tracking-[0.5em] text-[#722F37] uppercase">No todos entran</p>
   </header>
