@@ -38,7 +38,7 @@
   --color-ink: #070405;
   --color-wine: #722f37;
   --color-wine-bright: #9b3b46;
-  --color-gold: #d4af37;
+  --color-gold: #c9a96e;
   --color-gold-soft: #e8cf8f;
   --color-cream: #fcf8f0;
 }
@@ -73,7 +73,7 @@
 }
 
 .font-cinzel-dec {
-  font-family: 'Cinzel Decorative', 'Cinzel', serif;
+  font-family: 'Marcellus', 'Cinzel', serif;
 }
 
 /* Textos pequeños y etiquetas: Poppins (texto secundario de marca), con
@@ -120,48 +120,15 @@
 }
 
 .crimson-glow {
-  box-shadow: 0 0 30px rgba(216, 25, 32, 0.35);
+  box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(201, 169, 110, 0.12);
 }
 
 .crimson-glow-sm {
-  box-shadow: 0 0 12px rgba(216, 25, 32, 0.3);
+  box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.85);
 }
 
-/* Cursor personalizado: en dispositivos con mouse real (no táctil),
-   ocultamos la flecha del sistema — GlowCursor.tsx dibuja el retículo con
-   brillo propio en su lugar. En celular (sin mouse) esto no aplica. */
-@media (hover: hover) and (pointer: fine) {
-  html,
-  body,
-  a,
-  button,
-  [role='button'] {
-    cursor: none !important;
-  }
-
-  /* En campos de texto vuelve la barra de escritura normal: ahí importa
-     ver exactamente dónde está el cursor, no el retículo decorativo. */
-  input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']),
-  textarea,
-  [contenteditable='true'] {
-    cursor: text !important;
-  }
-}
-
-/* Páginas sin el retículo dibujado (inicio Próximamente, galería, /envivo):
-   vuelve la flecha normal del mouse; si no, en compu el mouse "desaparece". */
-@media (hover: hover) and (pointer: fine) {
-  html.native-cursor,
-  html.native-cursor body {
-    cursor: auto !important;
-  }
-  html.native-cursor a,
-  html.native-cursor button,
-  html.native-cursor [role='button'] {
-    cursor: pointer !important;
-  }
-}
-
+/* Cursor normal del sistema en todo el sitio (línea elegante: sin retículo
+   dibujado). */
 /* =========================================================================
    Film Grain / Humo — textura cinematográfica muy sutil sobre todo el
    fondo. Ruido SVG (feTurbulence) repetido como imagen, con blend mode
@@ -173,7 +140,7 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-repeat: repeat;
   mix-blend-mode: overlay;
-  opacity: 0.05;
+  opacity: 0.035;
   animation: film-grain-drift 14s steps(2) infinite;
 }
 
@@ -289,7 +256,7 @@
   max-height: 560px;
   bottom: -15%;
   right: -10%;
-  background: radial-gradient(circle, rgba(127, 29, 29, 0.9) 0%, rgba(127, 29, 29, 0) 70%);
+  background: radial-gradient(circle, rgba(114, 47, 55, 0.9) 0%, rgba(114, 47, 55, 0) 70%);
   animation: auroraDrift2 32s ease-in-out infinite;
 }
 .aurora-blob-3 {
@@ -299,7 +266,7 @@
   max-height: 420px;
   top: 40%;
   left: 55%;
-  background: radial-gradient(circle, rgba(248, 113, 113, 0.7) 0%, rgba(248, 113, 113, 0) 70%);
+  background: radial-gradient(circle, rgba(201, 169, 110, 0.45) 0%, rgba(201, 169, 110, 0) 70%);
   animation: auroraDrift3 22s ease-in-out infinite;
 }
 
@@ -388,8 +355,8 @@
   will-change: transform;
 }
 .lift-card:hover {
-  transform: translateY(-6px) scale(1.015);
-  box-shadow: 0 22px 45px -12px rgba(0, 0, 0, 0.55), 0 0 26px rgba(160, 141, 111, 0.18);
+  transform: translateY(-3px);
+  box-shadow: 0 24px 50px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(201, 169, 110, 0.25);
 }
 
 /* =========================================================================
@@ -722,7 +689,7 @@
 }
 
 
-/* "Almas frente a esta puerta": brasas que suben y se apagan */
+/* "Personas frente a esta puerta": destellos dorados que suben y se apagan */
 @keyframes ember-rise {
   0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
   15% { opacity: 0.95; }
@@ -734,12 +701,30 @@
   width: 4px;
   height: 4px;
   border-radius: 9999px;
-  background: radial-gradient(circle, #ffd9a0 0%, #e8a25a 45%, rgba(114, 47, 55, 0) 75%);
-  box-shadow: 0 0 6px rgba(232, 162, 90, 0.8);
+  background: radial-gradient(circle, #f3e7cf 0%, #c9a96e 45%, rgba(201, 169, 110, 0) 75%);
+  box-shadow: 0 0 5px rgba(201, 169, 110, 0.6);
   animation: ember-rise var(--ember-duration, 3.2s) ease-out infinite;
   animation-delay: var(--ember-delay, 0s);
   pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .ember { animation: none; opacity: 0.7; bottom: 10px; }
+}
+
+/* =========================================================================
+   Fondo elegante (reemplaza las brasas y runas): negro profundo, viñeta
+   vinotinto arriba y un velo dorado muy tenue abajo. Sin animación por
+   frame: no gasta batería.
+   ========================================================================= */
+.elegant-bg {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -12%, rgba(114, 47, 55, 0.38), transparent 70%),
+    radial-gradient(ellipse 70% 40% at 50% 112%, rgba(201, 169, 110, 0.08), transparent 70%),
+    #070405;
+}
+.elegant-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
 }

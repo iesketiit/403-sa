@@ -96,7 +96,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
     >
       {isUncensored && (
         <div className="w-full max-w-md mb-4 flex items-center justify-center gap-3">
-          <span className="text-[11px] font-bold tracking-[0.3em] text-[#DC3A16] uppercase">
+          <span className="text-[11px] font-bold tracking-[0.3em] text-[#9b3b46] uppercase">
             403 × DVOID — UNCENSORED
           </span>
           {onSwitchEvent && (

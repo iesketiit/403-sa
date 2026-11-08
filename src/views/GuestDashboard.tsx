@@ -610,7 +610,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
     >
       {isUncensored && (
         <div className="mb-4 flex items-center justify-center gap-3">
-          <span className="text-[11px] font-bold tracking-[0.3em] text-[#DC3A16] uppercase">
+          <span className="text-[11px] font-bold tracking-[0.3em] text-[#9b3b46] uppercase">
             403 × DVOID — UNCENSORED
           </span>
           <button
@@ -1872,7 +1872,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                           sound.playClick();
                           setOpenBlogPost(post);
                         }}
-                        className="relative text-left h-44 rounded-xl border border-slate-800 hover:border-[#DC3A16]/60 transition-all overflow-hidden group"
+                        className="relative text-left h-44 rounded-xl border border-slate-800 hover:border-[#9b3b46]/60 transition-all overflow-hidden group"
                       >
                         {cover ? (
                           <SmartImage
@@ -1887,7 +1887,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/10" />
                         <div className="absolute inset-x-0 bottom-0 p-4">
                           {post.subtitle && (
-                            <span className="uncensored-headline text-[10px] tracking-[0.25em] text-[#DC3A16] block mb-0.5">
+                            <span className="uncensored-headline text-[10px] tracking-[0.25em] text-[#9b3b46] block mb-0.5">
                               {post.subtitle}
                             </span>
                           )}

@@ -5,7 +5,6 @@
 
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { GlowCursor } from './components/GlowCursor';
 import { MysticBackground } from './components/MysticBackground';
 import { FilmGrainOverlay } from './components/FilmGrainOverlay';
 import { BootLoader } from './components/BootLoader';
@@ -371,11 +370,9 @@ export default function App() {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#050203] text-stone-100 font-sans selection:bg-red-900 selection:text-white">
-      {/* Interactive Glowing Cursor Trail */}
-      <GlowCursor />
+    <div className="relative min-h-screen bg-[#050203] text-stone-100 font-sans selection:bg-wine selection:text-cream">
 
-      {/* Interactive Crimson & Ember Background Canvas — se oculta en
+      {/* Fondo elegante de la marca — se oculta en
           UNCENSORED, que tiene su propia identidad visual (negro
           absoluto, sin partículas de otro tema compitiendo). */}
       {eventConfig?.slug !== 'uncensored' && <MysticBackground />}

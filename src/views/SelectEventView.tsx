@@ -72,7 +72,7 @@ export const SelectEventView: React.FC<SelectEventViewProps> = ({ onSelectEvent,
             como sr-only, ya que ahí sí es solo información suplementaria
             para lectores de pantalla y buscadores. */}
         <p className="text-[10px] sm:text-[11px] text-slate-500 max-w-xs leading-relaxed">
-          Evento exclusivo de Halloween, presente en varias ciudades del mundo. No se compra la
+          Experiencia privada y exclusiva, presente en varias ciudades del mundo. No se compra la
           entrada — se solicita acceso.
         </p>
         {notice && (

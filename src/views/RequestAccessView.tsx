@@ -254,7 +254,7 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
     >
       {isUncensored && (
         <div className="w-full max-w-xl mb-4 text-center">
-          <span className="text-[11px] font-bold tracking-[0.3em] text-[#DC3A16] uppercase">
+          <span className="text-[11px] font-bold tracking-[0.3em] text-[#9b3b46] uppercase">
             403 × DVOID — UNCENSORED
           </span>
         </div>

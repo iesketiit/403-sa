@@ -181,7 +181,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ eventConfig, onNavigate }) =
             está ahí para cualquiera que la vea, no solo para crawlers. */}
         <h1 className="sr-only">403 {eventConfig.city} — Forbidden Event</h1>
         <p className="text-[10px] sm:text-[11px] text-slate-500 max-w-sm text-center leading-relaxed">
-          Evento exclusivo de Halloween en {eventConfig.city}. No se compra la entrada — se solicita
+          Experiencia privada y exclusiva en {eventConfig.city}. No se compra la entrada — se solicita
           acceso.
         </p>
 

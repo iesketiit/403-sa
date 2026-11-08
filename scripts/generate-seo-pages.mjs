@@ -107,7 +107,7 @@ writePage(
   renderPage(template, {
     title: 'Conócenos — 403 | Forbidden Event',
     description:
-      '¿Qué es 403? Un evento exclusivo de Halloween presente en varias ciudades del mundo. Descubre las ciudades activas y cómo funciona la Corte.',
+      '¿Qué es 403? Una experiencia privada y exclusiva presente en varias ciudades del mundo. Descubre las ciudades activas y cómo funciona la Corte.',
     url: `${SITE}/nosotros`,
     image: `${SITE}/og-image.jpg`,
   })

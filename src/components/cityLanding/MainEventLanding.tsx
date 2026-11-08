@@ -54,7 +54,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
   const faq: { q: string; a: string }[] = [
     {
       q: '¿Es una fiesta swinger?',
-      a: `No. 403 ${d.city} es una fiesta privada de Halloween con disfraces, DJs, artistas, producción y experiencias especiales.`,
+      a: `No. 403 ${d.city} es una fiesta privada con DJs, artistas, producción y experiencias especiales, con código de vestimenta elegante.`,
     },
     {
       q: '¿A qué se refiere el misterio?',
@@ -113,7 +113,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
         <section className="min-h-screen flex flex-col items-center justify-center text-center px-5 py-24">
           <motion.span
             {...fadeUp()}
-            className="landing-body text-[10px] sm:text-xs tracking-[0.35em] text-[#EDC677]"
+            className="landing-body text-[10px] sm:text-xs tracking-[0.35em] text-[#e8cf8f]"
           >
             {d.dateLong} · {d.time} · SECRET LOCATION
           </motion.span>
@@ -148,7 +148,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
             producción inmersiva creada para quienes se atrevan a cruzar la puerta.
           </motion.p>
 
-          <motion.p {...fadeUp(1.3)} className="uncensored-headline text-3xl sm:text-4xl text-[#EDC677] mt-10">
+          <motion.p {...fadeUp(1.3)} className="uncensored-headline text-3xl sm:text-4xl text-[#e8cf8f] mt-10">
             <FlickerWord text="NO TODOS ENTRAN." />
           </motion.p>
 
@@ -180,7 +180,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
                 <motion.p
                   key={line}
                   {...fadeUp(i * 0.2)}
-                  className={`uncensored-headline text-2xl sm:text-3xl ${i === 2 ? 'text-[#EDC677]' : 'text-[#FCF8F0]'}`}
+                  className={`uncensored-headline text-2xl sm:text-3xl ${i === 2 ? 'text-[#e8cf8f]' : 'text-[#FCF8F0]'}`}
                 >
                   {line}
                 </motion.p>
@@ -196,9 +196,9 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
               <ScrambleHeading text="UNA NOCHE FUERA DE LO NORMAL" />
             </h3>
             <motion.p {...fadeUp()} className="landing-body text-sm sm:text-base text-[#FCF8F0]/70 leading-relaxed text-center">
-              403 {d.city} reunirá {d.genres} dentro de una puesta en escena creada especialmente para Halloween.
+              403 {d.city} reunirá {d.genres} dentro de una puesta en escena creada especialmente para esa noche.
             </motion.p>
-            <p className="landing-body text-xs tracking-[0.25em] text-[#EDC677] text-center mt-10 mb-5 uppercase">
+            <p className="landing-body text-xs tracking-[0.25em] text-[#e8cf8f] text-center mt-10 mb-5 uppercase">
               Durante la noche encontrarás
             </p>
             <ul className="landing-body grid sm:grid-cols-2 gap-3 text-sm text-[#FCF8F0]/80">
@@ -243,7 +243,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
                 Una máscara sencilla o un accesorio aislado podrían no considerarse un disfraz completo.
               </p>
             </motion.div>
-            <motion.p {...fadeUp(0.2)} className="uncensored-headline text-3xl sm:text-4xl text-[#EDC677] mt-10">
+            <motion.p {...fadeUp(0.2)} className="uncensored-headline text-3xl sm:text-4xl text-[#e8cf8f] mt-10">
               SI VAS A ENTRAR, ENTRA CON TODO.
             </motion.p>
           </div>
@@ -292,7 +292,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
                     className="flex items-center justify-between p-4 border border-[#722F37]/40 bg-black/50"
                   >
                     <span className="uncensored-headline text-xl sm:text-2xl">{slot.artist}</span>
-                    <span className="landing-body text-xs tracking-[0.2em] text-[#EDC677]">{slot.time}</span>
+                    <span className="landing-body text-xs tracking-[0.2em] text-[#e8cf8f]">{slot.time}</span>
                   </motion.div>
                 ))}
               </div>
@@ -351,12 +351,12 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
                     className={`p-5 sm:p-6 border transition-colors ${
                       tier.soldOut
                         ? 'border-[#722F37] bg-[#722F37]/25'
-                        : 'border-[#722F37]/50 bg-black/60 hover:border-[#EDC677]/50'
+                        : 'border-[#722F37]/50 bg-black/60 hover:border-[#e8cf8f]/50'
                     }`}
                   >
                     <p
                       className={`uncensored-headline text-2xl sm:text-3xl ${
-                        tier.soldOut ? 'text-[#c25a66] line-through decoration-[#722F37] decoration-2' : 'text-[#EDC677]'
+                        tier.soldOut ? 'text-[#c25a66] line-through decoration-[#722F37] decoration-2' : 'text-[#e8cf8f]'
                       }`}
                     >
                       {tier.name.toUpperCase()}
@@ -402,7 +402,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
                 <details key={item.q} className="group py-4">
                   <summary className="flex items-center justify-between gap-4 cursor-pointer text-sm sm:text-base text-[#FCF8F0]">
                     {item.q}
-                    <ChevronDown className="w-4 h-4 text-[#EDC677] shrink-0 transition-transform group-open:rotate-180" />
+                    <ChevronDown className="w-4 h-4 text-[#e8cf8f] shrink-0 transition-transform group-open:rotate-180" />
                   </summary>
                   <p className="text-sm text-[#FCF8F0]/60 leading-relaxed mt-3">{item.a}</p>
                 </details>
@@ -421,17 +421,17 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
             <p>La experiencia todavía no ha sido revelada por completo.</p>
             <p>Tu acceso todavía debe ser aprobado.</p>
           </div>
-          <p className="landing-body text-xs tracking-[0.3em] text-[#EDC677] mb-8">
+          <p className="landing-body text-xs tracking-[0.3em] text-[#e8cf8f] mb-8">
             {d.dayMonth} · {d.time} · +{d.minAge}
           </p>
           <button
             onClick={goRequest}
             onMouseEnter={() => sound.playButtonHover()}
-            className="landing-body min-h-[44px] px-10 py-3.5 bg-[#722F37] hover:bg-[#8a3942] border border-[#EDC677]/40 text-[#FCF8F0] text-xs tracking-[0.3em] font-semibold transition-colors"
+            className="landing-body min-h-[44px] px-10 py-3.5 bg-[#722F37] hover:bg-[#8a3942] border border-[#e8cf8f]/40 text-[#FCF8F0] text-xs tracking-[0.3em] font-semibold transition-colors"
           >
             {isCitySoldOut(eventConfig) ? 'SOLD OUT · ACCEDER' : 'SOLICITA TU ACCESO'}
           </button>
-          <p className="uncensored-headline text-3xl sm:text-4xl text-[#EDC677] mt-12">
+          <p className="uncensored-headline text-3xl sm:text-4xl text-[#e8cf8f] mt-12">
             <FlickerWord text="NO TODOS ENTRAN." />
           </p>
         </section>

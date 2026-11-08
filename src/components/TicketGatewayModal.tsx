@@ -953,19 +953,6 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
       // Fallback
     }
 
-    // Además del confetti, disparamos una explosión de brasas reutilizando
-    // el mismo sistema de partículas del cursor (GlowCursor escucha
-    // pointerdown en toda la ventana) — se siente parte del mismo mundo
-    // visual, no un efecto de librería genérico aparte.
-    try {
-      const cx = window.innerWidth / 2;
-      const cy = window.innerHeight * 0.4;
-      window.dispatchEvent(
-        new PointerEvent('pointerdown', { clientX: cx, clientY: cy, bubbles: true })
-      );
-    } catch {
-      // no crítico
-    }
   };
 
   if (!isOpen) return null;

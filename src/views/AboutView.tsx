@@ -51,7 +51,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate, onSelectEvent 
         <div className="space-y-5 text-slate-300 text-sm sm:text-base leading-relaxed mb-14">
           <p>
             <strong className="text-slate-100">403</strong> organiza experiencias y eventos presenciales
-            exclusivos de Halloween, presentes en varias ciudades del mundo. No se compra la entrada
+            privados y exclusivos, presentes en varias ciudades del mundo. No se compra la entrada
             directamente — primero se solicita acceso, un equipo revisa cada solicitud, y las personas
             aprobadas son quienes pueden comprar su entrada.
           </p>
