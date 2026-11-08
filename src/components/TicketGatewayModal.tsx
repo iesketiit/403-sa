@@ -34,7 +34,7 @@ import {
   getCashPoints,
   CASH_EXPIRY_HOURS,
   cashDeadline,
-  validateAccessCode,
+  validateAccessCode, REFERRALS_OFF_MESSAGE,
   OWN_REFERRAL_MESSAGE,
   getMyPaymentReference,
   getTierAvailability,
@@ -476,7 +476,7 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     if (!code) return;
 
     let cancelled = false;
-    validateAccessCode(code).then(result => {
+    validateAccessCode(code, eventId).then(result => {
       if (cancelled || !result.valid) return;
       setPromoCode(code);
       setPromoApplied(true);
@@ -569,7 +569,16 @@ export const TicketGatewayModal: React.FC<TicketGatewayModalProps> = ({
     if (!code) return;
     setCheckingPromo(true);
     setRedeemMsg('');
-    const result = await validateAccessCode(code);
+    const result = await validateAccessCode(code, eventId);
+    if (result.referralsOff) {
+      setCheckingPromo(false);
+      setPromoApplied(false);
+      setPromoCodeType(null);
+      setPrize(null);
+      setErrorMsg(REFERRALS_OFF_MESSAGE);
+      sound.playGlitch();
+      return;
+    }
     if (result.ownCode) {
       setCheckingPromo(false);
       setPromoApplied(false);

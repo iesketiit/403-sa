@@ -330,6 +330,8 @@ export interface EventConfig {
   // % de recargo que se suma SOLO al pagar con tarjeta (dLocal Go) — se
   // configura desde King por evento. 0 = sin recargo.
   cardFeePercent?: number;
+  // Programa de referidos activo en este evento (King → Eventos → Entradas).
+  referralsEnabled?: boolean;
   unlisted?: boolean;
   locationRevealed: boolean;
   secretVenueName: string;

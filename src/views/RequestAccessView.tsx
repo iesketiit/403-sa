@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ScreenView, AccessRequest } from '../types';
-import { saveAccessRequest, validateAccessCode } from '../utils/api';
+import { saveAccessRequest, validateAccessCode, REFERRALS_OFF_MESSAGE } from '../utils/api';
 import { StatusLookupBox } from '../components/StatusLookupBox';
 import { sound } from '../utils/soundEngine';
 import { WhatsAppOptIn } from '../components/WhatsAppOptIn';
@@ -90,9 +90,10 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
       return;
     }
     setAccessCodeStatus('checking');
-    const result = await validateAccessCode(code);
+    const result = await validateAccessCode(code, eventId);
     setAccessCodeStatus(result.valid ? 'valid' : 'invalid');
     setAccessCodeType(result.type);
+    if (result.referralsOff) setErrorMsg(REFERRALS_OFF_MESSAGE);
     sound.playClick();
   };
 
@@ -185,9 +186,13 @@ export const RequestAccessView: React.FC<RequestAccessViewProps> = ({
     // ahora mismo antes de enviar — nunca se envía un código sin confirmar.
     let finalCodeType = accessCodeType;
     if (formData.accessCode.trim() && accessCodeStatus === 'idle') {
-      const result = await validateAccessCode(formData.accessCode.trim());
+      const result = await validateAccessCode(formData.accessCode.trim(), eventId);
       if (!result.valid) {
-        setErrorMsg('El código de Arconte o Referido que ingresaste no es válido. Corrígelo o bórralo para continuar.');
+        setErrorMsg(
+          result.referralsOff
+            ? `${REFERRALS_OFF_MESSAGE} Bórralo para continuar.`
+            : 'El código de Arconte o Referido que ingresaste no es válido. Corrígelo o bórralo para continuar.'
+        );
         setAccessCodeStatus('invalid');
         sound.playGlitch();
         return;

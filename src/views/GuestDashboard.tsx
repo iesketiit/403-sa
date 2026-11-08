@@ -104,6 +104,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
 }) => {
   // Ubicación secreta: solo llega si ya se reveló y tiene entrada.
   const eventConfig = useEventLocation(rawEventConfig, currentUser.id);
+  // Programa de Referidos apagado en King para esta edición.
+  const referralsOn = rawEventConfig.referralsEnabled !== false;
   // Cuentas bancarias de este evento — se cargan una vez y se usan para
   // mostrar los datos correctos de transferencia mientras una compra sigue
   // "en verificación" (antes era una sola cuenta fija para todos los
@@ -647,7 +649,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         <div className="flex items-center gap-3">
           {/* Saldo 403 — siempre visible mientras el usuario tenga su
              código de Referido generado (aunque el saldo sea $0). */}
-          {(currentUser.referralCode || (currentUser.referralData?.saldo403 ?? 0) > 0) && (
+          {((referralsOn && currentUser.referralCode) || (currentUser.referralData?.saldo403 ?? 0) > 0) && (
             <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-800/40 font-mono-code text-right">
               <span className="text-[10px] text-amber-300/80 uppercase block flex items-center justify-end gap-1">
                 <Coins className="w-3 h-3" /> SALDO 403
@@ -763,7 +765,8 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
           </div>
         </button>
 
-        {/* Tab 4: Programa de Referidos */}
+        {/* Tab 4: Programa de Referidos (solo si está activo en esta edición) */}
+        {referralsOn && (
         <button
           id="guest-tab-referrals-btn"
           onClick={() => {
@@ -790,6 +793,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             </div>
           </div>
         </button>
+        )}
       </div>
 
       {/* Tab Content Container */}
@@ -1915,7 +1919,7 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
         {/* ========================================================================= */}
         {/* APARTADO 4: PROGRAMA DE REFERIDOS                                         */}
         {/* ========================================================================= */}
-        {activeTab === 'referrals' && (
+        {activeTab === 'referrals' && referralsOn && (
           <motion.div
             key="tab-referrals"
             initial={{ opacity: 0, y: 15 }}
