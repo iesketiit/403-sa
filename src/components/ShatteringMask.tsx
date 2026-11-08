@@ -60,9 +60,9 @@ export const ShatteringMask: React.FC<ShatteringMaskProps> = ({
   // En móvil usamos solo una parte de los fragmentos (los más grandes ya
   // cubren casi toda la máscara) para bajar la cantidad de capas animadas
   // a la vez, que es lo que trababa el teléfono.
-  // En compu también: con 89 capas animadas a la vez sobre el video, la
-  // explosión se trababa (unos 7 cuadros por segundo).
-  const shards = useMemo(() => MASK_SHARDS.filter((_, i) => i % 2 === 0), []);
+  // Todos los fragmentos (cubren la máscara completa, sin huecos). Lo que
+  // trababa la compu eran los filtros y el 3D por capa, no la cantidad.
+  const shards = MASK_SHARDS;
 
   const centroids = useMemo(() => shards.map((s) => centroidFromClipPath(s.clipPath)), [shards]);
   const lastIndex = shards.length - 1;
@@ -111,8 +111,18 @@ export const ShatteringMask: React.FC<ShatteringMaskProps> = ({
           />
         ))}
 
-      {/* Fragmentos de la máscara */}
-      {shards.map((shard, i) => {
+      {/* Entera: una sola imagen (más liviana y sin líneas entre fragmentos). */}
+      {!isShattering && (
+        <img
+          src="/mascara-403.webp"
+          alt=""
+          draggable={false}
+          className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none"
+        />
+      )}
+
+      {/* Fragmentos de la máscara: solo mientras se rompe */}
+      {isShattering && shards.map((shard, i) => {
         const dyBurst = shard.dy;
         const dyFinal = shard.dy + shard.fall;
         const origin = centroids[i];
@@ -122,7 +132,7 @@ export const ShatteringMask: React.FC<ShatteringMaskProps> = ({
         return (
           <motion.div
             key={i}
-            initial={false}
+            initial={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
             animate={
               isShattering
                 ? {
