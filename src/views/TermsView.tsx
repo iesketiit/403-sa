@@ -48,7 +48,7 @@ export const TermsView: React.FC<Props> = ({ onNavigate }) => (
       <li>Debes presentar tu QR y un documento de identidad original y válido.</li>
       <li>Solo pueden ingresar mayores de 18 años.</li>
       <li>Si declaraste una edad falsa o no presentas documento, el ingreso será denegado sin reembolso.</li>
-      <li>El disfraz completo es obligatorio.</li>
+      <li>El código de vestimenta elegante es obligatorio.</li>
       <li>El derecho de admisión se aplica mediante reglas objetivas, legales y no discriminatorias — nunca en base a características protegidas.</li>
       <li>Debes respetar las normas de seguridad, aforo, conducta y sustancias prohibidas del venue.</li>
       <li>El venue puede negar el acceso por riesgo, violencia, fraude o incumplimiento de estas reglas.</li>

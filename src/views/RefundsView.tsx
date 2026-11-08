@@ -18,7 +18,7 @@ export const RefundsView: React.FC<Props> = ({ onNavigate }) => (
     <ul className="list-disc pl-5 space-y-1">
       <li>No asistir al evento.</li>
       <li>Llegar tarde.</li>
-      <li>No cumplir con el disfraz obligatorio.</li>
+      <li>No cumplir con el código de vestimenta obligatorio.</li>
       <li>Ser menor de edad.</li>
       <li>Declarar una edad falsa.</li>
       <li>No presentar documento de identidad en la puerta.</li>

@@ -610,15 +610,25 @@ export const validatePromoterCode = async (code: string): Promise<boolean> => {
 // Campo unificado (registro y compra): acepta un código de Arconte O de
 // Referido, y el servidor detecta cuál es de los dos.
 export const validateAccessCode = async (
-  code: string
-): Promise<{ valid: boolean; type: 'promoter' | 'referral' | null; ownCode?: boolean }> => {
+  code: string,
+  eventId?: string
+): Promise<{ valid: boolean; type: 'promoter' | 'referral' | null; ownCode?: boolean; referralsOff?: boolean }> => {
   if (!code.trim()) return { valid: false, type: null };
-  const { data, error } = await supabase.rpc('validate_access_code', { p_code: code.trim() });
+  // Con el evento, la base sabe si los códigos de Referido aplican en esta
+  // edición. Si esa versión aún no existe, se usa la de siempre.
+  let res = eventId
+    ? await supabase.rpc('validate_access_code', { p_code: code.trim(), p_event_id: eventId })
+    : await supabase.rpc('validate_access_code', { p_code: code.trim() });
+  if (res.error && eventId) res = await supabase.rpc('validate_access_code', { p_code: code.trim() });
+  const { data, error } = res;
   if (error || !data) return { valid: false, type: null };
   // Su propio código de Referido: no se puede usar en uno mismo.
   if (data.reason === 'OWN_CODE') return { valid: false, type: null, ownCode: true };
+  if (data.reason === 'REFERRALS_DISABLED') return { valid: false, type: 'referral', referralsOff: true };
   return { valid: !!data.valid, type: data.type ?? null };
 };
+
+export const REFERRALS_OFF_MESSAGE = 'Los códigos de Referido no aplican en esta edición. Puedes usar un código de Arconte.';
 
 export const OWN_REFERRAL_MESSAGE =
   'No puedes usar tu propio código de Referido. Compártelo: tus amigos tienen 5% de descuento y tú ganas Saldo 403.';
@@ -629,6 +639,9 @@ export const OWN_REFERRAL_MESSAGE =
 export const generateReferralCode = async (): Promise<{ code?: string; error?: string }> => {
   const { data, error } = await supabase.rpc('generate_referral_code');
   if (error) {
+    if (error.message.includes('REFERRALS_DISABLED')) {
+      return { error: 'El Programa de Referidos no está activo en esta edición.' };
+    }
     if (error.message.includes('ONLY_GUESTS_CAN_REFER')) {
       return { error: 'El Programa de Referidos es solo para invitados aprobados que no son Arconte.' };
     }
@@ -1318,6 +1331,7 @@ const mapEvent = (data: any): EventConfig => ({
   category: data.category ?? undefined,
   minAge: data.min_age ?? 18,
   cardFeePercent: data.card_fee_percent != null ? Number(data.card_fee_percent) : 0,
+  referralsEnabled: data.referrals_enabled !== false,
   unlisted: data.unlisted ?? false,
   locationRevealed: data.location_revealed,
   secretVenueName: data.secret_venue_name ?? '',
