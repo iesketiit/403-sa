@@ -24,9 +24,9 @@ const WINE_BRAND = "#722F37";
 const CREAM = "#f3e3c7";
 const INK = "#141010";
 
-const VIDEO = "/media/amantes-720x1280.mp4";
+const VIDEO = "/media/amantes-720x1280-v2.mp4";
 const POSTER = "/media/amantes-poster.jpg";
-const VIDEO_DESKTOP = "/media/amantes-1280x720.mp4";
+const VIDEO_DESKTOP = "/media/amantes-1280x720-v2.mp4";
 const POSTER_DESKTOP = "/media/amantes-poster-1280.jpg";
 const SONG = "/media/tu-amigo-o-tu-amante.mp3";
 const VOLUME = 0.85;
@@ -268,6 +268,33 @@ export const TeaserView: React.FC = () => {
     else reveal();
   };
   const audioRef = useRef<HTMLAudioElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Vigilante del video: si el navegador lo pausa (ahorro de batería,
+  // cambio de pestaña, se cortó la descarga), lo vuelve a arrancar solo.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const kick = () => {
+      if (document.hidden || !v.paused) return;
+      v.muted = true;
+      v.play().catch(() => undefined);
+    };
+    const onVisible = () => !document.hidden && kick();
+    v.addEventListener("pause", kick);
+    v.addEventListener("stalled", kick);
+    v.addEventListener("canplay", kick);
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(kick, 2500);
+    kick();
+    return () => {
+      v.removeEventListener("pause", kick);
+      v.removeEventListener("stalled", kick);
+      v.removeEventListener("canplay", kick);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+  }, [isDesktop]);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
@@ -377,6 +404,7 @@ export const TeaserView: React.FC = () => {
       {/* Video a pantalla completa (vertical en celular, horizontal en compu). */}
       <div className="relative min-h-[100svh] flex flex-col overflow-hidden">
         <video
+          ref={videoRef}
           key={isDesktop ? "d" : "m"}
           className="absolute inset-0 w-full h-full object-cover"
           src={isDesktop ? VIDEO_DESKTOP : VIDEO}
@@ -519,9 +547,9 @@ export const TeaserView: React.FC = () => {
       {gate === "revealed" && (
         <button
           onClick={toggleSound}
-          className="fixed z-20 right-4 top-4 lg:right-6 lg:top-6 flex items-center gap-2 px-3 py-2 rounded-full border backdrop-blur-sm"
+          className="fixed z-20 right-4 top-4 lg:right-6 lg:top-6 flex items-center gap-2 px-3 py-2 rounded-full border"
           style={{
-            background: "#00000059",
+            background: "#00000080",
             borderColor: `${CREAM}40`,
             color: CREAM,
             ...poppins,
