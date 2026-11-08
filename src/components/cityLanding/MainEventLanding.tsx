@@ -65,7 +65,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
       a: 'La ubicación se maneja como Secret Location y será compartida únicamente con las personas aceptadas que hayan completado la compra.',
     },
     { q: '¿Cuál es la edad mínima?', a: `El evento es exclusivamente para mayores de ${d.minAge} años.` },
-    { q: '¿El disfraz es obligatorio?', a: 'Sí. Se requiere un disfraz completo para ingresar.' },
+    { q: '¿Hay código de vestimenta?', a: 'Sí. El código de vestimenta es elegante y es obligatorio para ingresar.' },
     {
       q: '¿Solicitar acceso garantiza una entrada?',
       a: 'No. Todas las solicitudes pasan por un proceso de revisión.',
@@ -125,7 +125,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
             403 {d.cityUpper}
           </motion.h2>
           <motion.p {...fadeUp(0.2)} className="uncensored-headline text-xl sm:text-3xl text-[#FCF8F0]/80 mt-3">
-            NO ES OTRA FIESTA DE HALLOWEEN
+            NO ES OTRA FIESTA
           </motion.p>
 
           <div className="landing-body mt-10 space-y-1.5 text-sm sm:text-base text-[#FCF8F0]/75">
@@ -144,8 +144,8 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
             {...fadeUp(1.1)}
             className="landing-body mt-8 max-w-xl text-sm text-[#FCF8F0]/65 leading-relaxed"
           >
-            Este {d.dayMonth.toLowerCase()}, 403 llega a {d.city} con una experiencia privada de disfraces, música y
-            producción inmersiva creada para quienes se atrevan a cruzar la puerta.
+            Este {d.dayMonth.toLowerCase()}, 403 llega a {d.city} con una experiencia privada y elegante de música
+            y producción inmersiva, creada para quienes se atrevan a cruzar la puerta.
           </motion.p>
 
           <motion.p {...fadeUp(1.3)} className="uncensored-headline text-3xl sm:text-4xl text-[#e8cf8f] mt-10">
@@ -176,7 +176,7 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
               </p>
             </motion.div>
             <div className="mt-10 space-y-2">
-              {['TU ACCESO ES PERSONAL.', 'TU UBICACIÓN ES SECRETA.', 'TU DISFRAZ ES OBLIGATORIO.'].map((line, i) => (
+              {['TU ACCESO ES PERSONAL.', 'TU UBICACIÓN ES SECRETA.', 'VESTIR ELEGANTE ES OBLIGATORIO.'].map((line, i) => (
                 <motion.p
                   key={line}
                   {...fadeUp(i * 0.2)}
@@ -227,20 +227,20 @@ export const MainEventLanding: React.FC<Props> = ({ eventConfig, onNavigate }) =
           </div>
         </section>
 
-        {/* ================= DISFRAZ ================= */}
+        {/* ================= CÓDIGO DE VESTIMENTA ================= */}
         <section className="py-24 sm:py-32 px-5">
           <div className="max-w-2xl mx-auto text-center">
             <h3 className="uncensored-headline text-4xl sm:text-5xl mb-6">
-              <ScrambleHeading text="EL DISFRAZ ES TU PRIMER CÓDIGO DE ACCESO" />
+              <ScrambleHeading text="LA ELEGANCIA ES TU PRIMER CÓDIGO DE ACCESO" />
             </h3>
             <motion.div {...fadeUp()} className="landing-body space-y-4 text-sm sm:text-base text-[#FCF8F0]/70 leading-relaxed">
-              <p className="text-[#FCF8F0] font-medium">El disfraz completo es obligatorio.</p>
+              <p className="text-[#FCF8F0] font-medium">El código de vestimenta elegante es obligatorio.</p>
               <p>
-                403 no busca disfraces perfectos ni costosos. Busca personas dispuestas a comprometerse con la noche y
-                formar parte del universo que construiremos dentro del venue.
+                403 no busca marcas ni ropa costosa. Busca personas que se presenten a la altura de la noche y formen
+                parte del universo que construiremos dentro del venue.
               </p>
               <p className="text-[#FCF8F0]/50 text-xs sm:text-sm">
-                Una máscara sencilla o un accesorio aislado podrían no considerarse un disfraz completo.
+                Ropa deportiva, gorras o sandalias podrían no considerarse vestimenta elegante.
               </p>
             </motion.div>
             <motion.p {...fadeUp(0.2)} className="uncensored-headline text-3xl sm:text-4xl text-[#e8cf8f] mt-10">

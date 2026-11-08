@@ -108,7 +108,7 @@ export const SecretSessionLanding: React.FC<Props> = ({ eventConfig, onNavigate 
       a: 'La información completa del lugar será comunicada a las personas aceptadas cuando corresponda.',
     },
     { q: '¿Cuál es la edad mínima?', a: `El evento es exclusivamente para mayores de ${d.minAge} años.` },
-    { q: '¿El disfraz es obligatorio?', a: 'Sí. Se requiere un disfraz completo para ingresar.' },
+    { q: '¿Hay código de vestimenta?', a: 'Sí. El código de vestimenta es elegante y es obligatorio para ingresar.' },
     {
       q: '¿Solicitar acceso garantiza una entrada?',
       a: 'No. Todas las solicitudes pasan por revisión y la capacidad es limitada.',
@@ -160,7 +160,7 @@ export const SecretSessionLanding: React.FC<Props> = ({ eventConfig, onNavigate 
           </div>
 
           <motion.p {...fadeUp(1.1)} className="landing-body mt-8 max-w-xl text-sm text-[#FCF8F0]/65 leading-relaxed">
-            403 llega a {d.city} con una edición más cercana, intensa y privada: una noche de disfraces donde la música, las
+            403 llega a {d.city} con una edición más cercana, intensa y privada: una noche elegante donde la música, las
             luces y las personas estarán conectadas dentro de un mismo espacio.
           </motion.p>
 
@@ -198,7 +198,7 @@ export const SecretSessionLanding: React.FC<Props> = ({ eventConfig, onNavigate 
                 ['UBICACIÓN', null],
                 ['AFORO', 'LIMITADO'],
                 ['EDAD MÍNIMA', `+${d.minAge}`],
-                ['DISFRAZ', 'OBLIGATORIO'],
+                ['VESTIMENTA', 'ELEGANTE · OBLIGATORIA'],
                 ['ESTADO DEL SOLICITANTE', 'PENDIENTE DE APROBACIÓN'],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between gap-4 px-5 py-3">
@@ -272,21 +272,21 @@ export const SecretSessionLanding: React.FC<Props> = ({ eventConfig, onNavigate 
           </div>
         </section>
 
-        {/* ================= DISFRAZ ================= */}
+        {/* ================= CÓDIGO DE VESTIMENTA ================= */}
         <section className="py-20 sm:py-28 px-5">
           <div className="max-w-2xl mx-auto">
             <FileLabel n={nextFile()} title="CÓDIGO DE VESTIMENTA" />
             <h3 className="uncensored-headline text-4xl sm:text-5xl mb-6">
-              <ScrambleHeading text="TU DISFRAZ ES PARTE DE LA NOCHE" />
+              <ScrambleHeading text="TU ESTILO ES PARTE DE LA NOCHE" />
             </h3>
             <motion.div {...fadeUp()} className="landing-body space-y-4 text-sm sm:text-base text-[#FCF8F0]/70 leading-relaxed">
-              <p className="text-[#FCF8F0] font-medium">El disfraz completo es obligatorio.</p>
+              <p className="text-[#FCF8F0] font-medium">El código de vestimenta elegante es obligatorio.</p>
               <p>
-                Secret Session está diseñada para que cada asistente aporte a la atmósfera del lugar. No necesitas el disfraz
-                más costoso, pero sí una propuesta completa que demuestre que entendiste el código.
+                Secret Session está diseñada para que cada asistente aporte a la atmósfera del lugar. No necesitas lo más
+                costoso, pero sí presentarte a la altura de la noche.
               </p>
               <p className="text-[#FCF8F0]/50 text-xs sm:text-sm">
-                Una máscara o un accesorio aislado podrían no considerarse un disfraz completo.
+                Ropa deportiva, gorras o sandalias podrían no considerarse vestimenta elegante.
               </p>
             </motion.div>
             <p className="uncensored-headline text-2xl sm:text-3xl mt-8">
