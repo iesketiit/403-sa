@@ -14,7 +14,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: 'que-es',
     question: '¿Qué es 403 Forbidden Event?',
     answer:
-      '403 es un evento exclusivo de Halloween. No se compra la entrada — se solicita acceso, un equipo revisa la solicitud, y solo algunos son aceptados. Existe en varias ciudades a la vez, cada una con su propia fecha, sede y disponibilidad.',
+      '403 es una experiencia privada y exclusiva. No se compra la entrada — se solicita acceso, un equipo revisa la solicitud, y solo algunos son aceptados. Existe en varias ciudades a la vez, cada una con su propia fecha, sede y disponibilidad.',
   },
   {
     id: 'cuando-donde',

@@ -48,7 +48,7 @@ export const CityBlogPostModal: React.FC<CityBlogPostModalProps> = ({ post, onCl
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-black/10" />
                 <div className="absolute bottom-4 left-6 right-6">
                   {post.subtitle && (
-                    <span className="uncensored-headline text-[11px] sm:text-xs tracking-[0.3em] text-[#DC3A16]">
+                    <span className="uncensored-headline text-[11px] sm:text-xs tracking-[0.3em] text-[#9b3b46]">
                       {post.subtitle}
                     </span>
                   )}
@@ -63,7 +63,7 @@ export const CityBlogPostModal: React.FC<CityBlogPostModalProps> = ({ post, onCl
             ) : (
               <div className="p-6 sm:p-8 pb-0">
                 {post.subtitle && (
-                  <span className="uncensored-headline text-[11px] sm:text-xs tracking-[0.3em] text-[#DC3A16] block mb-1">
+                  <span className="uncensored-headline text-[11px] sm:text-xs tracking-[0.3em] text-[#9b3b46] block mb-1">
                     {post.subtitle}
                   </span>
                 )}

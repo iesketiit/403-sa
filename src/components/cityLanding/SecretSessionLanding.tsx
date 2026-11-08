@@ -203,7 +203,7 @@ export const SecretSessionLanding: React.FC<Props> = ({ eventConfig, onNavigate 
               ].map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between gap-4 px-5 py-3">
                   <dt className="text-[#FCF8F0]/40">{k}</dt>
-                  <dd className={`text-right ${k === 'ESTADO DEL SOLICITANTE' ? 'text-[#EDC677]' : 'text-[#FCF8F0]/85'}`}>
+                  <dd className={`text-right ${k === 'ESTADO DEL SOLICITANTE' ? 'text-[#e8cf8f]' : 'text-[#FCF8F0]/85'}`}>
                     {v ?? <Classified />}
                   </dd>
                 </div>

@@ -25,7 +25,6 @@ const firstSegment = window.location.pathname.replace(/^\/+|\/+$/g, '').split('/
 const isTeaser = TEASER_MODE && !KEEP_PATHS.has(firstSegment);
 
 // Estas páginas no dibujan el cursor propio de la web: mouse normal.
-if (isEnvivo || isGallery || isTeaser) document.documentElement.classList.add('native-cursor');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

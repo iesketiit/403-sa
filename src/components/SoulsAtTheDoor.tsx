@@ -114,7 +114,7 @@ export const SoulsAtTheDoor: React.FC<Props> = ({ eventId, targetDate }) => {
               ))}
             </div>
             <p className="text-[12px] tracking-wide text-[#d8c7a3] whitespace-nowrap" style={{ fontFamily: "'Poppins', sans-serif" }}>
-              <span className="font-semibold text-[#e8cf8f]">{count}</span> almas frente a esta puerta
+              <span className="font-semibold text-[#e8cf8f]">{count}</span> personas frente a esta puerta
             </p>
           </div>
         </motion.div>

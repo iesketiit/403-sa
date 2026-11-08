@@ -59,7 +59,7 @@ function setJsonLd(id: string, data: object | null) {
 // Open Graph, y agrega un Schema.org Event específico de esa ciudad.
 export function applyCitySeo(config: EventConfig) {
   const title = `403 ${config.city} | Forbidden Event`;
-  const description = `403 ${config.city} — Evento exclusivo de Halloween. Acceso denegado, hasta que te lo ganes. Solicita tu acceso en 403events.com/${config.slug}.`;
+  const description = `403 ${config.city} — Experiencia privada y exclusiva. Acceso denegado, hasta que te lo ganes. Solicita tu acceso en 403events.com/${config.slug}.`;
 
   document.title = title;
   setMeta('description', description);
@@ -74,7 +74,7 @@ export function applyCitySeo(config: EventConfig) {
     '@context': 'https://schema.org',
     '@type': 'Event',
     name: `403 ${config.city}`,
-    description: `Evento exclusivo de Halloween en ${config.city}. No se compra la entrada — se solicita acceso y un equipo decide quién entra.`,
+    description: `Experiencia privada y exclusiva en ${config.city}. No se compra la entrada — se solicita acceso y un equipo decide quién entra.`,
     startDate: config.targetDate,
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     eventStatus: 'https://schema.org/EventScheduled',
@@ -109,7 +109,7 @@ export function applyCitySeo(config: EventConfig) {
 // genéricos y quita el Event de la ciudad anterior (si había alguno).
 export function applyHomeSeo() {
   const title = '403 | Forbidden Event';
-  const description = '403 — Evento exclusivo de Halloween presente en varias ciudades del mundo. Acceso denegado, hasta que te lo ganes.';
+  const description = '403 — Experiencia privada y exclusiva presente en varias ciudades del mundo. Acceso denegado, hasta que te lo ganes.';
 
   document.title = title;
   setMeta('description', description);
@@ -127,7 +127,7 @@ export function applyHomeSeo() {
 // "/nosotros" — página informativa siempre disponible.
 export function applyAboutSeo() {
   const title = 'Conócenos — 403 | Forbidden Event';
-  const description = '¿Qué es 403? Un evento exclusivo de Halloween presente en varias ciudades del mundo. Descubre las ciudades activas y cómo funciona la Corte.';
+  const description = '¿Qué es 403? Una experiencia privada y exclusiva presente en varias ciudades del mundo. Descubre las ciudades activas y cómo funciona la Corte.';
 
   document.title = title;
   setMeta('description', description);
