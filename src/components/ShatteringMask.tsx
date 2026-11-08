@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { motion } from 'motion/react';
 import { MASK_SHARDS } from './maskShards';
 
@@ -29,21 +29,9 @@ function centroidFromClipPath(clipPath: string): { x: number; y: number } {
   return { x: sx / count, y: sy / count };
 }
 
-// En celular reducimos drásticamente el costo: menos volteo 3D (que obliga
-// a compositing por software junto con clip-path) y sin blur animado por
-// fragmento, que es de lo más caro que existe combinado con clip-path.
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches
-  );
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 640px)');
-    const onChange = () => setIsMobile(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return isMobile;
-}
+// Liviana en celular y en compu: sin volteo 3D (obliga a repintar cada
+// capa junto con clip-path) y sin desenfoque ni sombra por fragmento (de
+// lo más caro que existe, multiplicado por decenas de capas).
 
 // Partículas de polvo/escombro que acompañan la explosión — puramente
 // decorativas, no usan la imagen, solo puntitos que estallan y caen.
@@ -68,15 +56,13 @@ export const ShatteringMask: React.FC<ShatteringMaskProps> = ({
   className = '',
 }) => {
   const isShattering = phase === 'shattering';
-  const isMobile = useIsMobile();
 
   // En móvil usamos solo una parte de los fragmentos (los más grandes ya
   // cubren casi toda la máscara) para bajar la cantidad de capas animadas
   // a la vez, que es lo que trababa el teléfono.
-  const shards = useMemo(() => {
-    if (!isMobile) return MASK_SHARDS;
-    return MASK_SHARDS.filter((_, i) => i % 2 === 0);
-  }, [isMobile]);
+  // En compu también: con 89 capas animadas a la vez sobre el video, la
+  // explosión se trababa (unos 7 cuadros por segundo).
+  const shards = useMemo(() => MASK_SHARDS.filter((_, i) => i % 2 === 0), []);
 
   const centroids = useMemo(() => shards.map((s) => centroidFromClipPath(s.clipPath)), [shards]);
   const lastIndex = shards.length - 1;
@@ -87,7 +73,7 @@ export const ShatteringMask: React.FC<ShatteringMaskProps> = ({
   return (
     <div
       className={`relative ${className}`}
-      style={{ aspectRatio: '658 / 961', perspective: '900px' }}
+      style={{ aspectRatio: '658 / 961' }}
     >
       {/* Destello + onda de impacto en el instante del golpe */}
       {isShattering && (
@@ -132,8 +118,6 @@ export const ShatteringMask: React.FC<ShatteringMaskProps> = ({
         const origin = centroids[i];
         // En móvil aplanamos el volteo 3D: es lo que obligaba a compositing
         // por software junto con el clip-path y causaba el traqueteo.
-        const rotXFinal = isMobile ? 0 : shard.rotX;
-        const rotYFinal = isMobile ? 0 : shard.rotY;
 
         return (
           <motion.div
@@ -145,11 +129,9 @@ export const ShatteringMask: React.FC<ShatteringMaskProps> = ({
                     x: [0, shard.dx, shard.dx * 1.06],
                     y: [0, dyBurst, dyFinal],
                     rotate: [0, shard.rot * 0.4, shard.rot],
-                    rotateX: [0, rotXFinal * 0.5, rotXFinal],
-                    rotateY: [0, rotYFinal * 0.5, rotYFinal],
                     opacity: [1, 1, 0],
                   }
-                : { x: 0, y: 0, rotate: 0, rotateX: 0, rotateY: 0, opacity: 1 }
+                : { x: 0, y: 0, rotate: 0, opacity: 1 }
             }
             transition={
               isShattering
@@ -169,14 +151,7 @@ export const ShatteringMask: React.FC<ShatteringMaskProps> = ({
               clipPath: shard.clipPath,
               WebkitClipPath: shard.clipPath,
               transformOrigin: `${origin.x}% ${origin.y}%`,
-              transformStyle: isMobile ? 'flat' : 'preserve-3d',
-              backfaceVisibility: 'hidden',
-              WebkitBackfaceVisibility: 'hidden',
               willChange: isShattering ? 'transform, opacity' : undefined,
-              // Blur estático solo al final del recorrido, no animado —
-              // un blur animado por capa junto con clip-path es carísimo
-              // multiplicado por decenas de fragmentos.
-              filter: isShattering ? `blur(${Math.min(shard.blur, 3)}px)` : 'none',
             }}
           >
             <img
@@ -184,11 +159,6 @@ export const ShatteringMask: React.FC<ShatteringMaskProps> = ({
               alt=""
               draggable={false}
               className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none"
-              style={{
-                filter: isShattering
-                  ? 'drop-shadow(0 4px 6px rgba(0,0,0,0.45))'
-                  : 'none',
-              }}
             />
           </motion.div>
         );
