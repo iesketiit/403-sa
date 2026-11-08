@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Images, Volume2, VolumeX, Play } from "lucide-react";
+import { Images, Volume2, VolumeX, Play, MapPin } from "lucide-react";
 import { ShatteringMask } from "../components/ShatteringMask";
 import { ScrambleText } from "../components/ScrambleText";
 
@@ -24,9 +24,9 @@ const WINE_BRAND = "#722F37";
 const CREAM = "#f3e3c7";
 const INK = "#141010";
 
-const VIDEO = "/media/amantes-720x1280.mp4";
+const VIDEO = "/media/amantes-720x1280-v2.mp4";
 const POSTER = "/media/amantes-poster.jpg";
-const VIDEO_DESKTOP = "/media/amantes-1280x720.mp4";
+const VIDEO_DESKTOP = "/media/amantes-1280x720-v2.mp4";
 const POSTER_DESKTOP = "/media/amantes-poster-1280.jpg";
 const SONG = "/media/tu-amigo-o-tu-amante.mp3";
 const VOLUME = 0.85;
@@ -58,7 +58,7 @@ const fadeTo = (audio: HTMLAudioElement, target: number, ms: number) => {
   requestAnimationFrame(step);
 };
 
-const Title: React.FC<{ desktop?: boolean }> = ({ desktop }) => (
+const Title: React.FC<{ desktop?: boolean; soon?: boolean }> = ({ desktop, soon = true }) => (
   <div className="text-center select-none" style={{ color: INK }}>
     <h1 className="leading-none">
       <span
@@ -80,12 +80,14 @@ const Title: React.FC<{ desktop?: boolean }> = ({ desktop }) => (
         amigo
       </span>
     </h1>
-    <p
-      className={`t403-fade uppercase ${desktop ? "mt-[3vh] text-base tracking-[0.7em]" : "mt-8 text-sm tracking-[0.55em]"}`}
-      style={{ ...serif, color: INK, animationDelay: ".8s" }}
-    >
-      Próximamente
-    </p>
+    {soon && (
+      <p
+        className={`t403-fade uppercase ${desktop ? "mt-[3vh] text-base tracking-[0.7em]" : "mt-8 text-sm tracking-[0.55em]"}`}
+        style={{ ...serif, color: INK, animationDelay: ".8s" }}
+      >
+        Próximamente
+      </p>
+    )}
   </div>
 );
 
@@ -139,6 +141,69 @@ const useIsDesktop = () => {
   return desk;
 };
 
+// Ciudades activas para la portada. Se piden con un fetch directo a la API
+// (la tabla events es pública) para no descargar supabase-js aquí: así la
+// portada carga rápido.
+interface City {
+  city: string;
+  slug: string;
+  status: "open" | "coming_soon";
+}
+
+const useCities = () => {
+  const [cities, setCities] = useState<City[]>([]);
+  useEffect(() => {
+    const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+    const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+    if (!url || !key) return;
+    const ctrl = new AbortController();
+    fetch(
+      `${url}/rest/v1/events?select=city,slug,status,display_order` +
+        "&archived=eq.false&unlisted=eq.false&status=in.(open,coming_soon)" +
+        "&order=display_order.asc.nullslast",
+      { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: ctrl.signal },
+    )
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: City[]) => setCities(Array.isArray(rows) ? rows.filter((c) => c.slug) : []))
+      .catch(() => undefined);
+    return () => ctrl.abort();
+  }, []);
+  return cities;
+};
+
+const titleCase = (s: string) =>
+  s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+
+const CityButtons: React.FC<{ cities: City[] }> = ({ cities }) => (
+  <div className="flex flex-wrap justify-center gap-3 mb-6">
+    {cities.map((c) =>
+      c.status === "open" ? (
+        <a
+          key={c.slug}
+          href={`/${c.slug}`}
+          className="inline-flex items-center gap-3 px-8 py-3.5 text-xs sm:text-sm tracking-[0.35em] uppercase border transition-colors"
+          style={{ borderColor: `${CREAM}b3`, color: CREAM, background: "#00000040", ...poppins }}
+          onMouseEnter={(e) => (e.currentTarget.style.background = "#00000080")}
+          onMouseLeave={(e) => (e.currentTarget.style.background = "#00000040")}
+        >
+          <MapPin className="w-4 h-4" />
+          {titleCase(c.city)}
+        </a>
+      ) : (
+        <span
+          key={c.slug}
+          className="inline-flex items-center gap-3 px-8 py-3.5 text-xs sm:text-sm tracking-[0.35em] uppercase border"
+          style={{ borderColor: `${CREAM}40`, color: `${CREAM}99`, ...poppins }}
+        >
+          <MapPin className="w-4 h-4" />
+          {titleCase(c.city)}
+          <span className="text-[10px] tracking-[0.25em] opacity-80">· Abre pronto</span>
+        </span>
+      ),
+    )}
+  </div>
+);
+
 // Anillo de texto girando alrededor del botón de play (celular).
 const RitualRing: React.FC = () => (
   <svg
@@ -172,6 +237,8 @@ const SHATTER_SECONDS = 2.4;
 
 export const TeaserView: React.FC = () => {
   const isDesktop = useIsDesktop();
+  const cities = useCities();
+  const anyOpen = cities.some((c) => c.status === "open");
   // Entrada: en compu se rompe la máscara; en celular, botón de play. Si ya
   // entró en esta pestaña (ej. vuelve de la galería), no se repite.
   const [gate, setGate] = useState<Gate>(() => {
@@ -201,12 +268,39 @@ export const TeaserView: React.FC = () => {
     else reveal();
   };
   const audioRef = useRef<HTMLAudioElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Vigilante del video: si el navegador lo pausa (ahorro de batería,
+  // cambio de pestaña, se cortó la descarga), lo vuelve a arrancar solo.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const kick = () => {
+      if (document.hidden || !v.paused) return;
+      v.muted = true;
+      v.play().catch(() => undefined);
+    };
+    const onVisible = () => !document.hidden && kick();
+    v.addEventListener("pause", kick);
+    v.addEventListener("stalled", kick);
+    v.addEventListener("canplay", kick);
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(kick, 2500);
+    kick();
+    return () => {
+      v.removeEventListener("pause", kick);
+      v.removeEventListener("stalled", kick);
+      v.removeEventListener("canplay", kick);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+  }, [isDesktop]);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
 
   useEffect(() => {
-    document.title = "403 · Tu amante o tu amigo · Próximamente";
+    document.title = "403 · Tu amante o tu amigo";
     // Cualquier link viejo de ciudad queda en el inicio limpio.
     if (window.location.pathname !== "/")
       window.history.replaceState({}, "", "/");
@@ -289,7 +383,7 @@ export const TeaserView: React.FC = () => {
           src: url('/fonts/pinyon-script-latin-400.woff2') format('woff2');
           font-weight: 400;
           font-style: normal;
-          font-display: block;
+          font-display: swap;
         }
         @keyframes t403-rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
         @keyframes t403-fade { from { opacity: 0 } to { opacity: 1 } }
@@ -310,6 +404,7 @@ export const TeaserView: React.FC = () => {
       {/* Video a pantalla completa (vertical en celular, horizontal en compu). */}
       <div className="relative min-h-[100svh] flex flex-col overflow-hidden">
         <video
+          ref={videoRef}
           key={isDesktop ? "d" : "m"}
           className="absolute inset-0 w-full h-full object-cover"
           src={isDesktop ? VIDEO_DESKTOP : VIDEO}
@@ -348,7 +443,7 @@ export const TeaserView: React.FC = () => {
                 className={`t403-fade mx-auto w-auto ${isDesktop ? "h-[min(5vh,2.6rem)] mb-[1.5vh]" : "h-8 mb-5"}`}
                 style={{ filter: "drop-shadow(0 1px 6px rgba(0,0,0,.25))" }}
               />
-              <Title desktop={isDesktop} />
+              <Title desktop={isDesktop} soon={!anyOpen} />
             </div>
 
             <div
@@ -361,6 +456,7 @@ export const TeaserView: React.FC = () => {
                 No todos entran
               </p>
               <div className="t403-fade" style={{ animationDelay: "1.2s" }}>
+                {cities.length > 0 && <CityButtons cities={cities} />}
                 <GalleryButton />
                 <p
                   className="mt-3 text-[11px]"
@@ -451,9 +547,9 @@ export const TeaserView: React.FC = () => {
       {gate === "revealed" && (
         <button
           onClick={toggleSound}
-          className="fixed z-20 right-4 top-4 lg:right-6 lg:top-6 flex items-center gap-2 px-3 py-2 rounded-full border backdrop-blur-sm"
+          className="fixed z-20 right-4 top-4 lg:right-6 lg:top-6 flex items-center gap-2 px-3 py-2 rounded-full border"
           style={{
-            background: "#00000059",
+            background: "#00000080",
             borderColor: `${CREAM}40`,
             color: CREAM,
             ...poppins,
@@ -465,7 +561,7 @@ export const TeaserView: React.FC = () => {
           ) : (
             <VolumeX className="w-4 h-4" />
           )}
-          {!playing && !muted && (
+          {!playing && !muted && isDesktop && (
             <span className="t403-pulse text-[10px] tracking-[0.2em] uppercase">
               Toca para escuchar
             </span>
