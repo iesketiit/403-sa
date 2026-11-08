@@ -13,6 +13,7 @@ import { WhatsAppButton } from './components/WhatsAppButton';
 import { SelectEventView } from './views/SelectEventView';
 import { SoulsAtTheDoor } from './components/SoulsAtTheDoor';
 import { HomeView } from './views/HomeView';
+import { TEASER_MODE } from './utils/homeMode';
 // Solo para el evento UNCENSORED: se carga aparte para no pesar en las demás ciudades.
 const UncensoredView = lazy(() => import('./views/UncensoredView').then(m => ({ default: m.UncensoredView })));
 // Estas 2 solo hacen falta después de un click (nadie las ve en la
@@ -122,11 +123,16 @@ export default function App() {
     const slug = segments[0] ?? '';
 
     if (!slug) {
-      setEventConfig(null);
-      setCurrentScreen('select-event');
       // Se conserva solo el enlace de la puerta secreta (/?puerta=403); la
       // portada lo lee al montarse y luego lo quita de la URL.
       const keepSecret = new URLSearchParams(window.location.search).get('puerta') === '403';
+      // El inicio es la portada nueva (con ciudades y Galería).
+      if (TEASER_MODE && !keepSecret) {
+        window.location.replace('/');
+        return null;
+      }
+      setEventConfig(null);
+      setCurrentScreen('select-event');
       window.history.replaceState({ screen: 'select-event' }, '', keepSecret ? '/?puerta=403' : '/');
       applyHomeSeo();
       return null;
@@ -135,6 +141,10 @@ export default function App() {
     const config = await getEventConfig(slug);
 
     if (!config || config.status !== 'open') {
+      if (TEASER_MODE) {
+        window.location.replace('/');
+        return null;
+      }
       setNotice(
         config && config.status !== 'open'
           ? `${config.city} — este evento aún no está disponible.`
